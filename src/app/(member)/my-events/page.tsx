@@ -38,7 +38,7 @@ export default async function MyEventsPage() {
       typeof value === "object"
         ? value?.toDate?.().getTime()
         : new Date(value ?? "").getTime();
-    return Number.isFinite(time) && time >= now;
+    return typeof time === "number" && Number.isFinite(time) && time >= now;
   });
   const past = registrations.filter((r) => !upcoming.includes(r));
   return (

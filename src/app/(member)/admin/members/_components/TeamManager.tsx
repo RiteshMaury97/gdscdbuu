@@ -50,6 +50,7 @@ export default function TeamManager({
       await saveTeamEntry({
         ...form,
         group: form.group as "lead" | "core" | "alumni",
+        photo: form.photo ?? undefined,
       });
       setMessage("Team entry saved.");
       location.reload();

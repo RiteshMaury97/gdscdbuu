@@ -60,6 +60,14 @@ export async function uploadToImageKit(
       onProgress?.(Math.round((event.loaded / event.total) * 100)),
     abortSignal: signal,
   });
+  if (
+    typeof result.url !== "string" ||
+    typeof result.fileId !== "string" ||
+    typeof result.filePath !== "string" ||
+    typeof result.name !== "string"
+  ) {
+    throw new Error("ImageKit returned incomplete upload details.");
+  }
   return {
     url: result.url,
     fileId: result.fileId,

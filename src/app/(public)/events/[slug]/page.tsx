@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import { getAdminFirestore, SESSION_COOKIE, verifySessionCookie } from "@/lib/auth/server";
 import RegisterButton from "./RegisterButton";
 import { eventDate } from "@/lib/events";
+import type { EventRecord } from "@/lib/events";
 
 export const dynamic = "force-dynamic";
 async function findEvent(slug: string) {
@@ -18,7 +19,19 @@ async function findEvent(slug: string) {
   const event = doc.data();
   if (!["published", "completed", "cancelled"].includes(event.status))
     return null;
-  return { id: doc.id, ...event };
+  const toIso = (value: unknown) => {
+    if (value && typeof value === "object" && "toDate" in value) {
+      const date = (value as { toDate: () => Date }).toDate();
+      return Number.isNaN(date.getTime()) ? "" : date.toISOString();
+    }
+    return typeof value === "string" ? value : "";
+  };
+  return {
+    ...event,
+    id: doc.id,
+    startAt: toIso(event.startAt),
+    endAt: toIso(event.endAt),
+  } as EventRecord;
 }
 export async function generateMetadata({
   params,
@@ -47,8 +60,7 @@ export default async function EventDetailPage({
   const { slug } = await params;
   const event = await findEvent(slug);
   if (!event) notFound();
-  const start =
-    event.startAt?.toDate?.().toISOString?.() ?? String(event.startAt ?? "");
+  const start = event.startAt;
   const ended = start ? new Date(start).getTime() < Date.now() : false;
   const token = await verifySessionCookie((await cookies()).get(SESSION_COOKIE)?.value);
   let registrationStatus = "";

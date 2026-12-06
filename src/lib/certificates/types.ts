@@ -1,4 +1,3 @@
-import type { StoredImage } from "@/lib/imagekit/types";
 
 export type CertificateField = {
   id: string;

@@ -262,24 +262,24 @@ export function MemberDirectory({
             className="mt-1.5 w-full rounded-xl border border-border px-3 py-2.5 text-sm text-ink outline-none focus:border-gblue"
           />
         </label>
-        {[
-          ["Role", role, setRole, ["all", "member", "core", "lead", "admin"]],
-          ["Status", status, setStatus, ["all", "active", "suspended"]],
-          ["Course", course, setCourse, ["all", ...courses]],
-          ["Branch", branch, setBranch, ["all", ...branches]],
-          ["Year", year, setYear, ["all", "1", "2", "3", "4"]],
-          ["Profile", completeness, setCompleteness, ["all", "complete", "incomplete"]],
-          ["Newsletter", newsletter, setNewsletter, ["all", "subscribed", "off"]],
-          ["Sort", sort, setSort, ["name", "joined", "active", "events"]],
-        ].map(([label, value, set, options]) => (
+        {([
+          { label: "Role", value: role, set: setRole, options: ["all", "member", "core", "lead", "admin"] },
+          { label: "Status", value: status, set: setStatus, options: ["all", "active", "suspended"] },
+          { label: "Course", value: course, set: setCourse, options: ["all", ...courses] },
+          { label: "Branch", value: branch, set: setBranch, options: ["all", ...branches] },
+          { label: "Year", value: year, set: setYear, options: ["all", "1", "2", "3", "4"] },
+          { label: "Profile", value: completeness, set: setCompleteness, options: ["all", "complete", "incomplete"] },
+          { label: "Newsletter", value: newsletter, set: setNewsletter, options: ["all", "subscribed", "off"] },
+          { label: "Sort", value: sort, set: setSort, options: ["name", "joined", "active", "events"] },
+        ] satisfies { label: string; value: string; set: (value: string) => void; options: string[] }[]).map(({ label, value, set, options }) => (
           <label key={String(label)} className="text-xs text-mute">
             {label}
             <select
-              value={String(value)}
-              onChange={(e) => (set as (v: string) => void)(e.target.value)}
+              value={value}
+              onChange={(e) => set(e.target.value)}
               className="mt-1.5 w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm capitalize text-ink"
             >
-              {(options as string[]).map((o) => (
+              {options.map((o) => (
                 <option key={o} value={o}>
                   {o === "all" ? "All" : o}
                 </option>
