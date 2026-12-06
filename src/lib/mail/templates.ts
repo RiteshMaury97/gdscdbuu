@@ -1,0 +1,67 @@
+import "server-only";
+
+const palette = {
+  blue: "#4285F4",
+  red: "#EA4335",
+  yellow: "#FBBC04",
+  green: "#34A853",
+  ink: "#202124",
+  mute: "#5F6368",
+};
+export function escapeHtml(value: string) {
+  return value.replace(
+    /[&<>"']/g,
+    (char) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        char
+      ]!,
+  );
+}
+export function emailLayout(
+  content: string,
+  unsubscribeUrl: string,
+  archiveUrl?: string,
+  footerText = "GDG on Campus DBUU · Dev Bhoomi Uttarakhand University",
+) {
+  const unsubscribe = escapeHtml(unsubscribeUrl);
+  const archive = archiveUrl
+    ? `<a href="${escapeHtml(archiveUrl)}" style="color:${palette.blue}">View in browser</a> · `
+    : "";
+  return `<!doctype html><html><body style="margin:0;background:#f8f9fa;font-family:Arial,sans-serif;color:${palette.ink}"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f8f9fa;padding:24px 12px"><tr><td align="center"><table role="presentation" width="600" cellspacing="0" cellpadding="0" style="max-width:600px;width:100%;background:#fff;border:1px solid #dadce0;border-radius:16px;overflow:hidden"><tr><td><table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td height="5" style="background:${palette.blue}"></td><td height="5" style="background:${palette.red}"></td><td height="5" style="background:${palette.yellow}"></td><td height="5" style="background:${palette.green}"></td></tr></table></td></tr><tr><td style="padding:30px 32px 10px;font-size:14px;font-weight:bold">GDG on Campus DBUU</td></tr><tr><td style="padding:12px 32px 32px;line-height:1.65;font-size:16px">${content}</td></tr><tr><td style="padding:20px 32px 28px;border-top:1px solid #dadce0;color:${palette.mute};font-size:12px;line-height:1.6">${escapeHtml(footerText)}<br>${archive}<a href="${unsubscribe}" style="color:${palette.mute}">Unsubscribe</a></td></tr></table></td></tr></table></body></html>`;
+}
+export function confirmationTemplate(
+  name: string,
+  confirmUrl: string,
+  unsubscribeUrl: string,
+) {
+  const safeName = escapeHtml(name || "there");
+  const url = escapeHtml(confirmUrl);
+  const content = `<h1 style="font-size:24px;line-height:1.25">Confirm your subscription</h1><p>Hi ${safeName},</p><p>Confirm that you want to receive GDG on Campus DBUU updates.</p><p style="margin:28px 0"><a href="${url}" style="background:${palette.blue};color:#fff;text-decoration:none;padding:12px 22px;border-radius:24px;display:inline-block">Confirm subscription</a></p><p style="font-size:13px;color:${palette.mute}">This link expires in 48 hours. If you didn’t request this, you can ignore this email.</p>`;
+  return {
+    html: emailLayout(content, unsubscribeUrl),
+    text: `Hi ${name || "there"}, confirm your subscription: ${confirmUrl}\nThis link expires in 48 hours.`,
+  };
+}
+export function welcomeTemplate(name: string, unsubscribeUrl: string) {
+  const content = `<h1 style="font-size:24px">Welcome to the community</h1><p>Hi ${escapeHtml(name || "there")},</p><p>You’re subscribed to GDG on Campus DBUU updates. We’ll share community news, events and opportunities with you.</p>`;
+  return {
+    html: emailLayout(content, unsubscribeUrl),
+    text: `Hi ${name || "there"}, you’re subscribed to GDG on Campus DBUU updates.`,
+  };
+}
+export function newsletterTemplate(
+  subject: string,
+  bodyHtml: string,
+  name: string,
+  unsubscribeUrl: string,
+  archiveUrl: string,
+) {
+  const content = `<p style="font-size:13px;color:${palette.mute}">Hi ${escapeHtml(name || "there")},</p>${bodyHtml}`;
+  return {
+    html: emailLayout(content, unsubscribeUrl, archiveUrl),
+    text: `${subject}\n\n${bodyHtml
+      .replace(/<[^>]*>/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()}`,
+  };
+}

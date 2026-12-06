@@ -146,8 +146,6 @@ export async function saveUserProfile(
   current: UserProfile,
 ) {
   const reference = doc(db, "users", user.uid);
-  const subscriber = doc(db, "subscribers", user.uid);
-  const existingSubscriber = await getDoc(subscriber);
   const batch = writeBatch(db);
   batch.set(
     reference,
@@ -179,19 +177,14 @@ export async function saveUserProfile(
     { merge: true },
   );
 
-  if (profile.newsletter) {
-    batch.set(
-      subscriber,
-      {
-        uid: user.uid,
-        email: current.email,
-        createdAt: existingSubscriber.data()?.createdAt ?? serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      },
-      { merge: true },
-    );
-  } else if (existingSubscriber.exists()) {
-    batch.delete(subscriber);
-  }
   await batch.commit();
+  if (profile.newsletter !== current.newsletter) {
+    const response = await fetch("/api/newsletter/member", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ active: profile.newsletter }),
+    });
+    const result = (await response.json()) as { message?: string };
+    if (!response.ok) throw new Error(result.message || "Newsletter preference could not be updated.");
+  }
 }

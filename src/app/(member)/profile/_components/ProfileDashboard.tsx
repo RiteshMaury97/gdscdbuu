@@ -381,9 +381,9 @@ export default function ProfileDashboard() {
     setError("");
     try {
       await reauthenticateWithPopup(user, new GoogleAuthProvider());
+        const subscriptionResponse = await fetch("/api/newsletter/member", { method: "DELETE" });
+        if (!subscriptionResponse.ok) throw new Error("Could not remove newsletter preferences.");
       await deleteDoc(doc(db, "users", user.uid));
-      const subscriber = await getDoc(doc(db, "subscribers", user.uid));
-      if (subscriber.exists()) await deleteDoc(subscriber.ref);
       await deleteUser(user);
       await fetch("/api/auth/logout", { method: "POST" });
       router.replace("/");

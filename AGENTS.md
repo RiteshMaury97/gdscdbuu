@@ -212,3 +212,5 @@ Event records are described in `src/lib/events.ts`; registrations live at
 `events/{eventId}/registrations/{uid}` and activity at
 `events/{eventId}/activity/{activityId}`. Deploy the updated rules with
 `firebase deploy --only firestore:rules`.
+
+Newsletter operations: `/admin/subscribers` is staff-only under `(member)`; subscriber reads and mutations use Admin SDK server actions in its route folder. Public newsletter endpoints are under `src/app/api/newsletter/`; signed token and subscription helpers are under `src/lib/mail/`. All mail must pass through `src/lib/mail/send.ts`. Never import Nodemailer or read SMTP credentials in client code. Firestore collections `subscribers`, `campaigns`, `mailQuota`, and `mailSettings` are admin/lead only; public rate-limit records are server-only. The newsletter member preference endpoint verifies the session cookie and updates the hashed-email subscriber record.

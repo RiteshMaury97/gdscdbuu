@@ -65,3 +65,17 @@ The `dbuu_only` eligibility option currently checks `@dbuu.ac.in`; change the do
 Event rules now allow public reads only for published, completed or cancelled event documents; admins/leads can manage event documents, and users can only read/create/cancel their own registration. Capacity and waitlist are enforced by the server transaction because Firestore client rules cannot safely maintain aggregate counts.
 
 This initial event feature does not yet include gallery/reordering, speaker and agenda editing, custom registration questions, certificate auto-issuance, QR check-in, or registration email delivery. Certificate issuance remains available through the existing certificate admin flow.
+
+## Newsletter mail setup
+
+All newsletter mail is sent server-side through Nodemailer and Gmail SMTP. Copy the mail variables from `.env.example` into `.env.local` and Vercel's Project Settings ? Environment Variables. Set `NEWSLETTER_SECRET` to a random secret of at least 32 characters and `NEXT_PUBLIC_SITE_URL` to the canonical site URL. Gmail SMTP uses the Gmail address as the visible sender; use a dedicated club account, ideally Google Workspace on the college domain, rather than a personal account.
+
+To create `GMAIL_APP_PASSWORD`, enable 2-Step Verification on the dedicated Google account, then create an App Password in Google Account security. Put its 16-character value in `GMAIL_APP_PASSWORD`; never commit credentials. Gmail limits vary by account: Google's current published figures are generally 500 messages/day for personal Gmail and 2,000/day for most Workspace accounts, with lower limits possible for new or restricted accounts. This app defaults to a 400-message daily cap and reserves quota for confirmation and welcome mail too. Gmail can throttle or suspend senders for high volume or poor recipient quality. Send only to people who opted in, ramp volume gradually, and remove hard bounces. Gmail SMTP keeps the Gmail address visible as sender.
+
+Vercel Cron may call the protected campaign processor at `/api/cron/send-campaigns`; configure `CRON_SECRET` in Vercel and use this entry in `vercel.json` when campaign batching is enabled:
+
+```json
+{ "crons": [{ "path": "/api/cron/send-campaigns", "schedule": "*/15 * * * *" }] }
+```
+
+Deploy Firestore security updates with `firebase deploy --only firestore:rules`. Subscriber, campaign, mail quota and mail settings data must be accessed through staff-only server code. Newsletter signup, confirmation and unsubscribe are handled by server routes and signed links.
