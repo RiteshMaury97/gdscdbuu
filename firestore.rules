@@ -1,0 +1,115 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedInAs(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    function validPhone(phone) {
+      return phone == '' || phone.matches('^[6-9][0-9]{9}$');
+    }
+
+    function validLink(url) {
+      return url == '' || url.matches('^https?://[^ ]+$');
+    }
+
+    function validProfile() {
+      return request.resource.data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'photoURL', 'phone', 'enrollmentNo',
+          'course', 'branch', 'year', 'section', 'bio', 'skills', 'interests',
+          'github', 'linkedin', 'portfolio', 'role', 'newsletter',
+          'eventsAttended', 'certificates', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() <= 60
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.photoURL is string
+        && request.resource.data.phone is string
+        && validPhone(request.resource.data.phone)
+        && request.resource.data.enrollmentNo is string
+        && request.resource.data.enrollmentNo.size() <= 30
+        && request.resource.data.course is string
+        && request.resource.data.course.size() <= 80
+        && request.resource.data.branch is string
+        && request.resource.data.branch.size() <= 80
+        && request.resource.data.year is int
+        && request.resource.data.year >= 0
+        && request.resource.data.year <= 4
+        && request.resource.data.section is string
+        && request.resource.data.section.size() <= 30
+        && request.resource.data.bio is string
+        && request.resource.data.bio.size() <= 200
+        && request.resource.data.skills is list
+        && request.resource.data.skills.size() <= 10
+        && request.resource.data.interests is list
+        && request.resource.data.interests.size() <= 9
+        && request.resource.data.github is string
+        && validLink(request.resource.data.github)
+        && request.resource.data.linkedin is string
+        && validLink(request.resource.data.linkedin)
+        && request.resource.data.portfolio is string
+        && validLink(request.resource.data.portfolio)
+        && request.resource.data.newsletter is bool
+        && request.resource.data.eventsAttended is list
+        && request.resource.data.certificates is list
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.updatedAt is timestamp;
+    }
+
+    match /users/{uid} {
+      allow read: if signedInAs(uid);
+      allow create: if signedInAs(uid)
+        && validProfile()
+        && request.resource.data.role == 'member'
+        && request.resource.data.eventsAttended.size() == 0
+        && request.resource.data.certificates.size() == 0;
+      allow update: if signedInAs(uid)
+        && validProfile()
+        && ((!('role' in resource.data))
+          || (request.resource.data.displayName.size() >= 2
+            && request.resource.data.enrollmentNo.size() >= 2
+            && request.resource.data.course.size() > 0
+            && request.resource.data.branch.size() > 0
+            && request.resource.data.year >= 1))
+        && ((!('role' in resource.data) && request.resource.data.role == 'member')
+          || request.resource.data.role == resource.data.role)
+        && ((!('eventsAttended' in resource.data) && request.resource.data.eventsAttended.size() == 0)
+          || request.resource.data.eventsAttended == resource.data.eventsAttended)
+        && ((!('certificates' in resource.data) && request.resource.data.certificates.size() == 0)
+          || request.resource.data.certificates == resource.data.certificates)
+        && (!('createdAt' in resource.data)
+          || request.resource.data.createdAt == resource.data.createdAt)
+        && (!('email' in resource.data)
+          || request.resource.data.email == resource.data.email)
+        && (!('photoURL' in resource.data)
+          || request.resource.data.photoURL == resource.data.photoURL);
+      allow delete: if signedInAs(uid);
+    }
+
+    match /events/{id} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /subscribers/{id} {
+      allow get: if signedInAs(id)
+        && (!exists(/databases/$(database)/documents/subscribers/$(id))
+          || resource.data.uid == id);
+      allow list: if false;
+      allow create: if (signedInAs(id)
+          && request.resource.data.uid == id
+          && request.resource.data.email == request.auth.token.email
+          && request.resource.data.createdAt is timestamp)
+        || (!('uid' in request.resource.data)
+          && request.resource.data.email is string
+          && request.resource.data.email.size() <= 320);
+      allow update: if signedInAs(id)
+        && resource.data.uid == id
+        && request.resource.data.uid == id
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if signedInAs(id) && resource.data.uid == id;
+    }
+  }
+}

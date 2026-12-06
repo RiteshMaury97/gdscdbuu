@@ -72,7 +72,9 @@ Firebase web keys are public by design. Access is controlled by Firestore securi
 | `/faq` | `src/app/faq/page.tsx` | Server | Accordion built with native `<details>` |
 | `/newsletter` | `src/app/newsletter/page.tsx` | Client | Email form, writes to Firestore `subscribers` |
 | `/team` | `src/app/team/page.tsx` | Server | Team cards (initial avatar, name, role) |
-| `/login` | `src/app/login/page.tsx` | Client | Google sign-in and log out with Firebase Auth |
+| `/login` | `src/app/login/page.tsx` | Client | Google sign-in; successful sign-in opens `/profile` |
+| `/profile` | `src/app/profile/page.tsx` | Server + client editor | Authenticated profile, education, interests, attendance, certificates, and account settings |
+| `/dashboard` | `src/app/dashboard/page.tsx` | Server | Compatibility redirect to `/profile` |
 
 Shared layout in `src/app/layout.tsx`: `Navbar` (sticky, mobile menu), `<main>`, `Footer`.
 
@@ -141,17 +143,20 @@ email: string
 createdAt: timestamp (serverTimestamp)
 ```
 
-**Suggested Firestore rules**
+`users/{uid}` (the document ID and `uid` field match the Firebase Auth UID)
+```
+displayName, email, photoURL, phone, enrollmentNo, course, branch, year,
+section, bio, skills, interests, github, linkedin, portfolio, role,
+newsletter, eventsAttended, certificates, createdAt, updatedAt
+```
+Members can edit their own profile fields. Firestore rules keep `role`,
+`eventsAttended`, `certificates`, account email, and creation time unchanged
+for member writes. Assign elevated roles and attendance/certificates through
+trusted admin tooling or the Firebase console.
 
-```
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    match /events/{id}      { allow read: if true; allow write: if false; }
-    match /subscribers/{id} { allow create: if request.resource.data.email is string; allow read, update, delete: if false; }
-  }
-}
-```
+Firestore rules are in `firestore.rules` and are selected by `firebase.json`.
+Deploy them to the active Firebase project with
+`firebase deploy --only firestore:rules`.
 
 Add events from the Firebase console, or build an admin page later and restrict writes to specific admin UIDs.
 

@@ -518,6 +518,7 @@ const BadgeFaces = React.memo(function BadgeFaces({
           <span className="relative block size-full overflow-hidden rounded-full bg-muted">
             <Silhouette />
             {!failed && (
+              // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={item.image}
                 alt=""
