@@ -1,0 +1,121 @@
+import Link from "next/link";
+import Brackets from "@/components/Brackets";
+import { fallbackEvents, dot } from "@/lib/data";
+
+const pillars = [
+  {
+    t: "Learn",
+    d: "Study jams and workshops on Android, Flutter, Firebase, Cloud and AI.",
+    c: "bg-gblue",
+  },
+  {
+    t: "Build",
+    d: "Hackathons and project nights where ideas become working apps.",
+    c: "bg-gred",
+  },
+  {
+    t: "Connect",
+    d: "Meet seniors, alumni and Google Developer Experts.",
+    c: "bg-gyellow",
+  },
+  {
+    t: "Grow",
+    d: "Leadership roles, certificates and portfolio-ready projects.",
+    c: "bg-ggreen",
+  },
+];
+
+export default function Home() {
+  return (
+    <>
+      <section className="mx-auto grid max-w-6xl items-center gap-10 px-5 py-20 md:grid-cols-[1.3fr_1fr] md:py-28">
+        <div>
+          <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-black/10 px-4 py-1.5 text-sm text-mute">
+            <span className="size-2 rounded-full bg-ggreen" /> Now recruiting
+            for the 2026–27 team
+          </p>
+          <h1 className="text-5xl font-semibold leading-[1.05] tracking-tight md:text-7xl">
+            Code together.
+            <br />
+            Ship something real.
+          </h1>
+          <p className="mt-6 max-w-lg text-lg text-mute">
+            GDG on Campus DBUU is the student developer community where you
+            learn Google technologies by building with your peers.
+          </p>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Link
+              href="/login"
+              className="rounded-full bg-gblue px-7 py-3 font-medium text-white hover:bg-gblue/90"
+            >
+              Join the community
+            </Link>
+            <Link
+              href="/events"
+              className="rounded-full border border-black/15 px-7 py-3 font-medium hover:bg-wash"
+            >
+              See upcoming events
+            </Link>
+          </div>
+        </div>
+        <div className="flex items-center justify-center rounded-[2.5rem] bg-wash p-10">
+          <Brackets className="w-full max-w-sm" />
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-6xl px-5">
+        <div className="grid gap-px overflow-hidden rounded-3xl border border-black/10 bg-black/10 sm:grid-cols-2 lg:grid-cols-4">
+          {pillars.map((p) => (
+            <div key={p.t} className="bg-white p-7">
+              <span className={`mb-5 block h-1.5 w-10 rounded-full ${p.c}`} />
+              <h2 className="text-xl font-semibold">{p.t}</h2>
+              <p className="mt-2 text-mute">{p.d}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="mx-auto mt-24 max-w-6xl px-5">
+        <div className="flex items-end justify-between">
+          <h2 className="text-3xl font-semibold tracking-tight">Coming up</h2>
+          <Link href="/events" className="text-gblue hover:underline">
+            All events
+          </Link>
+        </div>
+        <ul className="mt-6 divide-y divide-black/10 border-y border-black/10">
+          {fallbackEvents.map((e) => (
+            <li key={e.id} className="flex items-center gap-5 py-5">
+              <span
+                className={`size-3 shrink-0 rounded-full ${dot[e.color]}`}
+              />
+              <div className="flex-1">
+                <p className="font-medium">{e.title}</p>
+                <p className="text-sm text-mute">{e.place}</p>
+              </div>
+              <time className="text-sm text-mute">
+                {new Date(e.date).toLocaleDateString("en-IN", {
+                  day: "numeric",
+                  month: "short",
+                })}
+              </time>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="mx-auto mt-24 max-w-6xl px-5">
+        <div className="rounded-[2rem] bg-ink p-10 text-white md:p-14">
+          <h2 className="max-w-lg text-3xl font-semibold tracking-tight md:text-4xl">
+            Get one email a month with what’s happening.
+          </h2>
+          <Link
+            href="/newsletter"
+            className="mt-6 inline-block rounded-full bg-gyellow px-7 py-3 font-medium text-ink hover:bg-gyellow/90"
+          >
+            Subscribe to the newsletter
+          </Link>
+        </div>
+      </section>
+    </>
+  );
+}
