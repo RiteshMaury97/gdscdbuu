@@ -106,8 +106,28 @@ service cloud.firestore {
     }
 
     match /events/{id} {
-      allow read: if true;
-      allow write: if false;
+      allow read: if certificateStaff()
+        || resource.data.status in ['published', 'completed', 'cancelled'];
+      allow create, update, delete: if certificateStaff();
+
+      match /registrations/{uid} {
+        allow read: if certificateStaff() || signedInAs(uid);
+        allow create: if signedInAs(uid)
+          && request.resource.data.uid == uid
+          && request.resource.data.status in ['registered', 'waitlisted', 'pending']
+          && request.resource.data.registeredAt is timestamp;
+        allow update: if certificateStaff()
+          || (signedInAs(uid)
+            && resource.data.uid == uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+            && request.resource.data.status == 'cancelled');
+        allow delete: if certificateStaff();
+      }
+
+      match /activity/{activityId} {
+        allow read: if certificateStaff();
+        allow write: if false;
+      }
     }
 
     match /subscribers/{id} {

@@ -1,48 +1,8 @@
-// Fallback content. Replace with your real details or move to Firestore.
-export type EventItem = {
-  id: string;
-  title: string;
-  date: string;
-  place: string;
-  desc: string;
-  tag: string;
-  color: "blue" | "red" | "yellow" | "green";
-};
 export type Member = {
   name: string;
   role: string;
   color: "blue" | "red" | "yellow" | "green";
 };
-
-export const fallbackEvents: EventItem[] = [
-  {
-    id: "1",
-    title: "Flutter Study Jam",
-    date: "2026-12-20",
-    place: "DBUU Seminar Hall",
-    desc: "Build and ship your first Flutter app in one afternoon.",
-    tag: "Workshop",
-    color: "blue",
-  },
-  {
-    id: "2",
-    title: "Intro to Firebase",
-    date: "2027-01-10",
-    place: "Computer Lab 2",
-    desc: "Auth, Firestore and hosting from zero.",
-    tag: "Workshop",
-    color: "yellow",
-  },
-  {
-    id: "3",
-    title: "Solution Challenge Kickoff",
-    date: "2027-01-24",
-    place: "Auditorium",
-    desc: "Form teams and pick a UN goal to solve with Google tech.",
-    tag: "Hackathon",
-    color: "green",
-  },
-];
 
 export const team: Member[] = [
   { name: "Your Name", role: "GDG on Campus Lead", color: "blue" },

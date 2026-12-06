@@ -59,6 +59,9 @@ Route File Type Purpose
 /dashboard, /profile, /my-events, /my-certificates, /settings src/app/(member)/... Member pages; server session required
 /admin/** src/app/(member)/admin/... Lead/admin pages; server role required
 /api/** src/app/api/... Route handlers; each private handler verifies auth itself
+/admin/events, /admin/events/new, /admin/events/[id] Event list, create and edit (admin/lead)
+/admin/events/[id]/registrations Registration search, check-in and CSV export (admin/lead)
+/events/[slug] Public event detail and registration
 
 `src/app/layout.tsx` owns the document, font and metadata. Public pages use `(public)/layout.tsx` for Navbar, `<main>` and Footer; member pages use `(member)/layout.tsx` for the authenticated member shell.
 
@@ -118,6 +121,11 @@ desc: string
 tag: string // Workshop, Hackathon, Talk...
 color: "blue" | "red" | "yellow" | "green"
 
+New event documents use `src/lib/events.ts`: slug, summary, description, type,
+tags, startAt/endAt timestamps, mode, cover, registration settings and counts.
+`events/{eventId}/registrations/{uid}` stores one member registration per event.
+`events/{eventId}/activity/{activityId}` stores admin event activity.
+
 subscribers
 
 email: string
@@ -128,12 +136,13 @@ Suggested Firestore rules
 rules_version = '2';
 service cloud.firestore {
 match /databases/{database}/documents {
-match /events/{id} { allow read: if true; allow write: if false; }
+match /events/{id} { allow read: if certificateStaff() || resource.data.status in ['published', 'completed', 'cancelled']; allow write: if certificateStaff(); }
+match /events/{id}/registrations/{uid} { owner can create/read/cancel; certificateStaff can read/update; }
 match /subscribers/{id} { allow create: if request.resource.data.email is string; allow read, update, delete: if false; }
 }
 }
 
-Add events from the Firebase console, or build an admin page later and restrict writes to specific admin UIDs.
+Use `/admin/events` to manage events. Registration count and waitlist changes happen in the server transaction handler.
 
 Auth: Google provider only. Enable it in Firebase console, Authentication, Sign-in method. Add the production domain under Authorized domains.
 
@@ -192,8 +201,14 @@ Placeholders to replace before launch
 [ ] Official GDG on Campus chapter page link and Google branding check
 [ ] Favicon and Open Graph image in src/app
 Roadmap ideas
-Admin page to create and edit events (Auth + admin UID check)
-Event registration with attendee list per event
+Event gallery, rich registration questions, QR check-in and certificate auto-issuance
 Members-only area for resources and recordings
 Blog or past-event gallery
 Deploy on Vercel or Firebase Hosting, add analytics
+
+Event routes: `/admin/events`, `/admin/events/new`, `/admin/events/[id]`,
+`/admin/events/[id]/registrations`, `/events/[slug]`, and `/my-events`.
+Event records are described in `src/lib/events.ts`; registrations live at
+`events/{eventId}/registrations/{uid}` and activity at
+`events/{eventId}/activity/{activityId}`. Deploy the updated rules with
+`firebase deploy --only firestore:rules`.

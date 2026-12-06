@@ -1,24 +1,39 @@
 import type { Metadata } from "next";
-import { collection, getDocs, orderBy, query } from "firebase/firestore";
-import { db } from "@/lib/firebase";
-import { fallbackEvents, dot, text, type EventItem } from "@/lib/data";
+import { dot, text } from "@/lib/data";
 import PageHead from "@/components/PageHead";
+import Link from "next/link";
+import { getAdminFirestore } from "@/lib/auth/server";
 
 export const metadata: Metadata = { title: "Events" };
 export const revalidate = 60; // refresh from Firestore every minute
 
-async function getEvents(): Promise<EventItem[]> {
+type PublicEvent = { id: string; title: string; date: string; place: string; summary: string; type: string; color: keyof typeof dot; slug: string };
+
+async function getEvents(): Promise<PublicEvent[]> {
   try {
-    const snap = await getDocs(
-      query(collection(db, "events"), orderBy("date", "asc")),
-    );
-    const items = snap.docs.map((d) => ({
-      id: d.id,
-      ...(d.data() as Omit<EventItem, "id">),
-    }));
-    return items.length ? items : fallbackEvents;
+    const snap = await getAdminFirestore()
+      .collection("events")
+      .where("status", "in", ["published", "completed"])
+      .get();
+    const items = snap.docs
+      .map((d) => {
+        const data = d.data();
+        const start = data.startAt?.toDate?.() as Date | undefined;
+        return {
+          id: d.id,
+          title: String(data.title ?? ""),
+          date: start ? start.toISOString() : String(data.date ?? ""),
+          place: String(data.venue?.name ?? data.place ?? data.mode ?? ""),
+          summary: typeof data.summary === "string" ? data.summary : "",
+          type: typeof data.type === "string" ? data.type : "",
+          color: data.color in dot ? data.color as keyof typeof dot : "blue",
+          slug: typeof data.slug === "string" ? data.slug : "",
+        };
+      })
+      .sort((a, b) => a.date.localeCompare(b.date));
+    return items;
   } catch {
-    return fallbackEvents;
+    return [];
   }
 }
 
@@ -30,20 +45,21 @@ export default async function Events() {
         title="Events"
         sub="Workshops, hackathons and talks. All free for students."
       />
-      <div className="mx-auto grid max-w-6xl gap-6 px-5 py-16 md:grid-cols-2 lg:grid-cols-3">
+      {events.length ? <div className="mx-auto grid max-w-6xl gap-6 px-5 py-16 md:grid-cols-2 lg:grid-cols-3">
         {events.map((e) => (
-          <article
+          <Link
+            href={`/events/${e.slug}`}
             key={e.id}
             className="flex flex-col rounded-2xl border border-black/10 p-6 transition-shadow hover:shadow-lg"
           >
             <div className="flex items-center gap-2">
               <span className={`size-2.5 rounded-full ${dot[e.color]}`} />
               <span className={`text-sm font-medium ${text[e.color]}`}>
-                {e.tag}
+                {e.type}
               </span>
             </div>
             <h2 className="mt-4 text-xl font-semibold">{e.title}</h2>
-            <p className="mt-2 flex-1 text-mute">{e.desc}</p>
+            <p className="mt-2 flex-1 text-mute">{e.summary}</p>
             <p className="mt-5 text-sm text-mute">
               {new Date(e.date).toLocaleDateString("en-IN", {
                 dateStyle: "long",
@@ -51,9 +67,9 @@ export default async function Events() {
               <br />
               {e.place}
             </p>
-          </article>
+          </Link>
         ))}
-      </div>
+      </div> : <section className="mx-auto max-w-6xl px-5 py-16"><div className="rounded-2xl border border-border bg-white px-6 py-12 text-center"><h2 className="text-xl font-semibold">No events yet</h2><p className="mt-2 text-mute">We’re planning what’s next. Check back soon for upcoming events.</p></div></section>}
     </>
   );
 }

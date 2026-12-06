@@ -22,15 +22,23 @@ export default async function DashboardPage() {
   const latestCertificate = [...certificates].sort((a, b) =>
     String(b.date ?? "").localeCompare(String(a.date ?? "")),
   )[0];
-  let nextEvent: { title?: string; date?: string; place?: string } | null = null;
+  let nextEvent: { title?: string; date?: string; place?: string; timeZone?: string; startAt?: { toDate?: () => Date }; venue?: { name?: string } } | null = null;
   try {
     const upcoming = await getAdminFirestore()
       .collection("events")
-      .where("date", ">=", new Date().toISOString().slice(0, 10))
-      .orderBy("date")
-      .limit(1)
+      .where("status", "==", "published")
       .get();
-    nextEvent = upcoming.empty ? null : upcoming.docs[0].data();
+    const next = upcoming.docs
+      .map((doc) => doc.data())
+      .filter((event) => {
+        const start = event.startAt?.toDate?.().getTime?.() ?? new Date(event.date ?? "").getTime();
+        return Number.isFinite(start) && start >= Date.now();
+      })
+      .sort((a, b) => {
+        const start = (event: typeof a) => event.startAt?.toDate?.().getTime?.() ?? new Date(event.date ?? "").getTime();
+        return start(a) - start(b);
+      })[0];
+    nextEvent = next ?? null;
   } catch { nextEvent = null; }
   return (
     <div className="space-y-7">
@@ -80,7 +88,7 @@ export default async function DashboardPage() {
             {nextEvent?.title ?? "No upcoming events yet"}
           </h2>
           <p className="mt-2 text-sm text-mute">
-            {nextEvent ? [nextEvent.date, nextEvent.place].filter(Boolean).join(" · ") : "Explore the events page for the latest chapter activities."}
+            {nextEvent ? [nextEvent.startAt?.toDate?.().toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: nextEvent.timeZone ?? "Asia/Kolkata" }) ?? nextEvent.date, nextEvent.venue?.name ?? nextEvent.place].filter(Boolean).join(" · ") : "Explore the events page for the latest chapter activities."}
           </p>
           <Link
             href="/events"

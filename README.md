@@ -33,7 +33,7 @@ After deployment, add the Vercel production and preview domains to Firebase Auth
 
 Public pages use the `(public)` route group and keep the public Navbar and Footer. Signed-in pages live in `(member)` and use a separate header and sidebar. The member routes are `/dashboard`, `/profile`, `/my-events`, `/my-certificates` and `/settings`; admin routes are under `/admin/**`. A Firebase ID token is exchanged at `/api/auth/session` for a five-day `httpOnly`, `sameSite=lax` cookie. Middleware checks for cookie presence; the server layout verifies the cookie and loads the member role. The server service account is required locally and on Vercel for cookie verification and role checks. Logout clears the cookie at `/api/auth/logout`.
 
-To grant admin access, set the member's `users/{uid}.role` to `admin` or `lead` in Firestore. The UID `XvgBA2ImIDVf8444VvAhucvdFro1` is the configured superadmin. The existing Firestore rules were not changed in this route reorganization: member profile documents remain owner-scoped, certificate collections use the existing staff check, and public events remain read-only.
+To grant admin access, set the member's `users/{uid}.role` to `admin` or `lead` in Firestore. The UID `XvgBA2ImIDVf8444VvAhucvdFro1` is the configured superadmin. Deploy current rules after event updates with `firebase deploy --only firestore:rules`.
 
 ## Certificate admin
 
@@ -51,5 +51,17 @@ Email delivery requires a trusted server mail integration; it is not configured 
 
 ## Firestore collections
 
-- `events`: `title`, `date` (`YYYY-MM-DD`), `place`, `desc`, `tag`, `color`.
+- `events`: new records use `title`, unique `slug`, `summary`, `description`, `type`, `tags`, `startAt`, `endAt`, `timeZone`, `mode`, optional `venue`/`online`, ImageKit `cover`, `registration`, `counts`, `status` and `featured`. Older records may still use `date`, `place`, `desc`, `tag`, `color`.
+- `events/{eventId}/registrations/{uid}`: member registration, status, profile snapshot, answers and check-in fields. A UID document key prevents duplicate registrations.
+- `events/{eventId}/activity/{activityId}`: admin create, edit, publish and status actions.
 - `subscribers`: newsletter signups.
+
+## Event administration and registration
+
+Admins and leads manage events at `/admin/events`. Create a draft, upload a cover to the `/gdg-dbuu/events` ImageKit folder, then publish. Public event pages use `/events/[slug]`; members can register from there and see their registrations at `/my-events`. Registration checks authentication, event dates, eligibility, capacity and waitlist availability inside a Firestore transaction. Cancelling a registration promotes the oldest waitlisted member when a place opens. Admin check-in is available in the event's Registrations page and records attendance in `users/{uid}.eventsAttended`.
+
+The `dbuu_only` eligibility option currently checks `@dbuu.ac.in`; change the domain in `src/app/api/events/[id]/register/route.ts` if DBUU uses a different student email domain. A composite Firestore index is needed for waitlist promotion: collection `registrations`, fields `status` ascending and `registeredAt` ascending. Member registrations also use a collection-group equality query on `uid` (single-field index).
+
+Event rules now allow public reads only for published, completed or cancelled event documents; admins/leads can manage event documents, and users can only read/create/cancel their own registration. Capacity and waitlist are enforced by the server transaction because Firestore client rules cannot safely maintain aggregate counts.
+
+This initial event feature does not yet include gallery/reordering, speaker and agenda editing, custom registration questions, certificate auto-issuance, QR check-in, or registration email delivery. Certificate issuance remains available through the existing certificate admin flow.

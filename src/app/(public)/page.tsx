@@ -1,6 +1,9 @@
 import Link from "next/link";
 import Brackets from "@/components/Brackets";
-import { fallbackEvents, dot } from "@/lib/data";
+import { dot } from "@/lib/data";
+import { getAdminFirestore } from "@/lib/auth/server";
+
+export const revalidate = 60;
 
 const pillars = [
   {
@@ -25,7 +28,12 @@ const pillars = [
   },
 ];
 
-export default function Home() {
+export default async function Home() {
+  let events: {id:string;title:string;place:string;date:string;color:"blue"|"red"|"yellow"|"green";slug?:string}[] = [];
+  try {
+    const snapshot = await getAdminFirestore().collection("events").where("status","==","published").get();
+    events = snapshot.docs.map((doc)=>{const event=doc.data();const start=event.startAt?.toDate?.() as Date|undefined;return{id:doc.id,title:typeof event.title==="string"?event.title:"",place:typeof event.venue?.name==="string"?event.venue.name:"",date:start?.toISOString()??"",color:event.color??"blue",slug:typeof event.slug==="string"?event.slug:undefined};}).filter((event)=>event.title&&event.slug&&event.date&&new Date(event.date).getTime()>=Date.now()).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,3);
+  } catch { events=[]; }
   return (
     <>
       <section className="mx-auto grid max-w-6xl items-center gap-10 px-5 py-20 md:grid-cols-[1.3fr_1fr] md:py-28">
@@ -83,15 +91,15 @@ export default function Home() {
           </Link>
         </div>
         <ul className="mt-6 divide-y divide-black/10 border-y border-black/10">
-          {fallbackEvents.map((e) => (
+          {events.length ? events.map((e) => (
             <li key={e.id} className="flex items-center gap-5 py-5">
               <span
                 className={`size-3 shrink-0 rounded-full ${dot[e.color]}`}
               />
-              <div className="flex-1">
+              <Link href={e.slug?`/events/${e.slug}`:"/events"} className="flex-1">
                 <p className="font-medium">{e.title}</p>
                 <p className="text-sm text-mute">{e.place}</p>
-              </div>
+              </Link>
               <time className="text-sm text-mute">
                 {new Date(e.date).toLocaleDateString("en-IN", {
                   day: "numeric",
@@ -99,7 +107,7 @@ export default function Home() {
                 })}
               </time>
             </li>
-          ))}
+          )) : <li className="py-8 text-center"><p className="font-medium">No events yet</p><p className="mt-1 text-sm text-mute">Coming soon. Check back for the next GDG on Campus DBUU event.</p></li>}
         </ul>
       </section>
 
