@@ -8,6 +8,7 @@ import {
   type Timestamp,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import type { StoredImage } from "@/lib/imagekit/types";
 
 export type MemberRole = "member" | "core" | "lead" | "admin";
 
@@ -15,6 +16,7 @@ export type Certificate = {
   title: string;
   date: string;
   url?: string;
+  certId?: string;
 };
 
 export type UserProfile = {
@@ -22,6 +24,7 @@ export type UserProfile = {
   displayName: string;
   email: string;
   photoURL: string;
+  photo?: StoredImage;
   phone: string;
   enrollmentNo: string;
   course: string;
@@ -153,6 +156,7 @@ export async function saveUserProfile(
       displayName: profile.displayName,
       email: current.email,
       photoURL: current.photoURL,
+      ...(current.photo ? { photo: current.photo } : {}),
       phone: profile.phone,
       enrollmentNo: profile.enrollmentNo,
       course: profile.course,

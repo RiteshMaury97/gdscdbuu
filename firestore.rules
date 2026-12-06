@@ -5,6 +5,12 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid == uid;
     }
 
+    function certificateStaff() {
+      return request.auth != null
+        && (request.auth.uid == 'XvgBA2ImIDVf8444VvAhucvdFro1'
+          || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['admin', 'lead']);
+    }
+
     function validPhone(phone) {
       return phone == '' || phone.matches('^[6-9][0-9]{9}$');
     }
@@ -15,7 +21,7 @@ service cloud.firestore {
 
     function validProfile() {
       return request.resource.data.keys().hasOnly([
-          'uid', 'displayName', 'email', 'photoURL', 'phone', 'enrollmentNo',
+          'uid', 'displayName', 'email', 'photoURL', 'photo', 'phone', 'enrollmentNo',
           'course', 'branch', 'year', 'section', 'bio', 'skills', 'interests',
           'github', 'linkedin', 'portfolio', 'role', 'newsletter',
           'eventsAttended', 'certificates', 'createdAt', 'updatedAt'
@@ -25,6 +31,16 @@ service cloud.firestore {
         && request.resource.data.displayName.size() <= 60
         && request.resource.data.email == request.auth.token.email
         && request.resource.data.photoURL is string
+        && (!('photo' in request.resource.data)
+          || (request.resource.data.photo is map
+            && request.resource.data.photo.keys().hasOnly(['url', 'fileId', 'filePath', 'width', 'height', 'name'])
+            && request.resource.data.photo.url is string
+            && request.resource.data.photo.url.matches('^https://ik\\.imagekit\\.io/[^ ]+$')
+            && request.resource.data.photo.fileId is string
+            && request.resource.data.photo.filePath is string
+            && request.resource.data.photo.width is number
+            && request.resource.data.photo.height is number
+            && request.resource.data.photo.name is string))
         && request.resource.data.phone is string
         && validPhone(request.resource.data.phone)
         && request.resource.data.enrollmentNo is string
@@ -58,13 +74,15 @@ service cloud.firestore {
     }
 
     match /users/{uid} {
-      allow read: if signedInAs(uid);
+      allow read: if signedInAs(uid) || certificateStaff();
       allow create: if signedInAs(uid)
         && validProfile()
         && request.resource.data.role == 'member'
         && request.resource.data.eventsAttended.size() == 0
         && request.resource.data.certificates.size() == 0;
-      allow update: if signedInAs(uid)
+      allow update: if (certificateStaff()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['certificates']))
+        || (signedInAs(uid)
         && validProfile()
         && ((!('role' in resource.data))
           || (request.resource.data.displayName.size() >= 2
@@ -83,7 +101,7 @@ service cloud.firestore {
         && (!('email' in resource.data)
           || request.resource.data.email == resource.data.email)
         && (!('photoURL' in resource.data)
-          || request.resource.data.photoURL == resource.data.photoURL);
+          || request.resource.data.photoURL == resource.data.photoURL));
       allow delete: if signedInAs(uid);
     }
 
@@ -110,6 +128,27 @@ service cloud.firestore {
         && request.resource.data.email == resource.data.email
         && request.resource.data.createdAt == resource.data.createdAt;
       allow delete: if signedInAs(id) && resource.data.uid == id;
+    }
+
+    match /certificateTemplates/{templateId} {
+      allow read, write: if certificateStaff();
+    }
+
+    match /certificates/{certId} {
+      allow get: if true;
+      allow list: if certificateStaff();
+      allow create: if certificateStaff()
+        && request.resource.data.certId == certId
+        && request.resource.data.status == 'valid'
+        && request.resource.data.issuedBy == request.auth.uid;
+      allow update: if certificateStaff()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'imageUrl'])
+        && (request.resource.data.status == resource.data.status || request.resource.data.status == 'revoked');
+      allow delete: if false;
+    }
+
+    match /counters/{counterId} {
+      allow read, write: if certificateStaff() && counterId == 'certificates';
     }
   }
 }

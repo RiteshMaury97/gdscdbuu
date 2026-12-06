@@ -9,6 +9,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import Link from "next/link";
+import ImageKitImage from "@/components/ImageKitImage";
 import { useRouter } from "next/navigation";
 import {
   deleteUser,
@@ -21,6 +22,7 @@ import {
 } from "firebase/auth";
 import { deleteDoc, doc, getDoc } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
+import CertificateLinks from "@/components/CertificateLinks";
 import {
   getUserProfile,
   saveUserProfile,
@@ -521,10 +523,11 @@ export default function ProfileDashboard() {
         <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
           <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gblue/10 text-3xl font-semibold text-gblue">
             {profile.photoURL ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
+              <ImageKitImage
                 src={profile.photoURL}
                 alt=""
+                width={80}
+                height={80}
                 className="size-full object-cover"
               />
             ) : (
@@ -977,16 +980,10 @@ export default function ProfileDashboard() {
                       <p className="mt-1 text-xs text-mute">
                         {certificate.date}
                       </p>
-                      {certificate.url && (
-                        <a
-                          href={certificate.url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="mt-1 inline-block text-sm text-gblue hover:underline"
-                        >
-                          View certificate
-                        </a>
-                      )}
+                      <CertificateLinks
+                        certId={certificate.certId}
+                        fallbackUrl={certificate.url}
+                      />
                     </li>
                   ))}
                 </ul>

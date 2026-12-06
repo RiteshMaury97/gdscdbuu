@@ -1,0 +1,17 @@
+export type StoredImage = {
+  url: string;
+  fileId: string;
+  filePath: string;
+  width: number;
+  height: number;
+  name: string;
+};
+
+export const IMAGEKIT_FOLDERS = [
+  "/gdg-dbuu/certificate-templates",
+  "/gdg-dbuu/certificate-assets",
+  "/gdg-dbuu/fonts",
+  "/gdg-dbuu/profiles",
+  "/gdg-dbuu/events",
+] as const;
+export type ImageKitFolder = (typeof IMAGEKIT_FOLDERS)[number];

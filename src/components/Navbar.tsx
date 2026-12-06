@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import ImageKitImage from "@/components/ImageKitImage";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { onAuthStateChanged, signOut, type User } from "firebase/auth";
@@ -25,7 +26,9 @@ export default function Navbar() {
   useEffect(() => onAuthStateChanged(auth, setUser), []);
 
   async function logOut() {
-    const allowed = window.dispatchEvent(new Event("gdg:before-logout", { cancelable: true }));
+    const allowed = window.dispatchEvent(
+      new Event("gdg:before-logout", { cancelable: true }),
+    );
     if (!allowed) return;
     await signOut(auth);
     setProfileMenu(false);
@@ -65,20 +68,48 @@ export default function Navbar() {
                 onClick={() => setProfileMenu((value) => !value)}
                 className="flex size-10 items-center justify-center overflow-hidden rounded-full bg-gblue/10 font-semibold text-gblue ring-1 ring-ink/10"
               >
-                {user.photoURL
-                  // eslint-disable-next-line @next/next/no-img-element
-                  ? <img src={user.photoURL} alt="" className="size-full object-cover" />
-                  : (user.displayName || user.email || "M").slice(0, 1).toUpperCase()}
+                {user.photoURL ? (
+                  <ImageKitImage
+                    src={user.photoURL}
+                    alt=""
+                    width={32}
+                    height={32}
+                    className="size-full object-cover"
+                  />
+                ) : (
+                  (user.displayName || user.email || "M")
+                    .slice(0, 1)
+                    .toUpperCase()
+                )}
               </button>
               {profileMenu && (
                 <div className="absolute right-0 top-12 z-50 w-48 rounded-2xl border border-ink/10 bg-white p-2 shadow-lg">
-                  <Link href="/profile" onClick={() => setProfileMenu(false)} className="block rounded-xl px-3 py-2 text-sm hover:bg-wash">Profile</Link>
-                  <button type="button" onClick={logOut} className="block w-full rounded-xl px-3 py-2 text-left text-sm text-gred hover:bg-gred/10">Log out</button>
+                  <Link
+                    href="/profile"
+                    onClick={() => setProfileMenu(false)}
+                    className="block rounded-xl px-3 py-2 text-sm hover:bg-wash"
+                  >
+                    Profile
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={logOut}
+                    className="block w-full rounded-xl px-3 py-2 text-left text-sm text-gred hover:bg-gred/10"
+                  >
+                    Log out
+                  </button>
                 </div>
               )}
             </li>
           ) : (
-            <li><Link href="/login" className="ml-2 rounded-full bg-gblue px-5 py-2 text-sm font-medium text-white hover:bg-gblue/90">Log in</Link></li>
+            <li>
+              <Link
+                href="/login"
+                className="ml-2 rounded-full bg-gblue px-5 py-2 text-sm font-medium text-white hover:bg-gblue/90"
+              >
+                Log in
+              </Link>
+            </li>
           )}
         </ul>
         <button
@@ -94,7 +125,10 @@ export default function Navbar() {
       </nav>
       {open && (
         <ul className="border-t border-black/10 px-5 pb-4 md:hidden">
-          {[...links, [user ? "/profile" : "/login", user ? "Profile" : "Log in"]].map(([href, label]) => (
+          {[
+            ...links,
+            [user ? "/profile" : "/login", user ? "Profile" : "Log in"],
+          ].map(([href, label]) => (
             <li key={href}>
               <Link
                 href={href}
@@ -105,7 +139,17 @@ export default function Navbar() {
               </Link>
             </li>
           ))}
-          {user && <li><button type="button" onClick={logOut} className="block py-3 text-gred">Log out</button></li>}
+          {user && (
+            <li>
+              <button
+                type="button"
+                onClick={logOut}
+                className="block py-3 text-gred"
+              >
+                Log out
+              </button>
+            </li>
+          )}
         </ul>
       )}
     </header>

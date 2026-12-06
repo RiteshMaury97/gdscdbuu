@@ -6,22 +6,35 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "migrate:storage-to-imagekit": "node --env-file=.env.local --import tsx scripts/migrate-storage-to-imagekit.ts"
   },
   "dependencies": {
+    "@imagekit/next": "^2.1.6",
     "firebase": "^11.0.0",
+    "firebase-admin": "^14.5.1",
+    "jspdf": "^4.2.1",
+    "jszip": "^3.10.2",
     "next": "^15.0.0",
+    "qrcode": "^1.5.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.0.0",
     "@types/node": "^20",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9.39.5",
     "eslint-config-next": "^15.5.29",
     "tailwindcss": "^4.0.0",
+    "tsx": "^4.23.15",
     "typescript": "^5"
+  },
+  "allowScripts": {
+    "@firebase/util@1.12.1": true,
+    "core-js@3.51.0": true,
+    "protobufjs@7.6.6": true
   }
 }
