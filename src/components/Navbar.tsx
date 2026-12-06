@@ -4,7 +4,7 @@ import ImageKitImage from "@/components/ImageKitImage";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { onAuthStateChanged, signOut } from "firebase/auth";
-import { auth } from "@/lib/firebase";
+import { auth, isFirebaseConfigured } from "@/lib/firebase";
 import Brackets from "./Brackets";
 import ThemeToggle from "@/components/ThemeToggle";
 
@@ -25,7 +25,10 @@ export default function Navbar({ initialUser = null }: { initialUser?: InitialUs
   const [profileMenu, setProfileMenu] = useState(false);
   const [user, setUser] = useState<{ uid: string; displayName: string | null; email: string | null; photoURL: string | null } | null>(initialUser ? { uid: initialUser.uid, displayName: initialUser.name ?? null, email: initialUser.email ?? null, photoURL: initialUser.picture ?? null } : null);
 
-  useEffect(() => onAuthStateChanged(auth, (firebaseUser) => { if (firebaseUser) setUser({ uid: firebaseUser.uid, displayName: firebaseUser.displayName, email: firebaseUser.email, photoURL: firebaseUser.photoURL }); }), []);
+  useEffect(() => {
+    if (!isFirebaseConfigured) return;
+    return onAuthStateChanged(auth, (firebaseUser) => { if (firebaseUser) setUser({ uid: firebaseUser.uid, displayName: firebaseUser.displayName, email: firebaseUser.email, photoURL: firebaseUser.photoURL }); });
+  }, []);
 
   async function logOut() {
     const allowed = window.dispatchEvent(

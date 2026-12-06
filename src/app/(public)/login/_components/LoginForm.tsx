@@ -8,7 +8,7 @@ import {
   onAuthStateChanged,
   signInWithPopup,
 } from "firebase/auth";
-import { auth } from "@/lib/firebase";
+import { auth, isFirebaseConfigured } from "@/lib/firebase";
 import Brackets from "@/components/Brackets";
 
 function getSafeNext() {
@@ -28,8 +28,12 @@ export default function Login() {
   const [error, setError] = useState("");
 
   useEffect(
-    () =>
-      onAuthStateChanged(auth, async (user) => {
+    () => {
+      if (!isFirebaseConfigured) {
+        setChecking(false);
+        return;
+      }
+      return onAuthStateChanged(auth, async (user) => {
         if (!user) {
           setChecking(false);
           return;
@@ -46,7 +50,8 @@ export default function Login() {
           setError("Could not create your sign-in session. Please try again.");
           setChecking(false);
         }
-      }),
+      });
+    },
     [router],
   );
 
@@ -85,11 +90,16 @@ export default function Login() {
       </p>
       <button
         onClick={signIn}
-        disabled={signingIn}
+        disabled={signingIn || !isFirebaseConfigured}
         className="mt-8 w-full rounded-full bg-gblue px-7 py-3 font-medium text-on-blue hover:bg-gblue/90 disabled:opacity-60"
       >
         {signingIn ? "Signing in…" : "Continue with Google"}
       </button>
+      {!isFirebaseConfigured && (
+        <p role="status" className="mt-3 text-sm text-mute">
+          Sign-in is temporarily unavailable. Please contact the chapter team.
+        </p>
+      )}
       <p role="alert" className="mt-3 min-h-6 text-gred">
         {error}
       </p>

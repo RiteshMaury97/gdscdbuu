@@ -10,7 +10,7 @@ import {
   useState,
 } from "react";
 import { onAuthStateChanged } from "firebase/auth";
-import { auth } from "@/lib/firebase";
+import { auth, isFirebaseConfigured } from "@/lib/firebase";
 import { saveSettingsSection } from "@/app/(member)/settings/actions";
 
 export type ThemeChoice = "light" | "dark" | "system";
@@ -86,7 +86,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     };
     window.addEventListener("storage", onStorage);
     media.addEventListener("change", onSystemChange);
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+    const unsubscribe = isFirebaseConfigured
+      ? onAuthStateChanged(auth, async (user) => {
       if (!user) return;
       try {
         const { getDoc, doc } = await import("firebase/firestore");
@@ -105,7 +106,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       } catch {
         // Keep the local/system preference if account settings are unavailable.
       }
-    });
+      })
+      : () => {};
     return () => {
       window.removeEventListener("storage", onStorage);
       media.removeEventListener("change", onSystemChange);
