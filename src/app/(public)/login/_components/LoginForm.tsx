@@ -11,6 +11,16 @@ import {
 import { auth } from "@/lib/firebase";
 import Brackets from "@/components/Brackets";
 
+function getSafeNext() {
+  const next =
+    new URLSearchParams(window.location.search).get("next") || "/dashboard";
+  return next.startsWith("/") &&
+    !next.startsWith("//") &&
+    !next.startsWith("/\\")
+    ? next
+    : "/dashboard";
+}
+
 export default function Login() {
   const router = useRouter();
   const [checking, setChecking] = useState(true);
@@ -18,15 +28,25 @@ export default function Login() {
   const [error, setError] = useState("");
 
   useEffect(
-    () => onAuthStateChanged(auth, async (user) => {
-      if (!user) { setChecking(false); return; }
-      try {
-        const token = await user.getIdToken();
-        await fetch("/api/auth/session", { method: "POST", headers: { authorization: `Bearer ${token}` } });
-        const requested = new URLSearchParams(window.location.search).get("next") || "/dashboard";
-        router.replace(requested.startsWith("/") && !requested.startsWith("//") ? requested : "/dashboard");
-      } catch { setError("Could not create your sign-in session. Please try again."); setChecking(false); }
-    }),
+    () =>
+      onAuthStateChanged(auth, async (user) => {
+        if (!user) {
+          setChecking(false);
+          return;
+        }
+        try {
+          const token = await user.getIdToken();
+          const response = await fetch("/api/auth/session", {
+            method: "POST",
+            headers: { authorization: `Bearer ${token}` },
+          });
+          if (!response.ok) throw new Error("Session setup failed");
+          router.replace(getSafeNext());
+        } catch {
+          setError("Could not create your sign-in session. Please try again.");
+          setChecking(false);
+        }
+      }),
     [router],
   );
 
@@ -36,10 +56,12 @@ export default function Login() {
     try {
       const credential = await signInWithPopup(auth, new GoogleAuthProvider());
       const token = await credential.user.getIdToken();
-      const response = await fetch("/api/auth/session", { method: "POST", headers: { authorization: `Bearer ${token}` } });
+      const response = await fetch("/api/auth/session", {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}` },
+      });
       if (!response.ok) throw new Error("Session setup failed");
-      const requested = new URLSearchParams(window.location.search).get("next") || "/dashboard";
-      router.replace(requested.startsWith("/") && !requested.startsWith("//") ? requested : "/dashboard");
+      router.replace(getSafeNext());
     } catch {
       setError("Sign-in failed. Allow pop-ups and try again.");
       setSigningIn(false);

@@ -6,6 +6,10 @@ export default async function MemberLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const user = await requireUser();
-  return <MemberShell user={user}>{children}</MemberShell>;
+  const { uid, email, name, photoURL, role } = await requireUser();
+  return (
+    <MemberShell user={{ uid, email, name, photoURL, role }}>
+      {children}
+    </MemberShell>
+  );
 }
