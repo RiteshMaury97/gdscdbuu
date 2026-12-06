@@ -9,6 +9,19 @@
   --color-mute: #5f6368;
   --color-paper: #ffffff;
   --color-wash: #f8f9fa;
+  --color-background: #ffffff;
+  --color-foreground: #202124;
+  --color-card: #ffffff;
+  --color-card-foreground: #202124;
+  --color-muted: #f1f3f4;
+  --color-muted-foreground: #5f6368;
+  --color-border: #dadce0;
+  --color-ring: #4285f4;
+  --color-chart-1: #4285f4;
+  --color-chart-2: #ea4335;
+  --color-chart-3: #fbbc04;
+  --color-chart-4: #34a853;
+  --color-chart-5: #8ab4f8;
   --font-sans: var(--font-outfit), system-ui, sans-serif;
 }
 
