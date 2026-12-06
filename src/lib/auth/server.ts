@@ -1,0 +1,86 @@
+import "server-only";
+import { cert, getApps, initializeApp } from "firebase-admin/app";
+import { getAuth, type DecodedIdToken } from "firebase-admin/auth";
+import { getFirestore } from "firebase-admin/firestore";
+import { cookies, headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { isSuperadmin } from "@/lib/admin-access";
+
+export const SESSION_COOKIE = "gdg_session";
+const sessionMaxAge = 5 * 24 * 60 * 60 * 1000;
+
+function getAdminApp() {
+  if (getApps().length) return getApps()[0];
+  const projectId =
+    process.env.FIREBASE_ADMIN_PROJECT_ID ||
+    process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
+  const clientEmail = process.env.FIREBASE_ADMIN_CLIENT_EMAIL;
+  const privateKey = process.env.FIREBASE_ADMIN_PRIVATE_KEY?.replace(
+    /\\n/g,
+    "\n",
+  );
+  if (!projectId || !clientEmail || !privateKey)
+    throw new Error("Firebase Admin credentials are not configured.");
+  return initializeApp({
+    credential: cert({ projectId, clientEmail, privateKey }),
+  });
+}
+
+export async function createSessionCookie(idToken: string) {
+  return getAuth(getAdminApp()).createSessionCookie(idToken, {
+    expiresIn: sessionMaxAge,
+  });
+}
+
+export async function verifySessionCookie(
+  cookie?: string,
+): Promise<DecodedIdToken | null> {
+  if (!cookie) return null;
+  try {
+    return await getAuth(getAdminApp()).verifySessionCookie(cookie, true);
+  } catch {
+    return null;
+  }
+}
+
+export async function requireUser() {
+  const requestPath = (await headers()).get("x-gdg-path") || "/dashboard";
+  const token = await verifySessionCookie(
+    (await cookies()).get(SESSION_COOKIE)?.value,
+  );
+  if (!token) redirect(`/login?next=${encodeURIComponent(requestPath)}`);
+  const snapshot = await getFirestore(getAdminApp())
+    .doc(`users/${token.uid}`)
+    .get();
+  const role = isSuperadmin(token.uid)
+    ? "admin"
+    : String(snapshot.data()?.role ?? "member");
+  return {
+    uid: token.uid,
+    email: token.email ?? "",
+    name: token.name ?? "Member",
+    photoURL: token.picture ?? "",
+    role,
+    profile: snapshot.data() ?? {},
+  };
+}
+
+export function getAdminFirestore() { return getFirestore(getAdminApp()); }
+
+export async function requireRole(roles: string[]) {
+  const user = await requireUser();
+  if (!roles.includes(user.role)) return null;
+  return user;
+}
+
+export async function verifyRequestUser(request: Request) {
+  const cookie = request.headers
+    .get("cookie")
+    ?.split(";")
+    .map((part) => part.trim())
+    .find((part) => part.startsWith(`${SESSION_COOKIE}=`))
+    ?.slice(SESSION_COOKIE.length + 1);
+  return verifySessionCookie(cookie ? decodeURIComponent(cookie) : undefined);
+}
+
+export const SESSION_MAX_AGE = sessionMaxAge;

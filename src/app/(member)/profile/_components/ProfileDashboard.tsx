@@ -234,7 +234,7 @@ export default function ProfileDashboard() {
   useEffect(() => {
     return onAuthStateChanged(auth, (currentUser) => {
       if (!currentUser) {
-        router.replace("/login");
+        router.replace("/login?next=%2Fprofile");
         setLoading(false);
         return;
       }
@@ -344,8 +344,11 @@ export default function ProfileDashboard() {
   }
 
   async function logout() {
+    const allowed = window.dispatchEvent(new Event("gdg:before-logout", { cancelable: true }));
+    if (!allowed) return;
+    await fetch("/api/auth/logout", { method: "POST" });
     await signOut(auth);
-    router.replace("/login");
+    router.replace("/");
   }
 
   async function toggleNewsletter() {
@@ -382,6 +385,7 @@ export default function ProfileDashboard() {
       const subscriber = await getDoc(doc(db, "subscribers", user.uid));
       if (subscriber.exists()) await deleteDoc(subscriber.ref);
       await deleteUser(user);
+      await fetch("/api/auth/logout", { method: "POST" });
       router.replace("/");
     } catch (cause) {
       const code = (cause as { code?: string }).code;

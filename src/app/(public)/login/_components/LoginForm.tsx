@@ -18,11 +18,15 @@ export default function Login() {
   const [error, setError] = useState("");
 
   useEffect(
-    () =>
-      onAuthStateChanged(auth, (user) => {
-        if (user) router.replace("/profile");
-        else setChecking(false);
-      }),
+    () => onAuthStateChanged(auth, async (user) => {
+      if (!user) { setChecking(false); return; }
+      try {
+        const token = await user.getIdToken();
+        await fetch("/api/auth/session", { method: "POST", headers: { authorization: `Bearer ${token}` } });
+        const requested = new URLSearchParams(window.location.search).get("next") || "/dashboard";
+        router.replace(requested.startsWith("/") && !requested.startsWith("//") ? requested : "/dashboard");
+      } catch { setError("Could not create your sign-in session. Please try again."); setChecking(false); }
+    }),
     [router],
   );
 
@@ -30,8 +34,12 @@ export default function Login() {
     setError("");
     setSigningIn(true);
     try {
-      await signInWithPopup(auth, new GoogleAuthProvider());
-      router.replace("/profile");
+      const credential = await signInWithPopup(auth, new GoogleAuthProvider());
+      const token = await credential.user.getIdToken();
+      const response = await fetch("/api/auth/session", { method: "POST", headers: { authorization: `Bearer ${token}` } });
+      if (!response.ok) throw new Error("Session setup failed");
+      const requested = new URLSearchParams(window.location.search).get("next") || "/dashboard";
+      router.replace(requested.startsWith("/") && !requested.startsWith("//") ? requested : "/dashboard");
     } catch {
       setError("Sign-in failed. Allow pop-ups and try again.");
       setSigningIn(false);

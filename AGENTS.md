@@ -1,4 +1,5 @@
 <!-- BEGIN:nextjs-agent-rules -->
+
 This is NOT the Next.js you know
 
 This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in node_modules/next/dist/docs/ (resolved from this file's directory; in monorepos the next package may not be visible from the repo root) before writing any code. Heed deprecation notices.
@@ -6,11 +7,13 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by next dev — verify at node_modules/next/dist/server/lib/generate-agent-files.js. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules --> <!-- BEGIN:nextjs-agent-upgrade -->
+
 Next.js upgrade reminders
 
 Upgrade reminders emitted by this project's installed Next.js CLI during next dev or next build are part of the experimental.agentUpgrade workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade --> <!-- Everything below is project-specific and safe to edit. Keep it outside the managed blocks above. -->
+
 Project: GDG on Campus DBUU
 
 Official website for the Google Developer Group (GDG) on Campus chapter at DBUU. Led by the chapter Lead (the project owner).
@@ -20,18 +23,18 @@ Follow the official docs only: https://nextjs.org/docs
 Before writing code, read the matching guide in node_modules/next/dist/docs/ (see the managed block above). If the local docs and this file disagree, the local docs win.
 Use the App Router (src/app). Do not add a pages/ directory.
 Stack
-Layer	Choice
-Framework	Next.js (App Router, TypeScript)
-Styling	Tailwind CSS v4 (@import "tailwindcss" and @theme in src/app/globals.css, no tailwind.config.js)
-Backend	Firebase Authentication/Firestore; ImageKit for uploaded media
-Font	Outfit via next/font/google (CSS variable --font-outfit)
+Layer Choice
+Framework Next.js (App Router, TypeScript)
+Styling Tailwind CSS v4 (@import "tailwindcss" and @theme in src/app/globals.css, no tailwind.config.js)
+Backend Firebase Authentication/Firestore; ImageKit for uploaded media
+Font Outfit via next/font/google (CSS variable --font-outfit)
 Commands
 bash
-npm install      # install dependencies
-npm run dev      # start dev server at http://localhost:3000
-npm run build    # production build (only when explicitly asked)
-npm run start    # serve the production build
-npm run lint     # lint
+npm install # install dependencies
+npm run dev # start dev server at http://localhost:3000
+npm run build # production build (only when explicitly asked)
+npm run start # serve the production build
+npm run lint # lint
 Environment variables
 
 Copy .env.example to .env.local. Never commit .env.local.
@@ -44,47 +47,49 @@ NEXT_PUBLIC_FIREBASE_APP_ID
 NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT
 NEXT_PUBLIC_IMAGEKIT_PUBLIC_KEY
 IMAGEKIT_PRIVATE_KEY (server only; never expose to client code)
+FIREBASE_ADMIN_PROJECT_ID (server only)
+FIREBASE_ADMIN_CLIENT_EMAIL (server only)
+FIREBASE_ADMIN_PRIVATE_KEY (server only; newline-escaped private key)
 
 Firebase web keys are public by design. Access is controlled by Firestore security rules, not by hiding keys.
 
 Pages and routes
-Route	File	Type	Purpose
-/	src/app/page.tsx	Server	Hero, four pillars (Learn, Build, Connect, Grow), upcoming events, newsletter call to action
-/about	src/app/about/page.tsx	Server	Who we are, what we do, why join, values
-/events	src/app/events/page.tsx	Server	Event cards from Firestore (revalidate = 60), falls back to sample data
-/faq	src/app/faq/page.tsx	Server	Accordion built with native <details>
-/newsletter	src/app/newsletter/page.tsx	Client	Email form, writes to Firestore subscribers
-/team	src/app/team/page.tsx	Server	Team cards (initial avatar, name, role)
-/login	src/app/login/page.tsx	Client	Google sign-in and log out with Firebase Auth
+Route File Type Purpose
+/, /about, /events, /faq, /newsletter, /team, /login src/app/(public)/... Public pages and Google sign-in
+/dashboard, /profile, /my-events, /my-certificates, /settings src/app/(member)/... Member pages; server session required
+/admin/** src/app/(member)/admin/... Lead/admin pages; server role required
+/api/** src/app/api/... Route handlers; each private handler verifies auth itself
 
-Shared layout in src/app/layout.tsx: Navbar (sticky, mobile menu), <main>, Footer.
+`src/app/layout.tsx` owns the document, font and metadata. Public pages use `(public)/layout.tsx` for Navbar, `<main>` and Footer; member pages use `(member)/layout.tsx` for the authenticated member shell.
 
 Folder structure
 src/
 ├─ app/
-│  ├─ layout.tsx          root layout, font, metadata (title template)
-│  ├─ globals.css         Tailwind import, brand theme tokens, focus and reduced-motion rules
-│  └─ <route>/page.tsx    one folder per page
+│ ├─ layout.tsx root layout, font, metadata (title template)
+│ ├─ (public)/ public routes with Navbar and Footer
+│ ├─ (member)/ protected member/admin routes with MemberShell
+│ ├─ api/ route handlers
+│ ├─ globals.css Tailwind import, brand theme tokens, focus and reduced-motion rules
 ├─ components/
-│  ├─ Navbar.tsx          client component (usePathname, mobile toggle)
-│  ├─ Footer.tsx          includes four-color strip
-│  ├─ Brackets.tsx        the four-color </> logo mark (SVG)
-│  └─ PageHead.tsx        shared page header (title + subtitle)
+│ ├─ Navbar.tsx client component (usePathname, mobile toggle)
+│ ├─ Footer.tsx includes four-color strip
+│ ├─ Brackets.tsx the four-color </> logo mark (SVG)
+│ └─ PageHead.tsx shared page header (title + subtitle)
 └─ lib/
-   ├─ firebase.ts         Firebase init, exports `db` and `auth`
-   └─ data.ts             fallback events, team, FAQ, color class maps
+├─ firebase.ts Firebase init, exports `db` and `auth`
+└─ data.ts fallback events, team, FAQ, color class maps
 Design system
 
 Brand colors (defined once in @theme in globals.css; use the tokens, never raw hex in components):
 
-Token	Hex	Use
-gblue	#4285F4	Primary actions, links, active nav
-gred	#EA4335	Errors, accents
-gyellow	#FBBC04	Highlights, CTA on dark background
-ggreen	#34A853	Success, status
-ink	#202124	Body text, dark sections
-mute	#5F6368	Secondary text
-wash	#F8F9FA	Soft section backgrounds
+Token Hex Use
+gblue #4285F4 Primary actions, links, active nav
+gred #EA4335 Errors, accents
+gyellow #FBBC04 Highlights, CTA on dark background
+ggreen #34A853 Success, status
+ink #202124 Body text, dark sections
+mute #5F6368 Secondary text
+wash #F8F9FA Soft section backgrounds
 
 Principles
 
@@ -92,7 +97,7 @@ White and light-grey base, with the four Google colors used as small accents. Do
 One memorable element: the Brackets mark. Do not add more decorative effects around it.
 Sentence case everywhere. Buttons say what they do ("Join the community", "Subscribe").
 Rounded shapes: pills for buttons, rounded-2xl for cards.
-Keep line length under about 80 characters (max-w-* on paragraphs).
+Keep line length under about 80 characters (max-w-\* on paragraphs).
 
 Accessibility floor (do not regress)
 
@@ -107,10 +112,10 @@ Collections
 events
 
 title: string
-date: string        // YYYY-MM-DD
+date: string // YYYY-MM-DD
 place: string
 desc: string
-tag: string         // Workshop, Hackathon, Talk...
+tag: string // Workshop, Hackathon, Talk...
 color: "blue" | "red" | "yellow" | "green"
 
 subscribers
@@ -122,17 +127,19 @@ Suggested Firestore rules
 
 rules_version = '2';
 service cloud.firestore {
-  match /databases/{database}/documents {
-    match /events/{id}      { allow read: if true; allow write: if false; }
-    match /subscribers/{id} { allow create: if request.resource.data.email is string; allow read, update, delete: if false; }
-  }
+match /databases/{database}/documents {
+match /events/{id} { allow read: if true; allow write: if false; }
+match /subscribers/{id} { allow create: if request.resource.data.email is string; allow read, update, delete: if false; }
+}
 }
 
 Add events from the Firebase console, or build an admin page later and restrict writes to specific admin UIDs.
 
 Auth: Google provider only. Enable it in Firebase console, Authentication, Sign-in method. Add the production domain under Authorized domains.
 
-Media uploads use ImageKit. Browser uploads must go through `FileDropzone` and `src/lib/imagekit/upload.ts`; never add a Firebase Storage import or a Firebase Storage bucket setting. Keep `IMAGEKIT_PRIVATE_KEY` server-only. The `/api/imagekit-auth` route verifies Firebase ID tokens and staff roles before signing short-lived uploads; `/api/imagekit-delete` is staff-only. Use the approved folders under `/gdg-dbuu/`. Existing media records can be migrated with `npm run migrate:storage-to-imagekit -- --dry-run`; this script requires temporary Firebase Admin credentials locally and is not part of the app runtime.
+The app uses route groups: `src/app/(public)` contains public pages and its Navbar/Footer layout; `src/app/(member)` contains all signed-in pages and a separate member layout. Member URLs are `/dashboard`, `/profile`, `/my-events`, `/my-certificates`, and `/settings`; administrative URLs remain `/admin/**`. Every private page belongs inside `(member)`. The member layout verifies the Firebase Admin session cookie and loads the user's Firestore role. Admin pages also require `admin` or `lead`. Use the shared helpers in `src/lib/auth/server.ts` (`requireUser`, `requireRole`) instead of duplicating cookie checks. `/api/auth/session` creates a five-day httpOnly session cookie after checking a Firebase ID token, and `/api/auth/logout` clears it. Every new private API handler must check the session cookie or a Firebase ID token itself; a page guard does not protect APIs.
+
+Media uploads use ImageKit. Browser uploads must go through `FileDropzone` and `src/lib/imagekit/upload.ts`; never add a Firebase Storage import or a Firebase Storage bucket setting. Keep `IMAGEKIT_PRIVATE_KEY` server-only. The `/api/imagekit-auth` route verifies Firebase ID tokens and staff roles before signing short-lived uploads; `/api/imagekit-delete` is staff-only. Use the approved folders under `/gdg-dbuu/`. Existing media records can be migrated with `npm run migrate:storage-to-imagekit -- --dry-run`; this script requires Firebase Admin credentials locally.
 
 Folder structure and reusability rules
 
@@ -146,12 +153,12 @@ No hard-coded content in components. Pass content in through props. Shared copy 
 
 Where things go
 
-Kind of file	Location
-Pages, layouts, route metadata	src/app/<route>/page.tsx
-Reusable UI used on 2 or more pages	src/components/
-UI used only by one route (not reusable)	src/app/<route>/_components/ (underscore folder, not routable)
-Firebase, helpers, constants, types	src/lib/
-Static files (images, icons)	public/
+Kind of file Location
+Pages, layouts, route metadata src/app/<route>/page.tsx
+Reusable UI used on 2 or more pages src/components/
+UI used only by one route (not reusable) src/app/<route>/\_components/ (underscore folder, not routable)
+Firebase, helpers, constants, types src/lib/
+Static files (images, icons) public/
 
 Naming
 
@@ -170,11 +177,11 @@ Conventions for contributors and AI agents
 Follow the reusability rules above before adding any new file.
 Server Components by default. Add "use client" only for state, effects, event handlers or browser APIs (currently: Navbar, newsletter, login).
 Use the @/ alias for imports from src.
-Keep Firebase initialization only in src/lib/firebase.ts. Import db or auth from there.
+Keep Firebase Web SDK initialization in src/lib/firebase.ts; import client db or auth from there. Firebase Admin initialization and session verification live in src/lib/auth/server.ts and must stay server-only.
 Put shared copy and placeholder content in src/lib/data.ts. Real event data belongs in Firestore.
 Per-page metadata via export const metadata; the title template is set in the root layout.
 Use next/link for internal links and next/image for images. Do not use raw <a> or <img> for internal navigation or local images.
-No localStorage for anything security-related. Use Firebase Auth state.
+No localStorage for anything security-related. The member sidebar may store its visual collapse preference by UID; authorization always uses verified session cookies and Firestore roles.
 Do not run npm run build unless the user explicitly tells you to. Use npm run dev and npm run lint instead. Vercel runs the build on deploy.
 Do not edit the managed blocks at the top of this file by hand.
 Placeholders to replace before launch

@@ -3,7 +3,7 @@ import Link from "next/link";
 import ImageKitImage from "@/components/ImageKitImage";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { onAuthStateChanged, signOut, type User } from "firebase/auth";
+import { onAuthStateChanged, signOut } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import Brackets from "./Brackets";
 
@@ -16,24 +16,28 @@ const links = [
   ["/team", "Team"],
 ];
 
-export default function Navbar() {
+type InitialUser = { uid: string; name?: string; email?: string; picture?: string } | null;
+export default function Navbar({ initialUser = null }: { initialUser?: InitialUser }) {
   const path = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [profileMenu, setProfileMenu] = useState(false);
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<{ uid: string; displayName: string | null; email: string | null; photoURL: string | null } | null>(initialUser ? { uid: initialUser.uid, displayName: initialUser.name ?? null, email: initialUser.email ?? null, photoURL: initialUser.picture ?? null } : null);
 
-  useEffect(() => onAuthStateChanged(auth, setUser), []);
+  useEffect(() => onAuthStateChanged(auth, (firebaseUser) => { if (firebaseUser) setUser({ uid: firebaseUser.uid, displayName: firebaseUser.displayName, email: firebaseUser.email, photoURL: firebaseUser.photoURL }); }), []);
 
   async function logOut() {
     const allowed = window.dispatchEvent(
       new Event("gdg:before-logout", { cancelable: true }),
     );
     if (!allowed) return;
+    await fetch("/api/auth/logout", { method: "POST" });
     await signOut(auth);
+    setUser(null);
     setProfileMenu(false);
     setOpen(false);
     router.replace("/");
+    router.refresh();
   }
   return (
     <header className="sticky top-0 z-50 border-b border-black/10 bg-white/90 backdrop-blur">
@@ -60,6 +64,11 @@ export default function Navbar() {
             </li>
           ))}
           {user ? (
+            <li>
+              <Link href="/dashboard" className="rounded-full px-4 py-2 text-sm font-medium text-gblue hover:bg-gblue/10">Dashboard</Link>
+            </li>
+          ) : null}
+          {user ? (
             <li className="relative ml-2">
               <button
                 type="button"
@@ -85,11 +94,11 @@ export default function Navbar() {
               {profileMenu && (
                 <div className="absolute right-0 top-12 z-50 w-48 rounded-2xl border border-ink/10 bg-white p-2 shadow-lg">
                   <Link
-                    href="/profile"
+                    href="/dashboard"
                     onClick={() => setProfileMenu(false)}
                     className="block rounded-xl px-3 py-2 text-sm hover:bg-wash"
                   >
-                    Profile
+                    Dashboard
                   </Link>
                   <button
                     type="button"
@@ -127,7 +136,7 @@ export default function Navbar() {
         <ul className="border-t border-black/10 px-5 pb-4 md:hidden">
           {[
             ...links,
-            [user ? "/profile" : "/login", user ? "Profile" : "Log in"],
+            [user ? "/dashboard" : "/login", user ? "Dashboard" : "Log in"],
           ].map(([href, label]) => (
             <li key={href}>
               <Link
