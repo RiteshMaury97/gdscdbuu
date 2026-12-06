@@ -6,7 +6,9 @@ import type { StoredImage } from "@/lib/imagekit/types";
 import { slugify } from "@/lib/events";
 import { saveEvent } from "../actions";
 
-type Values = Record<string, string | boolean> & { cover?: StoredImage };
+// Firestore event values include nested objects (cover, venue, registration),
+// so the index signature must allow values beyond plain form fields.
+type Values = Record<string, unknown> & { cover?: StoredImage };
 export default function EventForm({
   id,
   initial = {},
