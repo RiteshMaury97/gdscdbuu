@@ -35,6 +35,8 @@ Public pages use the `(public)` route group and keep the public Navbar and Foote
 
 To grant admin access, set the member's `users/{uid}.role` to `admin` or `lead` in Firestore. The UID `XvgBA2ImIDVf8444VvAhucvdFro1` is the configured superadmin. Deploy current rules after event updates with `firebase deploy --only firestore:rules`.
 
+Members can use `/settings` to manage notification, privacy and member-area preferences. These values are stored under `users/{uid}.settings`; newsletter changes also synchronize with the newsletter subscription record. Account deletion and personal data export are not currently available from Settings. Certificates remain separate event records and are not deleted with a member profile.
+
 ## Certificate admin
 
 Open `/admin/certificates`, create a template, upload a PNG, JPG or WebP background (maximum 5 MB), then add and style token fields. Issue certificates individually or upload a CSV with `name,email,enrollmentNo,course,role`. Each certificate gets a sequential ID and a public page at `/certificates/{certId}`; share `/verify/{certId}` to verify its status.
@@ -48,6 +50,10 @@ The migration script scans `certificateTemplates`, `certificates`, `users`, and 
 Run `npm run migrate:storage-to-imagekit -- --dry-run` first. Dry run is also the default when no flag is passed. Review its counts, then run `npm run migrate:storage-to-imagekit -- --execute` to upload files and update Firestore references. The script is idempotent and leaves original Firebase Storage objects in place; remove them from the Firebase console after verifying the migrated references. Keep the Firebase Admin values configured locally for server-side session and role verification.
 
 Email delivery requires a trusted server mail integration; it is not configured in this client-only setup.
+
+### Member certificates
+
+Members can open **My certificates** from the signed-in member area at `/my-certificates`. The page lists certificates attached to their account and links to the full certificate, its public page and its verification page. The existing certificate image can be downloaded from the public certificate page. Certificates issued before account signup must be linked by an administrator by attaching the member UID to the certificate record; automatic email matching is not yet enabled.
 
 ## Firestore collections
 
@@ -75,7 +81,9 @@ To create `GMAIL_APP_PASSWORD`, enable 2-Step Verification on the dedicated Goog
 Vercel Cron may call the protected campaign processor at `/api/cron/send-campaigns`; configure `CRON_SECRET` in Vercel and use this entry in `vercel.json` when campaign batching is enabled:
 
 ```json
-{ "crons": [{ "path": "/api/cron/send-campaigns", "schedule": "*/15 * * * *" }] }
+{
+  "crons": [{ "path": "/api/cron/send-campaigns", "schedule": "*/15 * * * *" }]
+}
 ```
 
 Deploy Firestore security updates with `firebase deploy --only firestore:rules`. Subscriber, campaign, mail quota and mail settings data must be accessed through staff-only server code. Newsletter signup, confirmation and unsubscribe are handled by server routes and signed links.

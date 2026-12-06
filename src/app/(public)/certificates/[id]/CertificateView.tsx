@@ -7,12 +7,22 @@ import { db } from "@/lib/firebase";
 import { jsPDF } from "jspdf";
 import type { IssuedCertificate } from "@/lib/certificates/types";
 import { imageKitMediaUrl } from "@/lib/imagekit/url";
-export default function CertificateView({ id }: { id: string }) {
+export default function CertificateView({
+  id,
+  initialCertificate,
+}: {
+  id: string;
+  initialCertificate?: IssuedCertificate;
+}) {
   const [certificate, setCertificate] = useState<IssuedCertificate | null>(
-    null,
+    initialCertificate ?? null,
   );
   const [error, setError] = useState("");
   useEffect(() => {
+    if (initialCertificate) {
+      setCertificate(initialCertificate);
+      return;
+    }
     void getDoc(doc(db, "certificates", id))
       .then((s) =>
         s.exists()
@@ -20,7 +30,7 @@ export default function CertificateView({ id }: { id: string }) {
           : setError("This certificate could not be found."),
       )
       .catch(() => setError("This certificate could not be loaded."));
-  }, [id]);
+  }, [id, initialCertificate]);
   function download(format: "png" | "jpg" | "pdf") {
     if (!certificate?.imageUrl) return;
     const source = certificate.image?.filePath

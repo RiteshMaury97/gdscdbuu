@@ -19,11 +19,36 @@ service cloud.firestore {
       return url == '' || url.matches('^https?://[^ ]+$');
     }
 
+    function validSettings(settings) {
+      return settings is map
+        && settings.keys().hasOnly(['notifications', 'privacy', 'preferences'])
+        && settings.notifications is map
+        && settings.notifications.keys().hasOnly(['newsletter', 'eventAnnouncements', 'eventReminders', 'certificateIssued', 'registrationUpdates'])
+        && settings.notifications.newsletter is bool
+        && settings.notifications.eventAnnouncements is bool
+        && settings.notifications.eventReminders is bool
+        && settings.notifications.certificateIssued is bool
+        && settings.notifications.registrationUpdates is bool
+        && settings.privacy is map
+        && settings.privacy.keys().hasOnly(['profileVisibleToMembers', 'showOnTeamPage', 'certificatesViewableByLink', 'hidePhoneFromAdmins'])
+        && settings.privacy.profileVisibleToMembers is bool
+        && settings.privacy.showOnTeamPage is bool
+        && settings.privacy.certificatesViewableByLink is bool
+        && settings.privacy.hidePhoneFromAdmins is bool
+        && settings.preferences is map
+        && settings.preferences.keys().hasOnly(['startPage', 'timeZone', 'dateFormat', 'sidebarCollapsed'])
+        && settings.preferences.startPage in ['dashboard', 'events', 'profile']
+        && settings.preferences.timeZone is string
+        && settings.preferences.timeZone.size() <= 80
+        && settings.preferences.dateFormat in ['d MMM yyyy', 'dd/MM/yyyy']
+        && settings.preferences.sidebarCollapsed is bool;
+    }
+
     function validProfile() {
       return request.resource.data.keys().hasOnly([
           'uid', 'displayName', 'email', 'photoURL', 'photo', 'phone', 'enrollmentNo',
           'course', 'branch', 'year', 'section', 'bio', 'skills', 'interests',
-          'github', 'linkedin', 'portfolio', 'role', 'newsletter',
+          'github', 'linkedin', 'portfolio', 'role', 'newsletter', 'settings',
           'eventsAttended', 'certificates', 'createdAt', 'updatedAt', 'status', 'suspendedReason', 'suspendedAt', 'suspendedBy', 'lastActiveAt', 'source'
         ])
         && request.resource.data.uid == request.auth.uid
@@ -69,6 +94,7 @@ service cloud.firestore {
         && request.resource.data.newsletter is bool
         && request.resource.data.eventsAttended is list
         && request.resource.data.certificates is list
+        && (!('settings' in request.resource.data) || validSettings(request.resource.data.settings))
         && request.resource.data.createdAt is timestamp
         && request.resource.data.updatedAt is timestamp;
     }
