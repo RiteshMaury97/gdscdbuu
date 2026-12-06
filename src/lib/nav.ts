@@ -1,5 +1,12 @@
 export type MemberRole = "member" | "lead" | "admin";
-export const memberNavigation = [
+type MemberNavItem = {
+  label: string;
+  href: string;
+  icon: string;
+  roles: readonly MemberRole[];
+};
+
+export const memberNavigation: readonly MemberNavItem[] = [
   {
     label: "Dashboard",
     href: "/dashboard",
@@ -54,4 +61,4 @@ export const memberNavigation = [
     icon: "✉",
     roles: ["lead", "admin"],
   },
-] as const;
+];
