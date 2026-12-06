@@ -56,12 +56,14 @@ export async function authorizeImageKitRequest(request: Request) {
     };
   const profileData = profile.ok
     ? ((await profile.json()) as {
-        fields?: { role?: { stringValue?: string } };
+        fields?: { role?: { stringValue?: string }; status?: { stringValue?: string } };
       })
     : undefined;
   const role = isSuperadmin(uid)
     ? "superadmin"
     : (profileData?.fields?.role?.stringValue ?? "member");
+  if (profileData?.fields?.status?.stringValue === "suspended")
+    return { ok: false as const, status: 403, error: "This account is suspended." };
   return {
     ok: true as const,
     uid,

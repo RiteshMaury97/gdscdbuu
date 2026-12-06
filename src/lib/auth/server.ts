@@ -52,20 +52,28 @@ export async function requireUser() {
   const snapshot = await getFirestore(getAdminApp())
     .doc(`users/${token.uid}`)
     .get();
-  const role = isSuperadmin(token.uid)
-    ? "admin"
-    : String(snapshot.data()?.role ?? "member");
+  const profile = snapshot.data() ?? {};
+  const role = isSuperadmin(token.uid) ? "admin" : String(profile.role ?? "member");
+  if (profile.status === "suspended") redirect("/forbidden?suspended=1");
+  const lastActive = profile.lastActiveAt?.toDate?.().getTime?.() ?? 0;
+  if (snapshot.exists && Date.now() - lastActive >= 24 * 60 * 60 * 1000) {
+    const updated = new Date();
+    await snapshot.ref.update({ lastActiveAt: updated, updatedAt: updated });
+    profile.lastActiveAt = updated;
+  }
   return {
     uid: token.uid,
     email: token.email ?? "",
     name: token.name ?? "Member",
     photoURL: token.picture ?? "",
     role,
-    profile: snapshot.data() ?? {},
+    profile,
   };
 }
 
-export function getAdminFirestore() { return getFirestore(getAdminApp()); }
+export function getAdminFirestore() {
+  return getFirestore(getAdminApp());
+}
 
 export async function requireRole(roles: string[]) {
   const user = await requireUser();
@@ -80,7 +88,15 @@ export async function verifyRequestUser(request: Request) {
     .map((part) => part.trim())
     .find((part) => part.startsWith(`${SESSION_COOKIE}=`))
     ?.slice(SESSION_COOKIE.length + 1);
-  return verifySessionCookie(cookie ? decodeURIComponent(cookie) : undefined);
+  const token = await verifySessionCookie(
+    cookie ? decodeURIComponent(cookie) : undefined,
+  );
+  if (!token) return null;
+  const profile = await getFirestore(getAdminApp())
+    .doc(`users/${token.uid}`)
+    .get();
+  if (profile.data()?.status === "suspended") return null;
+  return token;
 }
 
 export const SESSION_MAX_AGE = sessionMaxAge;

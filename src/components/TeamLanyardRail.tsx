@@ -469,19 +469,6 @@ function Finish() {
   );
 }
 
-function Silhouette() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 40 40"
-      className="size-full text-muted-foreground/60"
-    >
-      <circle cx="20" cy="15" r="7" fill="currentColor" />
-      <path d="M6 38c1.5-8 7-12 14-12s12.5 4 14 12z" fill="currentColor" />
-    </svg>
-  );
-}
-
 const BadgeFaces = React.memo(function BadgeFaces({
   item,
   tone,
@@ -515,9 +502,10 @@ const BadgeFaces = React.memo(function BadgeFaces({
               "0 0.15em 0.5em color-mix(in oklab, var(--color-foreground) 22%, transparent)",
           }}
         >
-          <span className="relative block size-full overflow-hidden rounded-full bg-muted">
-            <Silhouette />
-            {!failed && (
+          <span className={`relative flex size-full items-center justify-center overflow-hidden rounded-full ${item.image ? "bg-muted" : "bg-gblue text-white"}`}>
+            {item.image && failed ? <span className="text-[2em] font-bold">{item.name.slice(0, 1).toUpperCase()}</span> : null}
+            {!item.image ? <span className="text-[2em] font-bold">{item.name.slice(0, 1).toUpperCase()}</span> : null}
+            {item.image && !failed && (
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={item.image}

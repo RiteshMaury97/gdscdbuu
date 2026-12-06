@@ -12,6 +12,7 @@ export const IMAGEKIT_FOLDERS = [
   "/gdg-dbuu/certificate-assets",
   "/gdg-dbuu/fonts",
   "/gdg-dbuu/profiles",
+  "/gdg-dbuu/team",
   "/gdg-dbuu/events",
 ] as const;
 export type ImageKitFolder = (typeof IMAGEKIT_FOLDERS)[number];

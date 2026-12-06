@@ -1,4 +1,4 @@
-export type MemberRole = "member" | "lead" | "admin";
+export type MemberRole = "member" | "core" | "lead" | "admin";
 type MemberNavItem = {
   label: string;
   href: string;
@@ -11,31 +11,31 @@ export const memberNavigation: readonly MemberNavItem[] = [
     label: "Dashboard",
     href: "/dashboard",
     icon: "⌂",
-    roles: ["member", "lead", "admin"],
+    roles: ["member", "core", "lead", "admin"],
   },
   {
     label: "Profile",
     href: "/profile",
     icon: "◉",
-    roles: ["member", "lead", "admin"],
+    roles: ["member", "core", "lead", "admin"],
   },
   {
     label: "My events",
     href: "/my-events",
     icon: "▦",
-    roles: ["member", "lead", "admin"],
+    roles: ["member", "core", "lead", "admin"],
   },
   {
     label: "My certificates",
     href: "/my-certificates",
     icon: "◇",
-    roles: ["member", "lead", "admin"],
+    roles: ["member", "core", "lead", "admin"],
   },
   {
     label: "Settings",
     href: "/settings",
     icon: "⚙",
-    roles: ["member", "lead", "admin"],
+    roles: ["member", "core", "lead", "admin"],
   },
   {
     label: "Certificates",

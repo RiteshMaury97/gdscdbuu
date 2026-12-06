@@ -2,55 +2,172 @@
 import { FieldValue } from "firebase-admin/firestore";
 import { getAuth } from "firebase-admin/auth";
 import { getAdminFirestore, requireRole } from "@/lib/auth/server";
+import { revalidatePath } from "next/cache";
 
 async function staff() {
   const actor = await requireRole(["admin", "lead"]);
   if (!actor) throw new Error("Admin or lead access is required.");
   return actor;
 }
-function db() { return getAdminFirestore(); }
-async function record(action: string, actor: { uid: string }, targetUid: string, before: unknown, after: unknown) {
-  await db().collection("auditLog").add({ action, actorUid: actor.uid, targetUid, before, after, createdAt: FieldValue.serverTimestamp() });
+function db() {
+  return getAdminFirestore();
+}
+async function record(
+  action: string,
+  actor: { uid: string },
+  targetUid: string,
+  before: unknown,
+  after: unknown,
+) {
+  await db()
+    .collection("auditLog")
+    .add({
+      action,
+      actorUid: actor.uid,
+      targetUid,
+      before,
+      after,
+      createdAt: FieldValue.serverTimestamp(),
+    });
 }
 export async function updateMemberRole(uid: string, nextRole: string) {
   const actor = await staff();
   if (uid === actor.uid) throw new Error("You cannot change your own role.");
-  if (!(["member", "core", "lead", "admin"] as string[]).includes(nextRole)) throw new Error("Choose a valid role.");
+  if (!(["member", "core", "lead", "admin"] as string[]).includes(nextRole))
+    throw new Error("Choose a valid role.");
   const adminActor = actor.role === "admin";
-  if (!adminActor && (nextRole === "lead" || nextRole === "admin")) throw new Error("Only an admin can grant or remove lead/admin roles.");
+  if (!adminActor && (nextRole === "lead" || nextRole === "admin"))
+    throw new Error("Only an admin can grant or remove lead/admin roles.");
   const ref = db().collection("users").doc(uid);
   const before = await ref.get();
   if (!before.exists) throw new Error("Member not found.");
   const oldRole = String(before.data()?.role ?? "member");
-  if (!adminActor && ["admin", "lead"].includes(oldRole)) throw new Error("Only an admin can change a lead or admin role.");
+  if (!adminActor && ["admin", "lead"].includes(oldRole))
+    throw new Error("Only an admin can change a lead or admin role.");
   if (oldRole === "admin" && nextRole !== "admin") {
-    const admins = await db().collection("users").where("role", "==", "admin").get();
-    if (admins.size <= 1) throw new Error("You cannot remove the last admin.");
+    const admins = await db()
+      .collection("users")
+      .where("role", "==", "admin")
+      .get();
+    if (admins.docs.filter((doc) => doc.data().status !== "suspended").length <= 1) throw new Error("You cannot remove the last active admin.");
   }
   await ref.update({ role: nextRole, updatedAt: FieldValue.serverTimestamp() });
-  await record("role_changed", actor, uid, { role: oldRole }, { role: nextRole });
-  await getAuth().setCustomUserClaims(uid, { role: nextRole });
+  await record(
+    "role_changed",
+    actor,
+    uid,
+    { role: oldRole },
+    { role: nextRole },
+  );
+  // requireUser reads the latest Firestore role on every member request, so the new role applies immediately.
   return { role: nextRole };
 }
-export async function updateMemberStatus(uid: string, status: "active" | "suspended", reason = "") {
+export async function updateMemberStatus(
+  uid: string,
+  status: "active" | "suspended",
+  reason = "",
+) {
   const actor = await staff();
-  if (uid === actor.uid && status === "suspended") throw new Error("You cannot suspend your own account.");
-  const auth = getAuth(); const ref = db().collection("users").doc(uid); const snapshot = await ref.get();
+  if (uid === actor.uid && status === "suspended")
+    throw new Error("You cannot suspend your own account.");
+  const auth = getAuth();
+  const ref = db().collection("users").doc(uid);
+  const snapshot = await ref.get();
   if (!snapshot.exists) throw new Error("Member not found.");
-  const oldStatus = String(snapshot.data()?.status ?? "active"); const role = String(snapshot.data()?.role ?? "member");
+  const oldStatus = String(snapshot.data()?.status ?? "active");
+  const role = String(snapshot.data()?.role ?? "member");
+  if (actor.role !== "admin" && ["admin", "lead"].includes(role))
+    throw new Error("Only an admin can change a lead or admin account status.");
   if (status === "suspended" && role === "admin") {
-    const admins = await db().collection("users").where("role", "==", "admin").get();
-    if (admins.docs.filter((doc) => doc.data().status !== "suspended").length <= 1) throw new Error("You cannot suspend the last active admin.");
+    const admins = await db()
+      .collection("users")
+      .where("role", "==", "admin")
+      .get();
+    if (
+      admins.docs.filter((doc) => doc.data().status !== "suspended").length <= 1
+    )
+      throw new Error("You cannot suspend the last active admin.");
   }
   await auth.updateUser(uid, { disabled: status === "suspended" });
-  await ref.update({ status, ...(status === "suspended" ? { suspendedReason: reason.slice(0, 300), suspendedAt: FieldValue.serverTimestamp(), suspendedBy: actor.uid } : { suspendedReason: FieldValue.delete(), suspendedAt: FieldValue.delete(), suspendedBy: FieldValue.delete() }), updatedAt: FieldValue.serverTimestamp() });
-  await record(status === "suspended" ? "member_suspended" : "member_reactivated", actor, uid, { status: oldStatus }, { status, reason: reason.slice(0, 300) });
+  await ref.update({
+    status,
+    ...(status === "suspended"
+      ? {
+          suspendedReason: reason.slice(0, 300),
+          suspendedAt: FieldValue.serverTimestamp(),
+          suspendedBy: actor.uid,
+        }
+      : {
+          suspendedReason: FieldValue.delete(),
+          suspendedAt: FieldValue.delete(),
+          suspendedBy: FieldValue.delete(),
+        }),
+    updatedAt: FieldValue.serverTimestamp(),
+  });
+  await record(
+    status === "suspended" ? "member_suspended" : "member_reactivated",
+    actor,
+    uid,
+    { status: oldStatus },
+    { status, reason: reason.slice(0, 300) },
+  );
   return { status };
 }
 export async function addMemberNote(uid: string, text: string) {
-  const actor = await staff(); const clean = text.trim();
-  if (!clean || clean.length > 2000) throw new Error("Notes must contain 1–2,000 characters.");
+  const actor = await staff();
+  const clean = text.trim();
+  if (!clean || clean.length > 2000)
+    throw new Error("Notes must contain 1–2,000 characters.");
   const ref = db().collection("users").doc(uid);
-  await ref.collection("adminNotes").add({ text: clean, authorUid: actor.uid, authorName: actor.name, createdAt: FieldValue.serverTimestamp() });
+  await ref
+    .collection("adminNotes")
+    .add({
+      text: clean,
+      authorUid: actor.uid,
+      authorName: actor.name,
+      createdAt: FieldValue.serverTimestamp(),
+    });
   await record("note_added", actor, uid, null, { length: clean.length });
+}
+
+export async function deleteMember(uid: string, typedEmail: string) {
+  const actor = await staff();
+  if (uid === actor.uid) throw new Error("You cannot delete your own account.");
+  const ref = db().collection("users").doc(uid); const snapshot = await ref.get();
+  if (!snapshot.exists) throw new Error("Member not found.");
+  const member = snapshot.data()!;
+  if (actor.role !== "admin" && ["lead", "admin"].includes(String(member.role)))
+    throw new Error("Only an admin can delete a lead or admin account.");
+  if (typedEmail.trim().toLowerCase() !== String(member.email ?? "").toLowerCase()) throw new Error("The email does not match this member.");
+  if (member.role === "admin") { const admins = await db().collection("users").where("role", "==", "admin").get(); if (admins.docs.filter((doc) => doc.data().status !== "suspended").length <= 1) throw new Error("You cannot delete the last active admin."); }
+  if ((member.photo as { fileId?: string } | undefined)?.fileId && process.env.IMAGEKIT_PRIVATE_KEY) {
+    await fetch(`https://api.imagekit.io/v1/files/${encodeURIComponent(String((member.photo as { fileId: string }).fileId))}`, { method: "DELETE", headers: { authorization: `Basic ${Buffer.from(`${process.env.IMAGEKIT_PRIVATE_KEY}:`).toString("base64")}` } });
+  }
+  const linked = await db().collection("subscribers").where("uid", "==", uid).get();
+  for (const subscriber of linked.docs) await subscriber.ref.update({ status: "unsubscribed", uid: FieldValue.delete(), unsubscribedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+  await record("member_deleted", actor, uid, { email: member.email, role: member.role }, { deleted: true, certificatesRetained: true });
+  await getAuth().deleteUser(uid);
+  const notes = await ref.collection("adminNotes").get();
+  const batch = db().batch(); notes.docs.forEach((note) => batch.delete(note.ref)); batch.delete(ref); await batch.commit();
+  revalidatePath("/admin/members");
+}
+
+export async function saveTeamEntry(input: { id?: string; uid?: string; name: string; titleRole: string; group: "lead" | "core" | "alumni"; bio: string; photo?: { url: string; fileId: string; filePath: string; width: number; height: number; name: string }; links: Record<string,string>; batch: string; order: number; visible: boolean }) {
+  const actor = await staff();
+  const name = input.name.trim().slice(0, 80); const titleRole = input.titleRole.trim().slice(0, 80); const bio = input.bio.trim().slice(0,160);
+  if (!name || !titleRole) throw new Error("Name and team role are required.");
+  const ref = input.id ? db().collection("teamMembers").doc(input.id) : db().collection("teamMembers").doc();
+  await ref.set({ ...(input.uid ? { uid: input.uid } : {}), name, titleRole, group: input.group, bio, ...(input.photo ? { photo: input.photo } : {}), links: Object.fromEntries(Object.entries(input.links).filter(([,v]) => v && /^https?:\/\//.test(v)).slice(0,5)), batch: input.batch.slice(0,40), order: Math.max(0, Math.floor(input.order)), visible: input.visible, ...(input.id ? {} : { createdAt: FieldValue.serverTimestamp() }), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+  await record(input.id ? "team_entry_updated" : "team_entry_created", actor, input.uid ?? ref.id, null, { id: ref.id, visible: input.visible, group: input.group });
+  revalidatePath("/team"); revalidatePath("/admin/members/team");
+}
+export async function deleteTeamEntry(id: string) {
+  const actor = await staff(); const ref = db().collection("teamMembers").doc(id); const snap = await ref.get();
+  if (!snap.exists) return;
+  await ref.delete(); await record("team_entry_deleted", actor, String(snap.data()?.uid ?? id), { id }, null); revalidatePath("/team"); revalidatePath("/admin/members/team");
+}
+export async function reorderTeamEntries(ids: string[]) {
+  const actor = await staff(); const batch = db().batch();
+  ids.slice(0,100).forEach((id,index)=>batch.update(db().collection("teamMembers").doc(id), { order: index, updatedAt: FieldValue.serverTimestamp() }));
+  await batch.commit(); await record("team_reordered", actor, "team", null, { count: ids.length }); revalidatePath("/team");
 }

@@ -24,7 +24,7 @@ service cloud.firestore {
           'uid', 'displayName', 'email', 'photoURL', 'photo', 'phone', 'enrollmentNo',
           'course', 'branch', 'year', 'section', 'bio', 'skills', 'interests',
           'github', 'linkedin', 'portfolio', 'role', 'newsletter',
-          'eventsAttended', 'certificates', 'createdAt', 'updatedAt'
+          'eventsAttended', 'certificates', 'createdAt', 'updatedAt', 'status', 'suspendedReason', 'suspendedAt', 'suspendedBy', 'lastActiveAt', 'source'
         ])
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.displayName is string
@@ -78,6 +78,8 @@ service cloud.firestore {
       allow create: if signedInAs(uid)
         && validProfile()
         && request.resource.data.role == 'member'
+        && (!('status' in request.resource.data) || request.resource.data.status == 'active')
+        && !request.resource.data.keys().hasAny(['suspendedReason', 'suspendedAt', 'suspendedBy'])
         && request.resource.data.eventsAttended.size() == 0
         && request.resource.data.certificates.size() == 0;
       allow update: if (certificateStaff()
@@ -101,7 +103,8 @@ service cloud.firestore {
         && (!('email' in resource.data)
           || request.resource.data.email == resource.data.email)
         && (!('photoURL' in resource.data)
-          || request.resource.data.photoURL == resource.data.photoURL));
+          || request.resource.data.photoURL == resource.data.photoURL)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'status', 'suspendedReason', 'suspendedAt', 'suspendedBy', 'eventsAttended', 'certificates', 'lastActiveAt', 'source']);
       allow delete: if signedInAs(uid);
     }
 
@@ -151,6 +154,25 @@ service cloud.firestore {
 
     match /newsletterRateLimits/{id} {
       allow read, write: if false;
+    }
+
+    match /users/{uid}/adminNotes/{noteId} {
+      allow read: if certificateStaff();
+      allow write: if false;
+    }
+
+    match /auditLog/{id} {
+      allow read: if certificateStaff();
+      allow write: if false;
+    }
+
+    match /memberImports/{id} {
+      allow read, write: if certificateStaff();
+    }
+
+    match /teamMembers/{id} {
+      allow read: if resource.data.visible == true || certificateStaff();
+      allow create, update, delete: if certificateStaff();
     }
 
     match /certificateTemplates/{templateId} {
