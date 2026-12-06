@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import Brackets from "./Brackets";
+import ThemeToggle from "@/components/ThemeToggle";
 
 const links = [
   ["/", "Home"],
@@ -40,7 +41,7 @@ export default function Navbar({ initialUser = null }: { initialUser?: InitialUs
     router.refresh();
   }
   return (
-    <header className="sticky top-0 z-50 border-b border-black/10 bg-white/90 backdrop-blur">
+    <header className="sticky top-0 z-50 border-b border-line bg-card/90 backdrop-blur">
       <nav
         className="mx-auto flex max-w-6xl items-center justify-between px-5 py-3"
         aria-label="Main"
@@ -68,6 +69,7 @@ export default function Navbar({ initialUser = null }: { initialUser?: InitialUs
               <Link href="/dashboard" className="rounded-full px-4 py-2 text-sm font-medium text-gblue hover:bg-gblue/10">Dashboard</Link>
             </li>
           ) : null}
+          <li><ThemeToggle /></li>
           {user ? (
             <li className="relative ml-2">
               <button
@@ -75,7 +77,7 @@ export default function Navbar({ initialUser = null }: { initialUser?: InitialUs
                 aria-label="Open profile menu"
                 aria-expanded={profileMenu}
                 onClick={() => setProfileMenu((value) => !value)}
-                className="flex size-10 items-center justify-center overflow-hidden rounded-full bg-gblue/10 font-semibold text-gblue ring-1 ring-ink/10"
+                className="flex size-10 items-center justify-center overflow-hidden rounded-full bg-gblue/10 font-semibold text-gblue ring-1 ring-line"
               >
                 {user.photoURL ? (
                   <ImageKitImage
@@ -92,7 +94,7 @@ export default function Navbar({ initialUser = null }: { initialUser?: InitialUs
                 )}
               </button>
               {profileMenu && (
-                <div className="absolute right-0 top-12 z-50 w-48 rounded-2xl border border-ink/10 bg-white p-2 shadow-lg">
+                <div className="absolute right-0 top-12 z-50 w-48 rounded-2xl border border-line bg-card p-2 shadow-lg">
                   <Link
                     href="/dashboard"
                     onClick={() => setProfileMenu(false)}
@@ -114,7 +116,7 @@ export default function Navbar({ initialUser = null }: { initialUser?: InitialUs
             <li>
               <Link
                 href="/login"
-                className="ml-2 rounded-full bg-gblue px-5 py-2 text-sm font-medium text-white hover:bg-gblue/90"
+                className="ml-2 rounded-full bg-gblue px-5 py-2 text-sm font-medium text-on-blue hover:bg-gblue/90"
               >
                 Log in
               </Link>
@@ -133,7 +135,7 @@ export default function Navbar({ initialUser = null }: { initialUser?: InitialUs
         </button>
       </nav>
       {open && (
-        <ul className="border-t border-black/10 px-5 pb-4 md:hidden">
+        <ul className="border-t border-line px-5 pb-4 md:hidden">
           {[
             ...links,
             [user ? "/dashboard" : "/login", user ? "Dashboard" : "Log in"],
@@ -159,6 +161,7 @@ export default function Navbar({ initialUser = null }: { initialUser?: InitialUs
               </button>
             </li>
           )}
+          <li className="pt-3"><ThemeToggle /></li>
         </ul>
       )}
     </header>

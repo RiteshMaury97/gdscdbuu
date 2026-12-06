@@ -83,16 +83,23 @@ src/
 └─ data.ts fallback events, team, FAQ, color class maps
 Design system
 
-Brand colors (defined once in @theme in globals.css; use the tokens, never raw hex in components):
+Semantic colors are defined in `src/app/globals.css` as CSS variables and exposed
+to Tailwind through `@theme inline`. Use semantic tokens; never hard-code colors
+or add one-off `dark:` styles in components.
 
-Token Hex Use
-gblue #4285F4 Primary actions, links, active nav
-gred #EA4335 Errors, accents
-gyellow #FBBC04 Highlights, CTA on dark background
-ggreen #34A853 Success, status
-ink #202124 Body text, dark sections
-mute #5F6368 Secondary text
-wash #F8F9FA Soft section backgrounds
+Token | Light | Dark | Use
+--- | --- | --- | ---
+paper | `#fff` | `#131314` | Page background
+wash | `#f8f9fa` | `#1b1c1e` | Soft sections
+card | `#fff` | `#1f2022` | Cards, menus and controls
+ink | `#202124` | `#e8eaed` | Main text
+mute | `#5f6368` | `#9aa0a6` | Secondary text
+line | `rgb(0 0 0 / .10)` | `rgb(255 255 255 / .12)` | Borders and dividers
+gblue | `#1a73e8` | `#8ab4f8` | Links and primary actions
+gred | `#d93025` | `#f28b82` | Errors and accents
+gyellow | `#fbbc04` | `#fdd663` | Highlights
+ggreen | `#188038` | `#81c995` | Success and status
+on-blue / on-red / on-yellow / on-ink | contrast-safe foreground | contrast-safe foreground | Text on solid fills
 
 Principles
 
@@ -101,6 +108,10 @@ One memorable element: the Brackets mark. Do not add more decorative effects aro
 Sentence case everywhere. Buttons say what they do ("Join the community", "Subscribe").
 Rounded shapes: pills for buttons, rounded-2xl for cards.
 Keep line length under about 80 characters (max-w-\* on paragraphs).
+The site theme is controlled by `ThemeProvider` and `ThemeToggle` with Light,
+Dark and System choices. The default is System. Add theme-aware UI using the
+semantic tokens; certificates, QR codes and email templates never follow the
+site theme. Certificate preview canvases stay white.
 
 Accessibility floor (do not regress)
 
@@ -219,4 +230,4 @@ Member administration: routes `/admin/members`, `/admin/members/[uid]`, and `/ad
 
 Certificate member pages live at `/my-certificates` and `/my-certificates/[certId]` inside `(member)`. Read certificate records from `certificates` using server Admin SDK code after `requireUser()`; detail routes must return `notFound()` for records not owned by the signed-in UID. The member list filters by `recipientUid` and sorts the member's results by `createdAt` on the server to avoid a composite-index dependency. Certificate previews and downloads that render templates must use `src/lib/certificates/render.ts`; do not create a second renderer. The issue flow does not yet store template snapshots; changing it needs owner approval.
 
-The `/settings` route is inside `(member)`. Persist member settings under `users/{uid}.settings` and use `src/lib/settings.ts` (`UserSettings`, `defaultSettings`, `getSettings`) for the typed shape and defaults. Each settings write must re-check the session with `requireUser()` and validate known keys. Firestore user rules permit the `settings` field only with the documented nested keys and types; member role, status, attendance, certificates and source remain protected.
+The `/settings` route is inside `(member)`. Persist member settings under `users/{uid}.settings` and use `src/lib/settings.ts` (`UserSettings`, `defaultSettings`, `getSettings`) for the typed shape and defaults. `settings.preferences.theme` is `light`, `dark` or `system`. Each settings write must re-check the session with `requireUser()` and validate known keys. Firestore user rules permit the `settings` field only with the documented nested keys and types; member role, status, attendance, certificates and source remain protected.

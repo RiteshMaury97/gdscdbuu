@@ -50,7 +50,7 @@ export default async function Events() {
           <Link
             href={`/events/${e.slug}`}
             key={e.id}
-            className="flex flex-col rounded-2xl border border-black/10 p-6 transition-shadow hover:shadow-lg"
+            className="flex flex-col rounded-2xl border border-line p-6 transition-shadow hover:shadow-lg"
           >
             <div className="flex items-center gap-2">
               <span className={`size-2.5 rounded-full ${dot[e.color]}`} />
@@ -69,7 +69,7 @@ export default async function Events() {
             </p>
           </Link>
         ))}
-      </div> : <section className="mx-auto max-w-6xl px-5 py-16"><div className="rounded-2xl border border-border bg-white px-6 py-12 text-center"><h2 className="text-xl font-semibold">No events yet</h2><p className="mt-2 text-mute">We’re planning what’s next. Check back soon for upcoming events.</p></div></section>}
+      </div> : <section className="mx-auto max-w-6xl px-5 py-16"><div className="rounded-2xl border border-border bg-card px-6 py-12 text-center"><h2 className="text-xl font-semibold">No events yet</h2><p className="mt-2 text-mute">We’re planning what’s next. Check back soon for upcoming events.</p></div></section>}
     </>
   );
 }

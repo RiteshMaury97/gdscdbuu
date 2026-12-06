@@ -93,7 +93,7 @@ export default function CertificateView({
                 This certificate has been revoked.
               </p>
             )}
-            <div className="mt-7 overflow-hidden rounded-2xl border border-border bg-white shadow-sm">
+            <div className="mt-7 overflow-hidden rounded-2xl border border-border bg-certificate shadow-sm">
               {certificate.imageUrl ? (
                 <ImageKitImage
                   unoptimized
@@ -118,7 +118,7 @@ export default function CertificateView({
             <div className="mt-4 flex flex-wrap justify-center gap-2">
               <button
                 onClick={() => download("png")}
-                className="rounded-full bg-gblue px-5 py-2 text-sm font-medium text-white"
+                className="rounded-full bg-gblue px-5 py-2 text-sm font-medium text-on-blue"
               >
                 Download PNG
               </button>

@@ -27,7 +27,7 @@ export default async function UnsubscribePage({
   }
   return (
     <section className="mx-auto max-w-2xl px-5 py-20">
-      <div className="rounded-2xl border border-border bg-white p-8 text-center">
+      <div className="rounded-2xl border border-border bg-card p-8 text-center">
         <h1 className="text-3xl font-semibold">
           {ok ? "You’re unsubscribed" : "Unsubscribe failed"}
         </h1>

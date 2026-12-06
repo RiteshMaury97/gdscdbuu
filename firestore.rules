@@ -36,12 +36,13 @@ service cloud.firestore {
         && settings.privacy.certificatesViewableByLink is bool
         && settings.privacy.hidePhoneFromAdmins is bool
         && settings.preferences is map
-        && settings.preferences.keys().hasOnly(['startPage', 'timeZone', 'dateFormat', 'sidebarCollapsed'])
+        && settings.preferences.keys().hasOnly(['startPage', 'timeZone', 'dateFormat', 'sidebarCollapsed', 'theme'])
         && settings.preferences.startPage in ['dashboard', 'events', 'profile']
         && settings.preferences.timeZone is string
         && settings.preferences.timeZone.size() <= 80
         && settings.preferences.dateFormat in ['d MMM yyyy', 'dd/MM/yyyy']
-        && settings.preferences.sidebarCollapsed is bool;
+        && settings.preferences.sidebarCollapsed is bool
+        && settings.preferences.theme in ['light', 'dark', 'system'];
     }
 
     function validProfile() {

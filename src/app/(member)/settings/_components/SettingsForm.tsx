@@ -5,6 +5,7 @@ import { signOut } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import type { UserSettings } from "@/lib/settings";
 import { saveSettingsSection } from "../actions";
+import ThemeToggle from "@/components/ThemeToggle";
 
 type Section = keyof UserSettings;
 type Props = {
@@ -50,7 +51,7 @@ function Switch({
         className={`relative h-7 w-12 shrink-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gblue ${checked ? "bg-gblue" : "bg-mute/40"}`}
       >
         <span
-          className={`absolute top-1 h-5 w-5 rounded-full bg-white transition-transform motion-reduce:transition-none ${checked ? "translate-x-6" : "translate-x-1"}`}
+          className={`absolute top-1 h-5 w-5 rounded-full bg-card transition-transform motion-reduce:transition-none ${checked ? "translate-x-6" : "translate-x-1"}`}
         />
       </button>
     </div>
@@ -148,7 +149,7 @@ export default function SettingsForm({ initial, account }: Props) {
           JSON.stringify(saved[section]) === JSON.stringify(draft[section])
         }
         onClick={() => void save(section)}
-        className="rounded-full bg-gblue px-5 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-40"
+        className="rounded-full bg-gblue px-5 py-2 text-sm font-medium text-on-blue disabled:cursor-not-allowed disabled:opacity-40"
       >
         {busy === section ? "Saving…" : "Save"}
       </button>
@@ -175,7 +176,7 @@ export default function SettingsForm({ initial, account }: Props) {
             key={item.id}
             href={`#${item.id}`}
             onClick={() => setActive(item.id)}
-            className={`shrink-0 rounded-full px-3 py-2 text-sm ${active === item.id ? "bg-white font-medium text-gblue shadow-sm" : "text-mute"}`}
+            className={`shrink-0 rounded-full px-3 py-2 text-sm ${active === item.id ? "bg-card font-medium text-gblue shadow-sm" : "text-mute"}`}
           >
             {item.label}
           </a>
@@ -185,7 +186,7 @@ export default function SettingsForm({ initial, account }: Props) {
         <section
           id="account"
           data-settings-section
-          className="scroll-mt-24 rounded-2xl border border-border bg-white p-5 sm:p-6"
+          className="scroll-mt-24 rounded-2xl border border-border bg-card p-5 sm:p-6"
         >
           <h2 className="text-xl font-semibold">Account</h2>
           <p className="mt-1 text-sm text-mute">
@@ -223,7 +224,7 @@ export default function SettingsForm({ initial, account }: Props) {
         <section
           id="notifications"
           data-settings-section
-          className="scroll-mt-24 rounded-2xl border border-border bg-white p-5 sm:p-6"
+          className="scroll-mt-24 rounded-2xl border border-border bg-card p-5 sm:p-6"
         >
           <h2 className="text-xl font-semibold">Notifications</h2>
           <p className="mt-1 text-sm text-mute">{descriptions.notifications}</p>
@@ -268,7 +269,7 @@ export default function SettingsForm({ initial, account }: Props) {
         <section
           id="privacy"
           data-settings-section
-          className="scroll-mt-24 rounded-2xl border border-border bg-white p-5 sm:p-6"
+          className="scroll-mt-24 rounded-2xl border border-border bg-card p-5 sm:p-6"
         >
           <h2 className="text-xl font-semibold">Privacy</h2>
           <p className="mt-1 text-sm text-mute">{descriptions.privacy}</p>
@@ -308,10 +309,14 @@ export default function SettingsForm({ initial, account }: Props) {
         <section
           id="preferences"
           data-settings-section
-          className="scroll-mt-24 rounded-2xl border border-border bg-white p-5 sm:p-6"
+          className="scroll-mt-24 rounded-2xl border border-border bg-card p-5 sm:p-6"
         >
           <h2 className="text-xl font-semibold">Preferences</h2>
           <p className="mt-1 text-sm text-mute">{descriptions.preferences}</p>
+          <ThemeToggle
+            variant="radio"
+            onChange={(theme) => update("preferences", { ...draft.preferences, theme })}
+          />
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <label className="text-sm font-medium">
               Default page after login
@@ -324,7 +329,7 @@ export default function SettingsForm({ initial, account }: Props) {
                       .value as UserSettings["preferences"]["startPage"],
                   })
                 }
-                className="mt-1 block w-full rounded-xl border border-border bg-white p-3"
+                className="mt-1 block w-full rounded-xl border border-border bg-card p-3"
               >
                 <option value="dashboard">Dashboard</option>
                 <option value="events">Events</option>
@@ -355,7 +360,7 @@ export default function SettingsForm({ initial, account }: Props) {
                       .value as UserSettings["preferences"]["dateFormat"],
                   })
                 }
-                className="mt-1 block w-full rounded-xl border border-border bg-white p-3"
+                className="mt-1 block w-full rounded-xl border border-border bg-card p-3"
               >
                 <option value="d MMM yyyy">20 Dec 2026</option>
                 <option value="dd/MM/yyyy">20/12/2026</option>
@@ -373,7 +378,7 @@ export default function SettingsForm({ initial, account }: Props) {
         <section
           id="security"
           data-settings-section
-          className="scroll-mt-24 rounded-2xl border border-border bg-white p-5 sm:p-6"
+          className="scroll-mt-24 rounded-2xl border border-border bg-card p-5 sm:p-6"
         >
           <h2 className="text-xl font-semibold">Security and sessions</h2>
           <p className="mt-1 text-sm text-mute">
@@ -404,7 +409,7 @@ export default function SettingsForm({ initial, account }: Props) {
         <section
           id="data"
           data-settings-section
-          className="scroll-mt-24 rounded-2xl border border-border bg-white p-5 sm:p-6"
+          className="scroll-mt-24 rounded-2xl border border-border bg-card p-5 sm:p-6"
         >
           <h2 className="text-xl font-semibold">Your data</h2>
           <p className="mt-2 text-sm text-mute">
@@ -423,7 +428,7 @@ export default function SettingsForm({ initial, account }: Props) {
         <section
           id="danger"
           data-settings-section
-          className="scroll-mt-24 rounded-2xl border border-gred/40 bg-white p-5 sm:p-6"
+          className="scroll-mt-24 rounded-2xl border border-gred/40 bg-card p-5 sm:p-6"
         >
           <h2 className="text-xl font-semibold text-gred">Danger zone</h2>
           <p className="mt-2 text-sm text-mute">

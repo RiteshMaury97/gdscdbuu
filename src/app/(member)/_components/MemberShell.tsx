@@ -14,6 +14,7 @@ import { onIdTokenChanged, signOut } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { memberNavigation } from "@/lib/nav";
 import Brackets from "@/components/Brackets";
+import ThemeToggle from "@/components/ThemeToggle";
 
 type User = {
   uid: string;
@@ -195,11 +196,11 @@ export default function MemberShell({
     <div className="min-h-screen bg-wash">
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-[70] focus:rounded-full focus:bg-white focus:px-4 focus:py-2"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-[70] focus:rounded-full focus:bg-card focus:px-4 focus:py-2"
       >
         Skip to content
       </a>
-      <header className="sticky top-0 z-40 flex h-16 items-center justify-between border-b border-border bg-white px-4 md:px-6">
+      <header className="sticky top-0 z-40 flex h-16 items-center justify-between border-b border-border bg-card px-4 md:px-6">
         <div className="flex items-center gap-3">
           <button
             ref={drawerToggleRef}
@@ -250,13 +251,16 @@ export default function MemberShell({
           {menu && (
             <div
               role="menu"
-              className="absolute right-0 top-12 z-50 w-52 rounded-2xl border border-border bg-white p-2 shadow-lg"
+              className="absolute right-0 top-12 z-50 w-52 rounded-2xl border border-border bg-card p-2 shadow-lg"
             >
               <p role="none" className="px-3 py-2">
                 <span className="rounded-full bg-gblue/10 px-2.5 py-1 text-xs font-medium capitalize text-gblue">
                   {activeUser.role}
                 </span>
               </p>
+              <div role="none" className="px-2 pb-2">
+                <ThemeToggle />
+              </div>
               {[
                 ["View profile", "/profile"],
                 ["Settings", "/settings"],
@@ -284,7 +288,7 @@ export default function MemberShell({
         </div>
       </header>
       <aside
-        className={`fixed bottom-0 left-0 top-16 z-30 hidden flex-col border-r border-border bg-white transition-[width] duration-200 md:flex ${collapsed ? "w-[76px]" : "w-64"}`}
+        className={`fixed bottom-0 left-0 top-16 z-30 hidden flex-col border-r border-border bg-card transition-[width] duration-200 md:flex ${collapsed ? "w-[76px]" : "w-64"}`}
       >
         <button
           className="mx-4 mt-4 self-end rounded-lg px-2 py-1 text-mute hover:bg-wash"
@@ -346,7 +350,7 @@ export default function MemberShell({
         <div className="fixed inset-0 z-50 md:hidden">
           <button
             aria-label="Close navigation"
-            className="absolute inset-0 bg-ink/40"
+            className="absolute inset-0 bg-overlay/40"
             onClick={() => {
               setDrawer(false);
               drawerToggleRef.current?.focus();
@@ -357,7 +361,7 @@ export default function MemberShell({
             role="dialog"
             aria-modal="true"
             aria-label="Member navigation"
-            className="absolute inset-y-0 left-0 flex w-[min(84vw,320px)] flex-col bg-white shadow-xl"
+            className="absolute inset-y-0 left-0 flex w-[min(84vw,320px)] flex-col bg-card shadow-xl"
           >
             <div className="flex h-16 items-center gap-3 border-b border-border px-5">
               <Brackets className="h-7" />

@@ -241,7 +241,7 @@ export default function TemplateEditor({
           </button>
           <button
             disabled={saving}
-            className="rounded-full bg-gblue px-5 py-2 text-sm font-semibold text-white disabled:opacity-60"
+            className="rounded-full bg-gblue px-5 py-2 text-sm font-semibold text-on-blue disabled:opacity-60"
             onClick={() => void save()}
           >
             {saving ? "Saving…" : "Save template"}
@@ -254,7 +254,7 @@ export default function TemplateEditor({
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="Workshop participation 2026"
-          className="mt-1 block w-full rounded-xl border border-border bg-white px-3 py-2"
+          className="mt-1 block w-full rounded-xl border border-border bg-card px-3 py-2"
         />
       </label>
       {error && (
@@ -271,7 +271,7 @@ export default function TemplateEditor({
         </p>
       )}
       <div className="grid gap-4 xl:grid-cols-[240px_minmax(0,1fr)_280px]">
-        <aside className="order-2 rounded-2xl border border-border bg-white p-4 xl:order-1">
+        <aside className="order-2 rounded-2xl border border-border bg-card p-4 xl:order-1">
           <h2 className="font-semibold">Fields</h2>
           <div className="mt-3 space-y-2">
             {fields.map((f) => (
@@ -354,7 +354,7 @@ export default function TemplateEditor({
               />
               <button
                 onClick={() => setDefaultTemplate((v) => !v)}
-                className={`rounded-full px-4 py-2 text-sm ${defaultTemplate ? "bg-gyellow/30" : "border border-border bg-white"}`}
+                className={`rounded-full px-4 py-2 text-sm ${defaultTemplate ? "bg-gyellow/30" : "border border-border bg-card"}`}
               >
                 {defaultTemplate ? "Default template" : "Set as default"}
               </button>
@@ -363,7 +363,7 @@ export default function TemplateEditor({
               {size.width} × {size.height} · positions are proportional
             </span>
           </div>
-          <div className="mx-auto flex min-h-72 max-w-5xl items-center justify-center overflow-hidden rounded-xl bg-white shadow-sm">
+          <div className="mx-auto flex min-h-72 max-w-5xl items-center justify-center overflow-hidden rounded-xl bg-certificate shadow-sm">
             <div
               className="relative w-full"
               style={{
@@ -454,7 +454,7 @@ export default function TemplateEditor({
                     touchAction: "none",
                     containerType: "inline-size",
                   }}
-                  className={`cursor-move overflow-hidden border border-dashed bg-white/10 ${selected === f.id ? "border-gblue" : "border-transparent"}`}
+                  className={`cursor-move overflow-hidden border border-dashed bg-card/10 ${selected === f.id ? "border-gblue" : "border-transparent"}`}
                 >
                   {f.token || "Text"}
                 </button>
@@ -466,7 +466,7 @@ export default function TemplateEditor({
             Delete removes it.
           </p>
         </section>
-        <aside className="order-3 rounded-2xl border border-border bg-white p-4">
+        <aside className="order-3 rounded-2xl border border-border bg-card p-4">
           <h2 className="font-semibold">Style</h2>
           {active ? (
             <div className="mt-3 space-y-3 text-sm">

@@ -59,7 +59,7 @@ export default async function AdminEventsPage() {
         </div>
         <Link
           href="/admin/events/new"
-          className="rounded-full bg-gblue px-5 py-2.5 text-sm font-medium text-white"
+          className="rounded-full bg-gblue px-5 py-2.5 text-sm font-medium text-on-blue"
         >
           Create event
         </Link>
@@ -73,7 +73,7 @@ export default async function AdminEventsPage() {
         ].map(([label, value]) => (
           <section
             key={label}
-            className="rounded-2xl border border-border bg-white p-4 sm:p-5"
+            className="rounded-2xl border border-border bg-card p-4 sm:p-5"
           >
             <p className="text-sm text-mute">{label}</p>
             <p className="mt-2 text-2xl font-semibold">{value}</p>

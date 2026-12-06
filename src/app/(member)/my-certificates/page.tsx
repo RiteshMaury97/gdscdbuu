@@ -65,7 +65,7 @@ export default async function MyCertificatesPage() {
             ].map(([label, value]) => (
               <div
                 key={label}
-                className="rounded-2xl border border-border bg-white p-4"
+                className="rounded-2xl border border-border bg-card p-4"
               >
                 <dt className="text-sm text-mute">{label}</dt>
                 <dd className="mt-1 font-semibold text-ink">{value}</dd>
@@ -83,7 +83,7 @@ export default async function MyCertificatesPage() {
             </label>
             <label className="text-sm font-medium">
               Sort
-              <select className="mt-1 block w-full rounded-xl border border-border bg-white px-3 py-2">
+              <select className="mt-1 block w-full rounded-xl border border-border bg-card px-3 py-2">
                 <option>Newest first</option>
                 <option>Oldest first</option>
                 <option>Event name</option>
@@ -94,7 +94,7 @@ export default async function MyCertificatesPage() {
             {certificates.map((cert) => (
               <li
                 key={cert.certId}
-                className={`overflow-hidden rounded-2xl border border-border bg-white ${cert.status === "revoked" ? "opacity-60" : ""}`}
+                className={`overflow-hidden rounded-2xl border border-border bg-card ${cert.status === "revoked" ? "opacity-60" : ""}`}
               >
                 {cert.imageUrl ? (
                   <ImageKitImage
@@ -152,7 +152,7 @@ export default async function MyCertificatesPage() {
           </ul>
         </>
       ) : (
-        <div className="mt-7 rounded-2xl border border-border bg-white p-7">
+        <div className="mt-7 rounded-2xl border border-border bg-card p-7">
           <h2 className="font-semibold text-ink">No certificate present</h2>
           <p className="mt-2 font-medium text-ink">
             Your certificates will appear here when they are issued.
@@ -163,7 +163,7 @@ export default async function MyCertificatesPage() {
           </p>
           <Link
             href="/events"
-            className="mt-5 inline-flex rounded-full bg-gblue px-5 py-2.5 text-sm font-medium text-white"
+            className="mt-5 inline-flex rounded-full bg-gblue px-5 py-2.5 text-sm font-medium text-on-blue"
           >
             Browse upcoming events
           </Link>

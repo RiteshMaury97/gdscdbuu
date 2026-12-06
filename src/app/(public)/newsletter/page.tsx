@@ -51,7 +51,7 @@ export default function Newsletter() {
       <div className="mx-auto max-w-xl px-5 py-16">
         <form
           onSubmit={onSubmit}
-          className="space-y-4 rounded-2xl border border-border bg-white p-6 sm:p-8"
+          className="space-y-4 rounded-2xl border border-border bg-card p-6 sm:p-8"
         >
           <label htmlFor="email" className="block font-medium">
             Email address
@@ -87,7 +87,7 @@ export default function Newsletter() {
           </p>
           <button
             disabled={state === "loading"}
-            className="rounded-full bg-gblue px-7 py-3 font-medium text-white hover:bg-gblue/90 disabled:opacity-60"
+            className="rounded-full bg-gblue px-7 py-3 font-medium text-on-blue hover:bg-gblue/90 disabled:opacity-60"
           >
             {state === "loading" ? "Submitting…" : "Subscribe"}
           </button>

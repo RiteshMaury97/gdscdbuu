@@ -278,7 +278,7 @@ export default function IssueForm() {
         Issue individually or import a recipient list.
       </p>
       <div className="mt-7 grid gap-5 lg:grid-cols-[1fr_360px]">
-        <div className="space-y-5 rounded-2xl border border-border bg-white p-5">
+        <div className="space-y-5 rounded-2xl border border-border bg-card p-5">
           <label className="block text-sm font-medium">
             Template
             <select
@@ -331,19 +331,19 @@ export default function IssueForm() {
           <div className="flex flex-wrap gap-2">
             <button
               onClick={() => setMode("single")}
-              className={`rounded-full px-4 py-2 text-sm ${mode === "single" ? "bg-gblue text-white" : "border border-border"}`}
+              className={`rounded-full px-4 py-2 text-sm ${mode === "single" ? "bg-gblue text-on-blue" : "border border-border"}`}
             >
               Single recipient
             </button>
             <button
               onClick={() => setMode("multiple")}
-              className={`rounded-full px-4 py-2 text-sm ${mode === "multiple" ? "bg-gblue text-white" : "border border-border"}`}
+              className={`rounded-full px-4 py-2 text-sm ${mode === "multiple" ? "bg-gblue text-on-blue" : "border border-border"}`}
             >
               Select members
             </button>
             <button
               onClick={() => setMode("csv")}
-              className={`rounded-full px-4 py-2 text-sm ${mode === "csv" ? "bg-gblue text-white" : "border border-border"}`}
+              className={`rounded-full px-4 py-2 text-sm ${mode === "csv" ? "bg-gblue text-on-blue" : "border border-border"}`}
             >
               Bulk CSV
             </button>
@@ -368,7 +368,7 @@ export default function IssueForm() {
                 />
               </label>
               {search && matches.length > 0 && (
-                <ul className="mt-1 max-h-40 overflow-auto rounded-xl border border-border bg-white">
+                <ul className="mt-1 max-h-40 overflow-auto rounded-xl border border-border bg-card">
                   {matches.map((u) => (
                     <li key={u.uid}>
                       <button
@@ -584,7 +584,7 @@ export default function IssueForm() {
             <button
               disabled={busy}
               onClick={() => void issue()}
-              className="rounded-full bg-gblue px-5 py-2.5 text-sm font-medium text-white disabled:opacity-50"
+              className="rounded-full bg-gblue px-5 py-2.5 text-sm font-medium text-on-blue disabled:opacity-50"
             >
               {busy ? "Issuing…" : "Issue certificates"}
             </button>
@@ -620,7 +620,7 @@ export default function IssueForm() {
           <h2 className="font-semibold">Preview · first recipient</h2>
           {template && (
             <div
-              className="relative mt-3 overflow-hidden rounded-xl bg-white"
+              className="relative mt-3 overflow-hidden rounded-xl bg-certificate"
               style={{
                 aspectRatio: `${template.width}/${template.height}`,
                 backgroundImage: `url("${template.imageUrl}")`,

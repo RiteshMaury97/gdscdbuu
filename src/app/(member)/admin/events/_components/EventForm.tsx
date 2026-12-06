@@ -44,7 +44,7 @@ export default function EventForm({
           {error}
         </p>
       )}
-      <section className="rounded-2xl border border-border bg-white p-5 sm:p-7">
+      <section className="rounded-2xl border border-border bg-card p-5 sm:p-7">
         <h2 className="text-lg font-semibold">Basic information</h2>
         <div className="mt-5 grid gap-5 sm:grid-cols-2">
           <label className="grid gap-2 text-sm font-medium">
@@ -151,7 +151,7 @@ export default function EventForm({
           </label>
         </div>
       </section>
-      <section className="rounded-2xl border border-border bg-white p-5 sm:p-7">
+      <section className="rounded-2xl border border-border bg-card p-5 sm:p-7">
         <h2 className="text-lg font-semibold">Date and place</h2>
         <div className="mt-5 grid gap-5 sm:grid-cols-2">
           <label className="grid gap-2 text-sm font-medium">
@@ -248,7 +248,7 @@ export default function EventForm({
           </label>
         </div>
       </section>
-      <section className="rounded-2xl border border-border bg-white p-5 sm:p-7">
+      <section className="rounded-2xl border border-border bg-card p-5 sm:p-7">
         <h2 className="text-lg font-semibold">Cover image</h2>
         <p className="mb-4 mt-1 text-sm text-mute">
           Required before publishing. Recommended 16:9.
@@ -270,7 +270,7 @@ export default function EventForm({
           </button>
         )}
       </section>
-      <section className="rounded-2xl border border-border bg-white p-5 sm:p-7">
+      <section className="rounded-2xl border border-border bg-card p-5 sm:p-7">
         <h2 className="text-lg font-semibold">Registration and visibility</h2>
         <div className="mt-5 grid gap-4 sm:grid-cols-2">
           <label className="flex items-center gap-3 text-sm">
@@ -350,7 +350,7 @@ export default function EventForm({
         <button
           name="intent"
           value="publish"
-          className="rounded-full bg-gblue px-5 py-2.5 text-sm font-medium text-white"
+          className="rounded-full bg-gblue px-5 py-2.5 text-sm font-medium text-on-blue"
         >
           Publish
         </button>

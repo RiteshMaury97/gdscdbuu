@@ -38,7 +38,7 @@ export default function EventList({ events }: { events: EventRecord[] }) {
     }
   }
   return (
-    <section className="rounded-2xl border border-border bg-white p-4 sm:p-6">
+    <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
         <label className="sr-only" htmlFor="event-search">
           Search events
@@ -91,7 +91,7 @@ export default function EventList({ events }: { events: EventRecord[] }) {
           {!events.length && (
             <Link
               href="/admin/events/new"
-              className="mt-4 inline-flex rounded-full bg-gblue px-5 py-2.5 text-sm text-white"
+              className="mt-4 inline-flex rounded-full bg-gblue px-5 py-2.5 text-sm text-on-blue"
             >
               Create event
             </Link>

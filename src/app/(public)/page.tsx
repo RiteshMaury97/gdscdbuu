@@ -38,7 +38,7 @@ export default async function Home() {
     <>
       <section className="mx-auto grid max-w-6xl items-center gap-10 px-5 py-20 md:grid-cols-[1.3fr_1fr] md:py-28">
         <div>
-          <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-black/10 px-4 py-1.5 text-sm text-mute">
+          <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-line px-4 py-1.5 text-sm text-mute">
             <span className="size-2 rounded-full bg-ggreen" /> Now recruiting
             for the 2026–27 team
           </p>
@@ -54,13 +54,13 @@ export default async function Home() {
           <div className="mt-8 flex flex-wrap gap-3">
             <Link
               href="/login"
-              className="rounded-full bg-gblue px-7 py-3 font-medium text-white hover:bg-gblue/90"
+              className="rounded-full bg-gblue px-7 py-3 font-medium text-on-blue hover:bg-gblue/90"
             >
               Join the community
             </Link>
             <Link
               href="/events"
-              className="rounded-full border border-black/15 px-7 py-3 font-medium hover:bg-wash"
+              className="rounded-full border border-line px-7 py-3 font-medium hover:bg-wash"
             >
               See upcoming events
             </Link>
@@ -72,9 +72,9 @@ export default async function Home() {
       </section>
 
       <section className="mx-auto max-w-6xl px-5">
-        <div className="grid gap-px overflow-hidden rounded-3xl border border-black/10 bg-black/10 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-px overflow-hidden rounded-3xl border border-line bg-line sm:grid-cols-2 lg:grid-cols-4">
           {pillars.map((p) => (
-            <div key={p.t} className="bg-white p-7">
+            <div key={p.t} className="bg-card p-7">
               <span className={`mb-5 block h-1.5 w-10 rounded-full ${p.c}`} />
               <h2 className="text-xl font-semibold">{p.t}</h2>
               <p className="mt-2 text-mute">{p.d}</p>
@@ -90,7 +90,7 @@ export default async function Home() {
             All events
           </Link>
         </div>
-        <ul className="mt-6 divide-y divide-black/10 border-y border-black/10">
+        <ul className="mt-6 divide-y divide-line border-y border-line">
           {events.length ? events.map((e) => (
             <li key={e.id} className="flex items-center gap-5 py-5">
               <span
@@ -112,7 +112,7 @@ export default async function Home() {
       </section>
 
       <section className="mx-auto mt-24 max-w-6xl px-5">
-        <div className="rounded-[2rem] bg-ink p-10 text-white md:p-14">
+        <div className="rounded-[2rem] bg-ink p-10 text-on-ink md:p-14">
           <h2 className="max-w-lg text-3xl font-semibold tracking-tight md:text-4xl">
             Get one email a month with what’s happening.
           </h2>

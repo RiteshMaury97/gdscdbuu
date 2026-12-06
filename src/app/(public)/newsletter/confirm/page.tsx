@@ -33,7 +33,7 @@ export default async function ConfirmNewsletter({
   }
   return (
     <section className="mx-auto max-w-2xl px-5 py-20">
-      <div className="rounded-2xl border border-border bg-white p-8 text-center">
+      <div className="rounded-2xl border border-border bg-card p-8 text-center">
         <h1 className="text-3xl font-semibold">
           {result.ok ? "You’re subscribed" : "Subscription not confirmed"}
         </h1>
@@ -42,7 +42,7 @@ export default async function ConfirmNewsletter({
         </p>
         <Link
           href="/newsletter"
-          className="mt-6 inline-flex rounded-full bg-gblue px-6 py-3 font-medium text-white"
+          className="mt-6 inline-flex rounded-full bg-gblue px-6 py-3 font-medium text-on-blue"
         >
           Newsletter preferences
         </Link>

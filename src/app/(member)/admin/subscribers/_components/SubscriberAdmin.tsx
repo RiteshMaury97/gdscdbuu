@@ -160,7 +160,7 @@ export function SubscriberAdmin({
     });
   }
   const card =
-    "rounded-2xl border border-[#e4e7eb] bg-white p-5 shadow-[0_4px_20px_rgba(32,33,36,.035)]";
+    "rounded-2xl border border-line bg-card p-5 shadow-sm";
   return (
     <main className="mx-auto max-w-7xl px-4 py-8 sm:px-7 lg:py-10">
       <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
@@ -178,7 +178,7 @@ export function SubscriberAdmin({
         </div>
         <button
           onClick={() => download(filtered)}
-          className="rounded-full border border-[#dadce0] px-4 py-2.5 text-sm font-semibold text-ink hover:bg-[#f8f9fa]"
+          className="rounded-full border border-line px-4 py-2.5 text-sm font-semibold text-ink hover:bg-wash"
         >
           Export current view
         </button>
@@ -207,7 +207,7 @@ export function SubscriberAdmin({
           </div>
         ))}
       </div>
-      <div className="mt-8 flex gap-2 border-b border-[#e4e7eb]">
+      <div className="mt-8 flex gap-2 border-b border-line">
         {["Subscribers", "Campaigns", "Settings"].map((item) => (
           <button
             key={item}
@@ -221,7 +221,7 @@ export function SubscriberAdmin({
       {notice && (
         <p
           role="status"
-          className="mt-4 rounded-xl bg-[#e8f0fe] px-4 py-3 text-sm text-ink"
+          className="mt-4 rounded-xl bg-gblue/10 px-4 py-3 text-sm text-ink"
         >
           {notice}
         </p>
@@ -235,7 +235,7 @@ export function SubscriberAdmin({
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Email or name"
-                className="mt-1.5 w-full rounded-xl border border-[#dadce0] px-3 py-2.5 text-sm text-ink outline-none focus:border-gblue focus:ring-2 focus:ring-gblue/20"
+                className="mt-1.5 w-full rounded-xl border border-line px-3 py-2.5 text-sm text-ink outline-none focus:border-gblue focus:ring-2 focus:ring-gblue/20"
               />
             </label>
             <label className="text-xs font-medium text-mute">
@@ -243,7 +243,7 @@ export function SubscriberAdmin({
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value)}
-                className="mt-1.5 w-full rounded-xl border border-[#dadce0] bg-white px-3 py-2.5 text-sm text-ink"
+                className="mt-1.5 w-full rounded-xl border border-line bg-card px-3 py-2.5 text-sm text-ink"
               >
                 {statuses.map((s) => (
                   <option key={s} value={s}>
@@ -257,7 +257,7 @@ export function SubscriberAdmin({
               <select
                 value={source}
                 onChange={(e) => setSource(e.target.value)}
-                className="mt-1.5 w-full rounded-xl border border-[#dadce0] bg-white px-3 py-2.5 text-sm text-ink"
+                className="mt-1.5 w-full rounded-xl border border-line bg-card px-3 py-2.5 text-sm text-ink"
               >
                 {["all", "website", "member", "import", "manual"].map((s) => (
                   <option key={s} value={s}>
@@ -271,7 +271,7 @@ export function SubscriberAdmin({
               <select
                 value={member}
                 onChange={(e) => setMember(e.target.value)}
-                className="mt-1.5 w-full rounded-xl border border-[#dadce0] bg-white px-3 py-2.5 text-sm text-ink"
+                className="mt-1.5 w-full rounded-xl border border-line bg-card px-3 py-2.5 text-sm text-ink"
               >
                 {["all", "member", "non-member"].map((s) => (
                   <option key={s} value={s}>
@@ -281,9 +281,9 @@ export function SubscriberAdmin({
               </select>
             </label>
           </div>
-          <div className="mt-5 overflow-x-auto rounded-2xl border border-[#e4e7eb] bg-white">
+          <div className="mt-5 overflow-x-auto rounded-2xl border border-line bg-card">
             <table className="w-full min-w-[900px] border-collapse text-left text-sm">
-              <thead className="bg-[#f8f9fa] text-xs uppercase tracking-wide text-mute">
+              <thead className="bg-wash text-xs uppercase tracking-wide text-mute">
                 <tr>
                   {[
                     "Email",
@@ -303,13 +303,13 @@ export function SubscriberAdmin({
               </thead>
               <tbody>
                 {filtered.map((r) => (
-                  <tr key={r.id} className="border-t border-[#eef0f2]">
+                  <tr key={r.id} className="border-t border-line">
                     <td className="px-4 py-3 font-medium text-ink">
                       {r.email}
                     </td>
                     <td className="px-4 py-3 text-mute">{r.name || "—"}</td>
                     <td className="px-4 py-3">
-                      <span className="rounded-full bg-[#f1f3f4] px-2.5 py-1 text-xs capitalize text-ink">
+                      <span className="rounded-full bg-muted px-2.5 py-1 text-xs capitalize text-ink">
                         {r.status}
                       </span>
                     </td>
@@ -386,7 +386,7 @@ export function SubscriberAdmin({
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="mt-1 block w-full rounded-lg border border-[#dadce0] px-3 py-2 text-sm text-ink"
+                    className="mt-1 block w-full rounded-lg border border-line px-3 py-2 text-sm text-ink"
                   />
                 </label>
                 <label className="text-xs text-mute">
@@ -394,7 +394,7 @@ export function SubscriberAdmin({
                   <input
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    className="mt-1 block w-full rounded-lg border border-[#dadce0] px-3 py-2 text-sm text-ink"
+                    className="mt-1 block w-full rounded-lg border border-line px-3 py-2 text-sm text-ink"
                   />
                 </label>
               </div>
@@ -403,7 +403,7 @@ export function SubscriberAdmin({
                   type="checkbox"
                   checked={consent}
                   onChange={(e) => setConsent(e.target.checked)}
-                  className="mt-0.5 accent-[#4285F4]"
+                  className="mt-0.5 accent-gblue"
                 />
                 I have documented consent and want to activate this address
                 without a confirmation email.
@@ -411,7 +411,7 @@ export function SubscriberAdmin({
               <button
                 disabled={busy}
                 onClick={add}
-                className="mt-4 rounded-full bg-gblue px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                className="mt-4 rounded-full bg-gblue px-4 py-2 text-sm font-semibold text-on-blue disabled:opacity-50"
               >
                 Add subscriber
               </button>
@@ -427,12 +427,12 @@ export function SubscriberAdmin({
                 onChange={(e) => setCsv(e.target.value)}
                 placeholder={"email,name\nstudent@example.com,Alex"}
                 rows={5}
-                className="mt-4 w-full rounded-lg border border-[#dadce0] p-3 font-mono text-xs text-ink"
+                className="mt-4 w-full rounded-lg border border-line p-3 font-mono text-xs text-ink"
               />
               <button
                 disabled={busy || !csv.trim()}
                 onClick={importCsv}
-                className="mt-3 rounded-full border border-[#dadce0] px-4 py-2 text-sm font-semibold text-ink disabled:opacity-50"
+                className="mt-3 rounded-full border border-line px-4 py-2 text-sm font-semibold text-ink disabled:opacity-50"
               >
                 Validate and import
               </button>
@@ -449,11 +449,11 @@ export function SubscriberAdmin({
                 Drafts and delivery status.
               </p>
             </div>
-            <span className="rounded-full bg-[#e8f0fe] px-3 py-1 text-xs font-semibold text-gblue">
+            <span className="rounded-full bg-gblue/10 px-3 py-1 text-xs font-semibold text-gblue">
               Daily quota {Math.max(0, stats.limit - stats.sent)} remaining
             </span>
           </div>
-          <div className="mt-4 divide-y divide-[#eef0f2]">
+          <div className="mt-4 divide-y divide-line">
             {campaigns.map((c) => (
               <div
                 key={c.id}
@@ -491,7 +491,7 @@ export function SubscriberAdmin({
             Configured through server environment and Firestore mail settings.
             Current daily cap: {stats.limit}; sent today: {stats.sent}.
           </p>
-          <div className="mt-4 rounded-xl bg-[#f8f9fa] p-4 text-sm leading-6 text-mute">
+          <div className="mt-4 rounded-xl bg-wash p-4 text-sm leading-6 text-mute">
             SMTP credentials are server-only. Set GMAIL_USER,
             GMAIL_APP_PASSWORD, NEWSLETTER_SECRET and NEXT_PUBLIC_SITE_URL in
             local and Vercel environments. Use a dedicated club account and only

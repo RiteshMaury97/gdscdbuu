@@ -14,10 +14,10 @@ export default function Brackets({
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      <path d="M28 8 8 30l20 22" stroke="#4285f4" />
-      <path d="M46 8 38 52" stroke="#ea4335" />
-      <path d="M74 8 82 52" stroke="#fbbc04" />
-      <path d="M92 8l20 22-20 22" stroke="#34a853" />
+      <path d="M28 8 8 30l20 22" stroke="var(--color-gblue)" />
+      <path d="M46 8 38 52" stroke="var(--color-gred)" />
+      <path d="M74 8 82 52" stroke="var(--color-gyellow)" />
+      <path d="M92 8l20 22-20 22" stroke="var(--color-ggreen)" />
     </svg>
   );
 }

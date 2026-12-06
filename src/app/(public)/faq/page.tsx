@@ -14,7 +14,7 @@ export default function FAQ() {
         {faqs.map((f) => (
           <details
             key={f.q}
-            className="group rounded-2xl border border-black/10 p-5 open:bg-wash"
+            className="group rounded-2xl border border-line p-5 open:bg-wash"
           >
             <summary className="flex cursor-pointer list-none items-center justify-between font-medium">
               {f.q}

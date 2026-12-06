@@ -13,6 +13,7 @@ export type UserSettings = {
     hidePhoneFromAdmins: boolean;
   };
   preferences: {
+    theme: "light" | "dark" | "system";
     startPage: "dashboard" | "events" | "profile";
     timeZone: string;
     dateFormat: "d MMM yyyy" | "dd/MM/yyyy";
@@ -35,6 +36,7 @@ export const defaultSettings: UserSettings = {
     hidePhoneFromAdmins: false,
   },
   preferences: {
+    theme: "system",
     startPage: "dashboard",
     timeZone: "Asia/Kolkata",
     dateFormat: "d MMM yyyy",

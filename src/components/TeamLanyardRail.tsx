@@ -430,7 +430,7 @@ function Band({ tone, tall }: { tone: string; tall?: boolean }) {
           "repeating-linear-gradient(135deg, transparent 0 0.45em, color-mix(in oklab, white 10%, transparent) 0.45em 0.56em), linear-gradient(180deg, color-mix(in oklab, currentColor 80%, white), currentColor 72%, color-mix(in oklab, currentColor 86%, black))",
       }}
     >
-      <span className="absolute inset-x-0 bottom-0 h-px bg-black/15" />
+      <span className="absolute inset-x-0 bottom-0 h-px bg-overlay/15" />
     </span>
   );
 }
@@ -453,7 +453,7 @@ function Finish() {
     <>
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute inset-y-0 -left-1/2 block w-[200%] opacity-70 dark:opacity-35"
+        className="pointer-events-none absolute inset-y-0 -left-1/2 block w-[200%] opacity-50"
         style={{
           background:
             "linear-gradient(100deg, transparent 40%, color-mix(in oklab, white 26%, transparent) 48%, color-mix(in oklab, white 8%, transparent) 52%, transparent 58%)",
@@ -502,7 +502,7 @@ const BadgeFaces = React.memo(function BadgeFaces({
               "0 0.15em 0.5em color-mix(in oklab, var(--color-foreground) 22%, transparent)",
           }}
         >
-          <span className={`relative flex size-full items-center justify-center overflow-hidden rounded-full ${item.image ? "bg-muted" : "bg-gblue text-white"}`}>
+          <span className={`relative flex size-full items-center justify-center overflow-hidden rounded-full ${item.image ? "bg-muted" : "bg-gblue text-on-blue"}`}>
             {item.image && failed ? <span className="text-[2em] font-bold">{item.name.slice(0, 1).toUpperCase()}</span> : null}
             {!item.image ? <span className="text-[2em] font-bold">{item.name.slice(0, 1).toUpperCase()}</span> : null}
             {item.image && !failed && (
@@ -1678,7 +1678,7 @@ export function TeamLanyardRail({
                   style={{ ["--stretch" as string]: "0px" }}
                 >
                   <span
-                    className="absolute block bg-black/15 blur-[2px] dark:bg-black/45"
+                    className="absolute block bg-overlay/15 blur-[2px] bg-overlay/45"
                     style={{
                       left: W / 2 - g.strapW / 2 + 3 * g.u,
                       top: g.pivotY + 3,
@@ -1702,7 +1702,7 @@ export function TeamLanyardRail({
                   >
                     <span className="absolute inset-y-0 left-[1.5px] right-[1.5px] block border-x border-dashed border-white/35" />
                     <span
-                      className="absolute inset-x-0 top-0 block bg-black/25"
+                      className="absolute inset-x-0 top-0 block bg-overlay/25"
                       style={{ height: 7 * g.u }}
                     />
                     <span
@@ -1811,7 +1811,7 @@ export function TeamLanyardRail({
                         shadows.current[i] = node;
                       }}
                       data-shadow
-                      className="absolute inset-0 block rounded-[10px] bg-black/25 dark:bg-black/70"
+                      className="absolute inset-0 block rounded-[10px] bg-overlay/25 bg-overlay/70"
                     />
                   </span>
                   <button
@@ -1889,7 +1889,7 @@ export function TeamLanyardRail({
                       }}
                     />
                     <span
-                      className="absolute block bg-white/50"
+                      className="absolute block bg-card/50"
                       style={{ left: "30%", right: "30%", top: 1, height: 1 }}
                     />
                     <span

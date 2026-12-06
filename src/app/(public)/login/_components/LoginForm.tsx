@@ -86,7 +86,7 @@ export default function Login() {
       <button
         onClick={signIn}
         disabled={signingIn}
-        className="mt-8 w-full rounded-full bg-gblue px-7 py-3 font-medium text-white hover:bg-gblue/90 disabled:opacity-60"
+        className="mt-8 w-full rounded-full bg-gblue px-7 py-3 font-medium text-on-blue hover:bg-gblue/90 disabled:opacity-60"
       >
         {signingIn ? "Signing in…" : "Continue with Google"}
       </button>

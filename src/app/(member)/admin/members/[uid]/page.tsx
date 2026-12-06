@@ -1,10 +1,10 @@
-Ôªøimport Link from "next/link";
+import Link from "next/link";
 import ImageKitImage from "@/components/ImageKitImage";
 import { notFound } from "next/navigation";
 import { getAdminFirestore, requireRole } from "@/lib/auth/server";
 import { addMemberNote } from "../actions";
 const show = (v: unknown) =>
-  v == null || v === "" ? "‚Äî" : Array.isArray(v) ? v.join(", ") : String(v);
+  v == null || v === "" ? "ó" : Array.isArray(v) ? v.join(", ") : String(v);
 export default async function MemberDetail({
   params,
 }: {
@@ -31,7 +31,7 @@ export default async function MemberDetail({
   const iso = (v: unknown) =>
     v && typeof (v as { toDate?: unknown }).toDate === "function"
       ? (v as { toDate: () => Date }).toDate().toLocaleString()
-      : "‚Äî";
+      : "ó";
   const events = Array.isArray(p.eventsAttended)
       ? (p.eventsAttended as string[])
       : [],
@@ -41,10 +41,10 @@ export default async function MemberDetail({
   return (
     <main className="mx-auto max-w-5xl px-4 py-8 sm:px-7">
       <Link href="/admin/members" className="text-sm font-semibold text-gblue">
-        ‚Üê All members
+        ? All members
       </Link>
-      <header className="mt-5 flex flex-wrap items-center gap-4 rounded-2xl border border-border bg-white p-5">
-        <div className="flex size-16 items-center justify-center overflow-hidden rounded-full bg-[#e8f0fe] text-xl font-bold text-gblue">
+      <header className="mt-5 flex flex-wrap items-center gap-4 rounded-2xl border border-border bg-card p-5">
+        <div className="flex size-16 items-center justify-center overflow-hidden rounded-full bg-gblue/10 text-xl font-bold text-gblue">
           {p.photoURL ? (
             <ImageKitImage
               src={String(p.photoURL)}
@@ -60,22 +60,22 @@ export default async function MemberDetail({
         <div className="min-w-48 flex-1">
           <h1 className="text-2xl font-bold text-ink">{show(p.displayName)}</h1>
           <p className="text-sm text-mute">
-            {show(p.email)} ¬∑ {show(p.role ?? "member")} ¬∑{" "}
+            {show(p.email)} ∑ {show(p.role ?? "member")} ∑{" "}
             {show(p.status ?? "active")}
           </p>
           <p className="mt-1 text-xs text-mute">
-            Joined {iso(p.createdAt)} ¬∑ Last active {iso(p.lastActiveAt)}
+            Joined {iso(p.createdAt)} ∑ Last active {iso(p.lastActiveAt)}
           </p>
         </div>
         <Link
           href={`/admin/certificates/issue?uid=${encodeURIComponent(uid)}`}
-          className="rounded-full bg-gblue px-4 py-2 text-sm font-semibold text-white"
+          className="rounded-full bg-gblue px-4 py-2 text-sm font-semibold text-on-blue"
         >
           Issue certificate
         </Link>
       </header>
       <div className="mt-5 grid gap-4 lg:grid-cols-2">
-        <section className="rounded-2xl border border-border bg-white p-5">
+        <section className="rounded-2xl border border-border bg-card p-5">
           <h2 className="text-lg font-bold">Profile</h2>
           <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
             {[
@@ -100,7 +100,7 @@ export default async function MemberDetail({
             ))}
           </dl>
         </section>
-        <section className="rounded-2xl border border-border bg-white p-5">
+        <section className="rounded-2xl border border-border bg-card p-5">
           <h2 className="text-lg font-bold">Events</h2>
           {events.map((id) => (
             <Link
@@ -122,7 +122,7 @@ export default async function MemberDetail({
               key={String(c.certId ?? i)}
               className="mt-2 rounded-lg bg-wash p-3 text-sm"
             >
-              {show(c.title)} ¬∑ {show(c.date)}
+              {show(c.title)} ∑ {show(c.date)}
               <p className="text-xs text-mute">{show(c.certId)}</p>
               {typeof c.url === "string" && (
                 <a href={c.url} className="text-gblue underline">
@@ -132,7 +132,7 @@ export default async function MemberDetail({
             </div>
           ))}
         </section>
-        <section className="rounded-2xl border border-border bg-white p-5">
+        <section className="rounded-2xl border border-border bg-card p-5">
           <h2 className="text-lg font-bold">Communication</h2>
           <p className="mt-2 text-sm">
             Newsletter:{" "}
@@ -144,7 +144,7 @@ export default async function MemberDetail({
             Campaign email history is not yet recorded.
           </p>
         </section>
-        <section className="rounded-2xl border border-border bg-white p-5">
+        <section className="rounded-2xl border border-border bg-card p-5">
           <h2 className="text-lg font-bold">Private admin notes</h2>
           <form
             action={async (fd) => {
@@ -172,18 +172,18 @@ export default async function MemberDetail({
                 {String(n.data().text ?? "")}
               </p>
               <p className="mt-2 text-xs text-mute">
-                {String(n.data().authorName ?? "Staff")} ¬∑{" "}
+                {String(n.data().authorName ?? "Staff")} ∑{" "}
                 {iso(n.data().createdAt)}
               </p>
             </article>
           ))}
         </section>
-        <section className="rounded-2xl border border-border bg-white p-5 lg:col-span-2">
+        <section className="rounded-2xl border border-border bg-card p-5 lg:col-span-2">
           <h2 className="text-lg font-bold">Activity log</h2>
           {logs.docs.map((l) => (
             <p key={l.id} className="mt-2 rounded-lg bg-wash px-3 py-2 text-sm">
-              <strong>{String(l.data().action)}</strong> ¬∑{" "}
-              {String(l.data().actorUid)} ¬∑ {iso(l.data().createdAt)}
+              <strong>{String(l.data().action)}</strong> ∑{" "}
+              {String(l.data().actorUid)} ∑ {iso(l.data().createdAt)}
             </p>
           ))}
           {logs.empty && (

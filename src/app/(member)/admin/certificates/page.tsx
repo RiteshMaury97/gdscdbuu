@@ -106,7 +106,7 @@ export default function CertificateAdminPage() {
             </Link>
             <Link
               href="/admin/certificates/templates/new"
-              className="rounded-full bg-gblue px-4 py-2 text-sm font-medium text-white"
+              className="rounded-full bg-gblue px-4 py-2 text-sm font-medium text-on-blue"
             >
               New template
             </Link>
@@ -131,7 +131,7 @@ export default function CertificateAdminPage() {
               {templates.map((t) => (
                 <article
                   key={t.id}
-                  className="overflow-hidden rounded-2xl border border-border bg-white"
+                  className="overflow-hidden rounded-2xl border border-border bg-card"
                 >
                   <ImageKitImage
                     unoptimized

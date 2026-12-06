@@ -190,7 +190,7 @@ export function MemberDirectory({
     });
   }
   const card =
-    "rounded-2xl border border-[#e4e7eb] bg-white p-5 shadow-[0_4px_20px_rgba(32,33,36,.035)]";
+    "rounded-2xl border border-line bg-card p-5 shadow-sm";
   return (
     <main className="mx-auto max-w-7xl px-4 py-8 sm:px-7">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
@@ -238,7 +238,7 @@ export function MemberDirectory({
           <button
             key={key}
             onClick={() => setShortcut(key)}
-            className={`rounded-full px-3 py-2 text-xs font-semibold ${shortcut === key ? "bg-ink text-white" : "border border-border text-mute hover:text-ink"}`}
+            className={`rounded-full px-3 py-2 text-xs font-semibold ${shortcut === key ? "bg-ink text-on-ink" : "border border-border text-mute hover:text-ink"}`}
           >
             {label}
           </button>
@@ -247,7 +247,7 @@ export function MemberDirectory({
       {notice && (
         <p
           role="status"
-          className="mt-4 rounded-xl bg-[#e8f0fe] p-3 text-sm text-ink"
+          className="mt-4 rounded-xl bg-gblue/10 p-3 text-sm text-ink"
         >
           {notice}
         </p>
@@ -277,7 +277,7 @@ export function MemberDirectory({
             <select
               value={String(value)}
               onChange={(e) => (set as (v: string) => void)(e.target.value)}
-              className="mt-1.5 w-full rounded-xl border border-border bg-white px-3 py-2.5 text-sm capitalize text-ink"
+              className="mt-1.5 w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm capitalize text-ink"
             >
               {(options as string[]).map((o) => (
                 <option key={o} value={o}>
@@ -321,14 +321,14 @@ export function MemberDirectory({
             >
               Export selected
             </button>
-            <select aria-label="Bulk role" value={bulkRole} onChange={(e) => setBulkRole(e.target.value)} className="rounded-full border border-border bg-white px-3 py-2 text-xs">
+            <select aria-label="Bulk role" value={bulkRole} onChange={(e) => setBulkRole(e.target.value)} className="rounded-full border border-border bg-card px-3 py-2 text-xs">
               <option value="member">member</option><option value="core">core</option>{actor.role === "admin" && <><option value="lead">lead</option><option value="admin">admin</option></>}
             </select>
-            <button disabled={busy} onClick={() => { if (!window.confirm(`Change role for ${selected.length} selected members to ${bulkRole}?`)) return; void action(async () => { const chosen=members.filter((m)=>selected.includes(m.uid)); const results=await Promise.all(chosen.map((m)=>updateMemberRole(m.uid,bulkRole))); setMembers((all)=>all.map((m)=>{const i=chosen.findIndex((c)=>c.uid===m.uid);return i<0?m:{...m,role:results[i].role}})); setSelected([]); setNotice(`Updated ${chosen.length} member roles.`); }); }} className="rounded-full bg-ink px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Apply role</button>
+            <button disabled={busy} onClick={() => { if (!window.confirm(`Change role for ${selected.length} selected members to ${bulkRole}?`)) return; void action(async () => { const chosen=members.filter((m)=>selected.includes(m.uid)); const results=await Promise.all(chosen.map((m)=>updateMemberRole(m.uid,bulkRole))); setMembers((all)=>all.map((m)=>{const i=chosen.findIndex((c)=>c.uid===m.uid);return i<0?m:{...m,role:results[i].role}})); setSelected([]); setNotice(`Updated ${chosen.length} member roles.`); }); }} className="rounded-full bg-ink px-3 py-2 text-xs font-semibold text-on-ink disabled:opacity-50">Apply role</button>
           </>
         )}
       </div>
-      <div className="mt-4 overflow-x-auto rounded-2xl border border-border bg-white">
+      <div className="mt-4 overflow-x-auto rounded-2xl border border-border bg-card">
         <table className="w-full min-w-[1120px] text-left text-sm">
           <thead className="bg-wash text-[11px] uppercase tracking-wide text-mute">
             <tr>
@@ -376,7 +376,7 @@ export function MemberDirectory({
           </thead>
           <tbody>
             {filtered.map((m) => (
-              <tr key={m.uid} className="border-t border-[#eef0f2]">
+              <tr key={m.uid} className="border-t border-line">
                 <td className="px-3 py-3">
                   <input
                     aria-label={`Select ${m.name}`}
@@ -396,7 +396,7 @@ export function MemberDirectory({
                     onClick={() => setQuick(m)}
                     className="flex items-center gap-3 text-left"
                   >
-                    <span className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#e8f0fe] font-semibold text-gblue">
+                    <span className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gblue/10 font-semibold text-gblue">
                       {m.photoURL ? (
                         <ImageKitImage
                           src={m.photoURL}
@@ -426,7 +426,7 @@ export function MemberDirectory({
                 <td className="px-3 py-3 capitalize">{m.role}</td>
                 <td className="px-3 py-3">
                   <span
-                    className={`rounded-full px-2.5 py-1 text-xs ${m.status === "suspended" ? "bg-[#fce8e6] text-gred" : "bg-[#e6f4ea] text-ggreen"}`}
+                    className={`rounded-full px-2.5 py-1 text-xs ${m.status === "suspended" ? "bg-gred/10 text-gred" : "bg-ggreen/10 text-ggreen"}`}
                   >
                     {m.status}
                   </span>
@@ -447,7 +447,7 @@ export function MemberDirectory({
                       disabled={busy || m.uid === actor.uid}
                       value={m.role}
                       onChange={(e) => void changeRole(m, e.target.value)}
-                      className="rounded border border-border bg-white px-2 py-1 text-xs"
+                      className="rounded border border-border bg-card px-2 py-1 text-xs"
                     >
                       <option value="member">member</option>
                       <option value="core">core</option>
@@ -492,14 +492,14 @@ export function MemberDirectory({
       </p>
       {quick && (
         <div
-          className="fixed inset-0 z-50 flex justify-end bg-ink/40"
+          className="fixed inset-0 z-50 flex justify-end bg-overlay/40"
           onClick={() => setQuick(null)}
         >
           <aside
             role="dialog"
             aria-modal="true"
             aria-label={`${quick.name} quick view`}
-            className="h-full w-full max-w-md overflow-y-auto bg-white p-6 shadow-xl"
+            className="h-full w-full max-w-md overflow-y-auto bg-card p-6 shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
             <button
@@ -509,7 +509,7 @@ export function MemberDirectory({
               Close
             </button>
             <div className="mt-8 flex items-center gap-4">
-              <span className="flex size-16 items-center justify-center rounded-full bg-[#e8f0fe] text-xl font-bold text-gblue">
+              <span className="flex size-16 items-center justify-center rounded-full bg-gblue/10 text-xl font-bold text-gblue">
                 {quick.photoURL ? (
                   <ImageKitImage
                     src={quick.photoURL}
@@ -546,7 +546,7 @@ export function MemberDirectory({
             </dl>
             <Link
               href={`/admin/members/${quick.uid}`}
-              className="mt-6 inline-flex rounded-full bg-gblue px-4 py-2 text-sm font-semibold text-white"
+              className="mt-6 inline-flex rounded-full bg-gblue px-4 py-2 text-sm font-semibold text-on-blue"
             >
               Open member details
             </Link>
@@ -577,12 +577,12 @@ export function MemberDirectory({
         </div>
       )}
       {deleteTarget && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-ink/50 p-4">
-          <section role="alertdialog" aria-modal="true" className="w-full max-w-md rounded-2xl bg-white p-6">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-overlay/50 p-4">
+          <section role="alertdialog" aria-modal="true" className="w-full max-w-md rounded-2xl bg-card p-6">
             <h2 className="text-xl font-bold text-ink">Delete {deleteTarget.name}?</h2>
             <p className="mt-3 text-sm leading-6 text-mute">This removes the sign-in account, profile and ImageKit photo, and unsubscribes the member. Issued certificates remain valid and verifiable. Suspending is safer when you only need to block access.</p>
             <label className="mt-4 block text-sm text-ink">Type {deleteTarget.email} to confirm<input value={typedEmail} onChange={(e) => setTypedEmail(e.target.value)} className="mt-1 block w-full rounded-lg border border-border px-3 py-2" /></label>
-            <div className="mt-5 flex justify-end gap-2"><button onClick={() => setDeleteTarget(null)} className="rounded-full border border-border px-4 py-2 text-sm">Cancel</button><button disabled={busy || typedEmail.toLowerCase() !== deleteTarget.email.toLowerCase()} onClick={() => void action(async () => { await deleteMember(deleteTarget.uid, typedEmail); setMembers((all) => all.filter((m) => m.uid !== deleteTarget.uid)); setQuick(null); setDeleteTarget(null); setNotice("Member deleted. Certificates were retained."); })} className="rounded-full bg-gred px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Delete permanently</button></div>
+            <div className="mt-5 flex justify-end gap-2"><button onClick={() => setDeleteTarget(null)} className="rounded-full border border-border px-4 py-2 text-sm">Cancel</button><button disabled={busy || typedEmail.toLowerCase() !== deleteTarget.email.toLowerCase()} onClick={() => void action(async () => { await deleteMember(deleteTarget.uid, typedEmail); setMembers((all) => all.filter((m) => m.uid !== deleteTarget.uid)); setQuick(null); setDeleteTarget(null); setNotice("Member deleted. Certificates were retained."); })} className="rounded-full bg-gred px-4 py-2 text-sm font-semibold text-on-red disabled:opacity-50">Delete permanently</button></div>
           </section>
         </div>
       )}

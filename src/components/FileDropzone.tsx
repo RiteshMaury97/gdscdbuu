@@ -77,7 +77,7 @@ export default function FileDropzone({
   }
   return (
     <div
-      className="rounded-xl border border-dashed border-border bg-white p-3"
+      className="rounded-xl border border-dashed border-border bg-card p-3"
       onDragOver={(event) => event.preventDefault()}
       onDrop={(event) => {
         event.preventDefault();

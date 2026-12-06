@@ -93,3 +93,14 @@ Deploy Firestore security updates with `firebase deploy --only firestore:rules`.
 The first admin is bootstrapped from `src/lib/admin-access.ts` (`SUPERADMIN_UID`); keep that UID restricted to the chapter owner. Firebase Admin actions require the service account fields in `.env.local` and Vercel (`FIREBASE_ADMIN_PROJECT_ID`, `FIREBASE_ADMIN_CLIENT_EMAIL`, `FIREBASE_ADMIN_PRIVATE_KEY`) and the service account needs the Firebase Authentication and Firestore permissions used by Admin SDK. Admin and lead roles can manage members; only admins can grant or remove lead/admin roles. Roles are read from Firestore on each member request, so role changes take effect on the next request without waiting for an old session to expire. Suspended users are disabled in Firebase Auth and blocked in member page/API authorization.
 
 Manage the public team from `/admin/members/team`. Visible `teamMembers` records replace the sample team on `/team`; when the collection is empty, the existing sample fallback remains. Team images use ImageKit. After changing rules or indexes, deploy with `firebase deploy --only firestore:rules,firestore:indexes`.
+
+## Site appearance
+
+The public site and signed-in member area support Light, Dark and System themes.
+System is the default. The theme is applied before first paint, saved in
+`localStorage` for visitors, and synchronized to
+`users/{uid}.settings.preferences.theme` for signed-in members. Change colors in
+the semantic CSS variables at the top of `src/app/globals.css`; component styles
+should use utilities such as `bg-paper`, `bg-card`, `text-ink`, `text-mute`,
+`border-line` and the Google brand tokens. Certificate artwork and QR codes
+remain unchanged, and email templates keep their own colors.

@@ -80,7 +80,7 @@ export default function VerifyCertificate({ certId }: { certId: string }) {
           </dl>
           <Link
             href={`/certificates/${encodeURIComponent(cert.certId)}`}
-            className="mt-6 inline-block rounded-full bg-gblue px-5 py-2 text-sm font-medium text-white"
+            className="mt-6 inline-block rounded-full bg-gblue px-5 py-2 text-sm font-medium text-on-blue"
           >
             View certificate
           </Link>

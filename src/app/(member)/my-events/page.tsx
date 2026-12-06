@@ -51,12 +51,12 @@ export default async function MyEventsPage() {
         </p>
       </header>
       {registrations.length === 0 ? (
-        <section className="rounded-2xl border border-border bg-white p-7">
+        <section className="rounded-2xl border border-border bg-card p-7">
           <h2 className="text-lg font-semibold">No registrations yet</h2>
           <p className="mt-2 text-mute">Explore events and save your spot.</p>
           <Link
             href="/events"
-            className="mt-4 inline-flex rounded-full bg-gblue px-5 py-2.5 text-sm text-white"
+            className="mt-4 inline-flex rounded-full bg-gblue px-5 py-2.5 text-sm text-on-blue"
           >
             Explore events
           </Link>
@@ -99,7 +99,7 @@ function EventGroup({
             return (
               <article
                 key={row.id}
-                className="rounded-2xl border border-border bg-white p-5"
+                className="rounded-2xl border border-border bg-card p-5"
               >
                 <p className="text-sm text-gblue">{row.status}</p>
                 <h3 className="mt-2 text-lg font-semibold">

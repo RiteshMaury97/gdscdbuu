@@ -18,7 +18,7 @@ const keys = {
     "certificatesViewableByLink",
     "hidePhoneFromAdmins",
   ],
-  preferences: ["startPage", "timeZone", "dateFormat", "sidebarCollapsed"],
+  preferences: ["startPage", "timeZone", "dateFormat", "sidebarCollapsed", "theme"],
 } as const;
 
 export async function saveSettingsSection(
@@ -46,6 +46,12 @@ export async function saveSettingsSection(
       throw new Error("Choose a valid start page.");
     else if (
       section === "preferences" &&
+      key === "theme" &&
+      !["light", "dark", "system"].includes(String(setting))
+    )
+      throw new Error("Choose a valid theme.");
+    else if (
+      section === "preferences" &&
       key === "dateFormat" &&
       !["d MMM yyyy", "dd/MM/yyyy"].includes(String(setting))
     )
@@ -59,7 +65,7 @@ export async function saveSettingsSection(
     else if (
       !(
         section === "preferences" &&
-        (key === "startPage" || key === "dateFormat" || key === "timeZone")
+        (key === "startPage" || key === "dateFormat" || key === "timeZone" || key === "theme")
       ) &&
       typeof setting !== "boolean"
     )

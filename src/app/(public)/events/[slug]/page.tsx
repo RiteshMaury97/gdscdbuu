@@ -58,7 +58,7 @@ export default async function EventDetailPage({
   }
   return (
     <article className="mx-auto max-w-5xl px-5 py-12">
-      <div className="overflow-hidden rounded-3xl border border-border bg-white">
+      <div className="overflow-hidden rounded-3xl border border-border bg-card">
         {event.cover?.url && (
           <Image
             src={event.cover.url}

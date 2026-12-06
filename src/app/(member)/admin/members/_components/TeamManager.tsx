@@ -102,13 +102,13 @@ export default function TeamManager({
         </div>
         <button
           onClick={() => setForm({ ...empty(), id: "", order: entries.length })}
-          className="rounded-full bg-gblue px-4 py-2.5 text-sm font-semibold text-white"
+          className="rounded-full bg-gblue px-4 py-2.5 text-sm font-semibold text-on-blue"
         >
           Add team entry
         </button>
       </div>
       {message && (
-        <p role="status" className="mt-4 rounded-xl bg-[#e8f0fe] p-3 text-sm">
+        <p role="status" className="mt-4 rounded-xl bg-gblue/10 p-3 text-sm">
           {message}
         </p>
       )}
@@ -116,9 +116,9 @@ export default function TeamManager({
         {entries.map((e, i) => (
           <article
             key={e.id}
-            className="flex flex-wrap items-center gap-4 rounded-2xl border border-border bg-white p-4"
+            className="flex flex-wrap items-center gap-4 rounded-2xl border border-border bg-card p-4"
           >
-            <div className="flex size-14 items-center justify-center overflow-hidden rounded-full bg-[#e8f0fe] font-semibold text-gblue">
+            <div className="flex size-14 items-center justify-center overflow-hidden rounded-full bg-gblue/10 font-semibold text-gblue">
               {e.photo ? (
                 <ImageKitImage
                   src={e.photo.url}
@@ -179,11 +179,11 @@ export default function TeamManager({
         )}
       </div>
       {form && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-ink/50 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-overlay/50 p-4">
           <section
             role="dialog"
             aria-modal="true"
-            className="my-8 max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6"
+            className="my-8 max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-card p-6"
           >
             <div className="flex justify-between">
               <h2 className="text-xl font-bold text-ink">
@@ -311,7 +311,7 @@ export default function TeamManager({
               <button
                 disabled={busy}
                 onClick={() => void save()}
-                className="rounded-full bg-gblue px-5 py-2 font-semibold text-white disabled:opacity-50"
+                className="rounded-full bg-gblue px-5 py-2 font-semibold text-on-blue disabled:opacity-50"
               >
                 {busy ? "Saving…" : "Save entry"}
               </button>

@@ -11,7 +11,7 @@ export default function MemberError({
       <p className="mt-2 text-mute">Try again in a moment.</p>
       <button
         onClick={reset}
-        className="mt-6 rounded-full bg-gblue px-5 py-2 text-white"
+        className="mt-6 rounded-full bg-gblue px-5 py-2 text-on-blue"
       >
         Try again
       </button>

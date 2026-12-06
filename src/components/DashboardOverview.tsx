@@ -45,7 +45,7 @@ export default function DashboardOverview(props: DashboardOverviewProps) {
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-4">
-      <section className="flex items-center justify-between gap-4 rounded-2xl border border-border bg-white p-5 sm:p-6">
+      <section className="flex items-center justify-between gap-4 rounded-2xl border border-border bg-card p-5 sm:p-6">
         <div>
           <p className="text-sm text-mute">Your member space</p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">Welcome back, {props.firstName}</h1>
@@ -54,14 +54,14 @@ export default function DashboardOverview(props: DashboardOverviewProps) {
         <Brackets className="hidden h-12 sm:block" />
       </section>
 
-      <section className="rounded-2xl border border-border bg-white p-5 sm:p-6" aria-label="Your GDG journey">
+      <section className="rounded-2xl border border-border bg-card p-5 sm:p-6" aria-label="Your GDG journey">
         <p className="text-sm text-mute">Your GDG journey</p>
         <ol className="mt-3 grid grid-cols-2 gap-x-3 gap-y-4 md:grid-cols-4">
           {journey.map((step, index) => (
             <li key={step.label} aria-current={index === currentStep ? "step" : undefined}>
               <div className={`h-1.5 rounded-full ${step.done ? stepColors[index] : "bg-wash"}`} />
               <div className="mt-2 flex items-center gap-2.5">
-                <span className={`grid size-8 shrink-0 place-items-center rounded-full border-2 text-sm font-medium ${step.done ? `${stepColors[index]} border-transparent text-white` : index === currentStep ? `${stepBorders[index]} text-ink` : "border-border text-mute"}`} aria-hidden="true">{step.done ? "✓" : index + 1}</span>
+                <span className={`grid size-8 shrink-0 place-items-center rounded-full border-2 text-sm font-medium ${step.done ? `${stepColors[index]} border-transparent ${index === 2 ? "text-on-yellow" : "text-on-blue"}` : index === currentStep ? `${stepBorders[index]} text-ink` : "border-border text-mute"}`} aria-hidden="true">{step.done ? "✓" : index + 1}</span>
                 <p className={`text-sm ${index === currentStep ? "font-medium text-ink" : "text-mute"}`}>{step.label}</p>
               </div>
             </li>
@@ -70,7 +70,7 @@ export default function DashboardOverview(props: DashboardOverviewProps) {
       </section>
 
       <div className="grid gap-4 md:grid-cols-[1.4fr_1fr]">
-        <section className="rounded-2xl border border-border bg-white p-5">
+        <section className="rounded-2xl border border-border bg-card p-5">
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="text-sm font-medium text-gblue">Profile progress</p>
@@ -86,13 +86,13 @@ export default function DashboardOverview(props: DashboardOverviewProps) {
             {props.profileSteps.map((step, index) => (
               <li key={step.label} className="border-t border-border">
                 <Link href={step.href} className="flex items-center gap-3 py-2.5 text-sm hover:text-gblue">
-                  <span className={`size-4 rounded-full border-2 ${stepBorders[index % stepBorders.length]} ${step.done ? stepColors[index % stepColors.length] : "bg-white"}`} />
+                  <span className={`size-4 rounded-full border-2 ${stepBorders[index % stepBorders.length]} ${step.done ? stepColors[index % stepColors.length] : "bg-card"}`} />
                   <span className={step.done ? "text-mute line-through" : ""}>{step.label}</span>
                 </Link>
               </li>
             ))}
           </ul>
-          {!profileComplete && <Link href="/profile" className="mt-4 inline-flex rounded-full bg-gblue px-5 py-2 text-sm font-medium text-white hover:bg-gblue/90">Complete profile</Link>}
+          {!profileComplete && <Link href="/profile" className="mt-4 inline-flex rounded-full bg-gblue px-5 py-2 text-sm font-medium text-on-blue hover:bg-gblue/90">Complete profile</Link>}
         </section>
 
         <dl className="grid grid-cols-2 content-start gap-3">
@@ -106,7 +106,7 @@ export default function DashboardOverview(props: DashboardOverviewProps) {
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
-        <section className="rounded-2xl border border-border bg-white p-5">
+        <section className="rounded-2xl border border-border bg-card p-5">
           <p className="text-sm text-mute">Your next event</p>
           <div className="mt-2 flex items-center gap-4">
             <div className="flex h-16 w-14 flex-none flex-col items-center justify-center rounded-xl border border-dashed border-border text-mute"><span className="text-[11px] uppercase">{props.nextEvent?.month ?? "—"}</span><b className="text-xl font-semibold">{props.nextEvent?.day ?? "--"}</b></div>
@@ -115,7 +115,7 @@ export default function DashboardOverview(props: DashboardOverviewProps) {
           <Link href={props.nextEvent?.href ?? "/events"} className="mt-3 inline-block text-sm font-medium text-gblue hover:underline">{props.nextEvent ? "View event →" : "Browse events →"}</Link>
         </section>
 
-        <section className="rounded-2xl border border-border bg-white p-5">
+        <section className="rounded-2xl border border-border bg-card p-5">
           <p className="text-sm text-mute">Latest certificate</p>
           <div className="mt-2 flex items-center gap-4">
             <div className="flex h-16 w-24 flex-none items-center justify-center rounded-lg border border-dashed border-border text-2xl text-gyellow" aria-hidden="true">★</div>
@@ -128,7 +128,7 @@ export default function DashboardOverview(props: DashboardOverviewProps) {
       <section>
         <h2 className="mb-3 mt-2 font-semibold">Quick links</h2>
         <ul className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          {quickLinks.map((link) => <li key={link.href}><Link href={link.href} className={`flex items-center gap-3 rounded-b-xl border border-border border-t-4 ${link.color} bg-white px-4 py-3 text-sm font-medium text-ink hover:bg-wash`}><span className={link.iconColor}><QuickLinkIcon name={link.icon} /></span>{link.label}</Link></li>)}
+          {quickLinks.map((link) => <li key={link.href}><Link href={link.href} className={`flex items-center gap-3 rounded-b-xl border border-border border-t-4 ${link.color} bg-card px-4 py-3 text-sm font-medium text-ink hover:bg-wash`}><span className={link.iconColor}><QuickLinkIcon name={link.icon} /></span>{link.label}</Link></li>)}
         </ul>
       </section>
     </div>

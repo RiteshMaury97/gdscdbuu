@@ -142,7 +142,7 @@ function Field({
         aria-invalid={Boolean(error)}
         aria-describedby={error ? `${name}-error` : undefined}
         onChange={(event) => onChange(event.target.value)}
-        className="w-full rounded-xl border border-ink/15 bg-white px-3.5 py-2.5 outline-none focus:border-gblue"
+        className="w-full rounded-xl border border-ink/15 bg-card px-3.5 py-2.5 outline-none focus:border-gblue"
       />
       {error && (
         <span id={`${name}-error`} className="block text-sm text-gred">
@@ -161,7 +161,7 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="rounded-2xl border border-ink/10 bg-white p-5 sm:p-6">
+    <section className="rounded-2xl border border-ink/10 bg-card p-5 sm:p-6">
       <h2 className="text-lg font-semibold">{title}</h2>
       {children}
     </section>
@@ -459,7 +459,7 @@ export default function ProfileDashboard() {
         </p>
         <Link
           href="/login"
-          className="mt-5 inline-block rounded-full bg-gblue px-5 py-2.5 font-medium text-white"
+          className="mt-5 inline-block rounded-full bg-gblue px-5 py-2.5 font-medium text-on-blue"
         >
           Log in
         </Link>
@@ -501,7 +501,7 @@ export default function ProfileDashboard() {
               <span>{completion}%</span>
             </div>
             <div
-              className="mt-1.5 h-2 overflow-hidden rounded-full bg-white"
+              className="mt-1.5 h-2 overflow-hidden rounded-full bg-card"
               role="progressbar"
               aria-valuenow={completion}
               aria-valuemin={0}
@@ -517,7 +517,7 @@ export default function ProfileDashboard() {
         </section>
       )}
 
-      <section className="relative overflow-hidden rounded-2xl border border-ink/10 bg-white p-5 pt-7 sm:p-8 sm:pt-10">
+      <section className="relative overflow-hidden rounded-2xl border border-ink/10 bg-card p-5 pt-7 sm:p-8 sm:pt-10">
         <div aria-hidden="true" className="absolute inset-x-0 top-0 flex h-1.5">
           <span className="w-1/4 bg-gblue" />
           <span className="w-1/4 bg-gred" />
@@ -575,7 +575,7 @@ export default function ProfileDashboard() {
         ].map(([label, value]) => (
           <div
             key={label}
-            className="rounded-2xl border border-ink/10 bg-white p-4 sm:p-5"
+            className="rounded-2xl border border-ink/10 bg-card p-4 sm:p-5"
           >
             <p className="text-xs text-mute sm:text-sm">{label}</p>
             <p className="mt-2 truncate text-lg font-semibold sm:text-xl">
@@ -605,7 +605,7 @@ export default function ProfileDashboard() {
       {editing && draft ? (
         <form
           onSubmit={submit}
-          className="mt-5 rounded-2xl border border-ink/10 bg-white p-5 sm:p-7"
+          className="mt-5 rounded-2xl border border-ink/10 bg-card p-5 sm:p-7"
         >
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
@@ -680,7 +680,7 @@ export default function ProfileDashboard() {
                 value={draft.year || ""}
                 aria-invalid={Boolean(errors.year)}
                 onChange={(event) => update("year", Number(event.target.value))}
-                className="w-full rounded-xl border border-ink/15 bg-white px-3.5 py-2.5 outline-none focus:border-gblue"
+                className="w-full rounded-xl border border-ink/15 bg-card px-3.5 py-2.5 outline-none focus:border-gblue"
               >
                 <option value="">Choose year</option>
                 {[1, 2, 3, 4].map((year) => (
@@ -841,7 +841,7 @@ export default function ProfileDashboard() {
             <button
               type="submit"
               disabled={saving || !dirty}
-              className="rounded-full bg-gblue px-6 py-2.5 font-medium text-white hover:bg-gblue/90 disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded-full bg-gblue px-6 py-2.5 font-medium text-on-blue hover:bg-gblue/90 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {saving ? "Saving…" : "Save changes"}
             </button>
@@ -1006,10 +1006,10 @@ export default function ProfileDashboard() {
                   aria-checked={profile.newsletter}
                   disabled={saving}
                   onClick={toggleNewsletter}
-                  className={`relative h-6 w-11 rounded-full transition-colors motion-reduce:transition-none ${profile.newsletter ? "bg-gblue" : "bg-ink/20"}`}
+                  className={`relative h-6 w-11 rounded-full transition-colors motion-reduce:transition-none ${profile.newsletter ? "bg-gblue" : "bg-line"}`}
                 >
                   <span
-                    className={`absolute top-0.5 size-5 rounded-full bg-white shadow transition-transform motion-reduce:transition-none ${profile.newsletter ? "translate-x-[1.35rem]" : "translate-x-0.5"}`}
+                    className={`absolute top-0.5 size-5 rounded-full bg-card shadow transition-transform motion-reduce:transition-none ${profile.newsletter ? "translate-x-[1.35rem]" : "translate-x-0.5"}`}
                   />
                 </button>
               </div>
