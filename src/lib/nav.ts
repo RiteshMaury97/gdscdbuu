@@ -1,8 +1,19 @@
+import type { LucideIcon } from "lucide-react";
+import {
+  Award,
+  CalendarDays,
+  LayoutDashboard,
+  Mail,
+  Settings,
+  UserRound,
+  UsersRound,
+} from "lucide-react";
+
 export type MemberRole = "member" | "core" | "lead" | "admin";
 type MemberNavItem = {
   label: string;
   href: string;
-  icon: string;
+  icon: LucideIcon;
   roles: readonly MemberRole[];
 };
 
@@ -10,55 +21,55 @@ export const memberNavigation: readonly MemberNavItem[] = [
   {
     label: "Dashboard",
     href: "/dashboard",
-    icon: "⌂",
+    icon: LayoutDashboard,
     roles: ["member", "core", "lead", "admin"],
   },
   {
     label: "Profile",
     href: "/profile",
-    icon: "◉",
+    icon: UserRound,
     roles: ["member", "core", "lead", "admin"],
   },
   {
     label: "My events",
     href: "/my-events",
-    icon: "▦",
+    icon: CalendarDays,
     roles: ["member", "core", "lead", "admin"],
   },
   {
     label: "My certificates",
     href: "/my-certificates",
-    icon: "◇",
+    icon: Award,
     roles: ["member", "core", "lead", "admin"],
   },
   {
     label: "Settings",
     href: "/settings",
-    icon: "⚙",
+    icon: Settings,
     roles: ["member", "core", "lead", "admin"],
   },
   {
     label: "Certificates",
     href: "/admin/certificates",
-    icon: "◇",
+    icon: Award,
     roles: ["lead", "admin"],
   },
   {
     label: "Events",
     href: "/admin/events",
-    icon: "▦",
+    icon: CalendarDays,
     roles: ["lead", "admin"],
   },
   {
     label: "Members",
     href: "/admin/members",
-    icon: "♙",
+    icon: UsersRound,
     roles: ["lead", "admin"],
   },
   {
     label: "Subscribers",
     href: "/admin/subscribers",
-    icon: "✉",
+    icon: Mail,
     roles: ["lead", "admin"],
   },
 ];

@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { ArrowDown, ArrowUp } from "lucide-react";
 import ImageKitImage from "@/components/ImageKitImage";
 import { uploadToImageKit } from "@/lib/imagekit/upload";
 import type { StoredImage } from "@/lib/imagekit/types";
@@ -142,14 +143,14 @@ export default function TeamManager({
               aria-label="Move up"
               className="rounded border border-border px-3 py-2"
             >
-              ↑
+              <ArrowUp aria-hidden="true" className="size-4" />
             </button>
             <button
               onClick={() => void reorder(i, 1)}
               aria-label="Move down"
               className="rounded border border-border px-3 py-2"
             >
-              ↓
+              <ArrowDown aria-hidden="true" className="size-4" />
             </button>
             <button
               onClick={() => setForm(e)}

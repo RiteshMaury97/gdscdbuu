@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Check } from "lucide-react";
 import { useTheme, type ThemeChoice } from "@/components/ThemeProvider";
 
 const choices: { value: ThemeChoice; label: string }[] = [
@@ -139,7 +140,7 @@ export default function ThemeToggle({
               className="block w-full rounded-lg px-3 py-2 text-left text-sm text-ink hover:bg-wash"
             >
               {choice.label}
-              {mounted && theme === choice.value ? " ✓" : ""}
+              {mounted && theme === choice.value && ( <Check aria-hidden="true" className="ml-2 inline size-4" /> )}
             </button>
           ))}
         </div>

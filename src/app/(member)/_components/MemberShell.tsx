@@ -15,6 +15,14 @@ import { auth } from "@/lib/firebase";
 import { memberNavigation } from "@/lib/nav";
 import Brackets from "@/components/Brackets";
 import ThemeToggle from "@/components/ThemeToggle";
+import {
+  Bell,
+  ChevronDown,
+  Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
+  X,
+} from "lucide-react";
 
 type User = {
   uid: string;
@@ -183,9 +191,7 @@ export default function MemberShell({
               title={collapsed && !drawer ? item.label : undefined}
               className={`flex items-center gap-3 rounded-xl border-l-2 px-3 py-2.5 text-sm ${pathname === item.href ? "border-gblue bg-gblue/10 font-medium text-gblue" : "border-transparent text-mute hover:bg-wash hover:text-ink"}`}
             >
-              <span aria-hidden="true" className="w-5 text-center text-base">
-                {item.icon}
-              </span>
+              <item.icon aria-hidden="true" className="size-4 shrink-0" />
               {(!collapsed || drawer) && item.label}
             </Link>
           </div>
@@ -209,7 +215,7 @@ export default function MemberShell({
             className="rounded-lg p-2 hover:bg-wash md:hidden"
             aria-label="Open member navigation"
           >
-            ☰
+            <Menu aria-hidden="true" className="size-5" />
           </button>
           <Brackets className="h-7" />
           <span className="font-semibold">GDG on Campus DBUU</span>
@@ -219,7 +225,7 @@ export default function MemberShell({
         </div>
         <div className="relative flex items-center gap-3">
           <span aria-hidden="true" className="hidden text-mute sm:inline">
-            ♧
+            <Bell aria-hidden="true" className="size-4" />
           </span>
           <button
             type="button"
@@ -246,7 +252,7 @@ export default function MemberShell({
             <span className="hidden max-w-36 truncate text-sm sm:inline">
               {activeUser.name}
             </span>
-            <span className="text-xs text-mute">▾</span>
+            <ChevronDown aria-hidden="true" className="size-4 text-mute" />
           </button>
           {menu && (
             <div
@@ -306,7 +312,7 @@ export default function MemberShell({
           }}
           aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
         >
-          {collapsed ? "»" : "«"}
+          {collapsed ? (<PanelLeftOpen aria-hidden="true" className="size-4" />) : (<PanelLeftClose aria-hidden="true" className="size-4" />)}
         </button>
         {nav}
         <div className="border-t border-border p-4">
@@ -374,7 +380,7 @@ export default function MemberShell({
                   drawerToggleRef.current?.focus();
                 }}
               >
-                ×
+                <X aria-hidden="true" className="size-5" />
               </button>
             </div>
             {nav}
