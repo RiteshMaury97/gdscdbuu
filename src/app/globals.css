@@ -14,6 +14,8 @@
   --gred: #d93025;
   --gyellow: #fbbc04;
   --ggreen: #188038;
+  --gpink: #f3d2f4;
+  --gdeep: #185b55;
   --on-blue: #ffffff;
   --on-ink: #ffffff;
   --on-red: #ffffff;
@@ -41,6 +43,8 @@
   --gred: #f28b82;
   --gyellow: #fdd663;
   --ggreen: #81c995;
+  --gpink: #57345d;
+  --gdeep: #1d4b48;
   --on-blue: #131314;
   --on-ink: #131314;
   --on-red: #131314;
@@ -60,6 +64,8 @@
   --color-gred: var(--gred);
   --color-gyellow: var(--gyellow);
   --color-ggreen: var(--ggreen);
+  --color-gpink: var(--gpink);
+  --color-gdeep: var(--gdeep);
   --color-ink: var(--ink);
   --color-mute: var(--mute);
   --color-paper: var(--paper);
@@ -113,6 +119,19 @@ select:-webkit-autofill {
 * {
   scrollbar-color: var(--mute) var(--wash);
 }
+@keyframes team-modal-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.animate-team-modal {
+  animation: team-modal-enter 180ms ease-out both;
+}
 :focus-visible {
   outline: 3px solid var(--ring);
   outline-offset: 2px;
@@ -134,7 +153,7 @@ select:-webkit-autofill {
     --card: #fff;
     --ink: #202124;
     --mute: #5f6368;
-    --line: rgb(0 0 0 / .10);
+    --line: rgb(0 0 0 / 0.1);
     --gblue: #1a73e8;
     --gred: #d93025;
     --gyellow: #fbbc04;

@@ -1,0 +1,169 @@
+import type { StoredImage } from "@/lib/imagekit/types";
+import { team as sampleTeam } from "@/lib/data";
+
+export const teamColors = [
+  "blue",
+  "red",
+  "yellow",
+  "green",
+  "pink",
+  "deep",
+] as const;
+
+export const teamLabelPositions = [
+  "top-left",
+  "top-right",
+  "left",
+  "right",
+  "bottom-left",
+  "bottom-right",
+] as const;
+
+export type TeamColor = (typeof teamColors)[number];
+export type TeamLabelPosition = (typeof teamLabelPositions)[number];
+export type TeamGroup = "lead" | "core" | "alumni";
+export type TeamMember = {
+  id: string;
+  uid?: string;
+  slug: string;
+  name: string;
+  titleRole: string;
+  group: TeamGroup;
+  color: TeamColor;
+  labelPosition: TeamLabelPosition;
+  bio: string;
+  photo: StoredImage | null;
+  photoFocus: { x: number; y: number };
+  skills: string[];
+  links: Record<string, string>;
+  batch: string;
+  memberSince: string;
+  email: string;
+  showEmail: boolean;
+  order: number;
+  visible: boolean;
+};
+
+export function slugifyTeamName(name: string) {
+  return name
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 70);
+}
+
+const asRecord = (value: unknown): Record<string, unknown> =>
+  value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+
+function sampleMembers(): TeamMember[] {
+  const used = new Map<string, number>();
+  return sampleTeam.map((member, index) => {
+    const base = slugifyTeamName(member.name) || `member-${index + 1}`;
+    const count = (used.get(base) ?? 0) + 1;
+    used.set(base, count);
+    const slug = count === 1 ? base : `${base}-${count}`;
+    return {
+      id: `sample-${slug}`,
+      slug,
+      name: member.name,
+      titleRole: member.role,
+      group: index === 0 ? "lead" : "core",
+      color: teamColors[index % teamColors.length],
+      labelPosition: teamLabelPositions[index % teamLabelPositions.length],
+      bio: "Building a welcoming community at DBUU through learning, collaboration and hands-on events.",
+      photo: null,
+      photoFocus: { x: 50, y: 50 },
+      skills: ["Community", "Technology"],
+      links: {},
+      batch: "",
+      memberSince: "",
+      email: "",
+      showEmail: false,
+      order: index,
+      visible: true,
+    };
+  });
+}
+
+export const fallbackTeamMembers = sampleMembers();
+
+export function teamNeighborSlugs(members: TeamMember[], slug: string) {
+  const index = members.findIndex((member) => member.slug === slug);
+  if (index < 0 || members.length < 2)
+    return { previousSlug: undefined, nextSlug: undefined };
+  return {
+    previousSlug: members[(index - 1 + members.length) % members.length].slug,
+    nextSlug: members[(index + 1) % members.length].slug,
+  };
+}
+
+export function toTeamMember(
+  id: string,
+  raw: Record<string, unknown>,
+  index: number,
+): TeamMember {
+  const name = String(raw.name ?? "Team member").trim() || "Team member";
+  const groupValue = String(raw.group ?? "core").toLowerCase();
+  const group: TeamGroup =
+    groupValue === "lead" || groupValue === "alumni" ? groupValue : "core";
+  const colorValue = String(raw.color ?? "");
+  const color = teamColors.includes(colorValue as TeamColor)
+    ? (colorValue as TeamColor)
+    : teamColors[index % teamColors.length];
+  const positionValue = String(raw.labelPosition ?? "");
+  const labelPosition = teamLabelPositions.includes(
+    positionValue as TeamLabelPosition,
+  )
+    ? (positionValue as TeamLabelPosition)
+    : teamLabelPositions[index % teamLabelPositions.length];
+  const photoValue = asRecord(raw.photo);
+  const photo =
+    typeof photoValue.url === "string" && photoValue.url
+      ? (photoValue as unknown as StoredImage)
+      : null;
+  const focus = asRecord(raw.photoFocus);
+  const safeLinks = Object.fromEntries(
+    Object.entries(asRecord(raw.links)).filter(
+      ([key, value]) =>
+        ["github", "linkedin", "x", "instagram", "website"].includes(key) &&
+        typeof value === "string" &&
+        /^https:\/\//i.test(value),
+    ),
+  ) as Record<string, string>;
+  const slug =
+    typeof raw.slug === "string" && raw.slug.trim()
+      ? slugifyTeamName(raw.slug)
+      : `${slugifyTeamName(name) || "team-member"}-${id.slice(0, 6)}`;
+
+  return {
+    id,
+    uid: typeof raw.uid === "string" ? raw.uid : undefined,
+    slug: slug || `${slugifyTeamName(name) || "team-member"}-${index + 1}`,
+    name,
+    titleRole: String(raw.titleRole ?? "Team member"),
+    group,
+    color,
+    labelPosition,
+    bio: String(raw.bio ?? "").slice(0, 400),
+    photo,
+    photoFocus: {
+      x: Math.max(0, Math.min(100, Number(focus.x ?? 50))),
+      y: Math.max(0, Math.min(100, Number(focus.y ?? 50))),
+    },
+    skills: Array.isArray(raw.skills)
+      ? raw.skills
+          .filter((skill): skill is string => typeof skill === "string")
+          .slice(0, 12)
+      : [],
+    links: safeLinks,
+    batch: String(raw.batch ?? ""),
+    memberSince: String(raw.memberSince ?? ""),
+    email: String(raw.email ?? ""),
+    showEmail: raw.showEmail === true,
+    order: Number(raw.order ?? index),
+    visible: raw.visible === true,
+  };
+}

@@ -4,7 +4,20 @@ import { ArrowDown, ArrowUp } from "lucide-react";
 import ImageKitImage from "@/components/ImageKitImage";
 import { uploadToImageKit } from "@/lib/imagekit/upload";
 import type { StoredImage } from "@/lib/imagekit/types";
-import { deleteTeamEntry, reorderTeamEntries, saveTeamEntry } from "../actions";
+import {
+  deleteTeamEntry,
+  reorderTeamEntries,
+  saveTeamEntry,
+  checkTeamSlug,
+} from "../actions";
+import TeamCard from "@/components/TeamCard";
+import {
+  teamColors,
+  teamLabelPositions,
+  slugifyTeamName,
+  type TeamColor,
+  type TeamLabelPosition,
+} from "@/lib/team";
 export type TeamRow = {
   id: string;
   uid: string;
@@ -17,6 +30,14 @@ export type TeamRow = {
   batch: string;
   order: number;
   visible: boolean;
+  slug: string;
+  color: TeamColor;
+  labelPosition: TeamLabelPosition;
+  photoFocus: { x: number; y: number };
+  skills: string[];
+  memberSince: string;
+  email: string;
+  showEmail: boolean;
 };
 type MemberOption = { uid: string; name: string; email: string };
 const empty = (): Omit<TeamRow, "id"> => ({
@@ -30,6 +51,14 @@ const empty = (): Omit<TeamRow, "id"> => ({
   batch: "",
   order: 0,
   visible: true,
+  slug: "",
+  color: "blue",
+  labelPosition: "top-left",
+  photoFocus: { x: 50, y: 50 },
+  skills: [],
+  memberSince: "",
+  email: "",
+  showEmail: false,
 });
 export default function TeamManager({
   initialEntries,
@@ -62,6 +91,28 @@ export default function TeamManager({
   }
   async function photo(file?: File) {
     if (!file || !form) return;
+    if (file.size > 2 * 1024 * 1024) {
+      setMessage("Choose an image up to 2 MB.");
+      return;
+    }
+    try {
+      const image = await createImageBitmap(file);
+      if (
+        image.width < 600 ||
+        image.height < 600 ||
+        image.width !== image.height
+      ) {
+        image.close();
+        setMessage(
+          "Use a square image at least 600 × 600 px, with the face centered.",
+        );
+        return;
+      }
+      image.close();
+    } catch {
+      setMessage("Could not read that image file.");
+      return;
+    }
     setBusy(true);
     try {
       const uploaded = await uploadToImageKit(
@@ -199,6 +250,20 @@ export default function TeamManager({
               </button>
             </div>
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
+              <div className="rounded-2xl bg-wash p-4 sm:col-span-2">
+                <p className="mb-2 text-sm font-medium">Live card preview</p>
+                <div className="mx-auto max-w-56">
+                  <TeamCard
+                    name={form.name || "Team member"}
+                    role={form.titleRole || "Team role"}
+                    color={form.color}
+                    labelPosition={form.labelPosition}
+                    photoUrl={form.photo?.url}
+                    photoFocus={form.photoFocus}
+                    showSrOnly={false}
+                  />
+                </div>
+              </div>
               <label className="text-sm">
                 Link member
                 <select
@@ -225,7 +290,15 @@ export default function TeamManager({
                 Display name
                 <input
                   value={form.name}
-                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      name: e.target.value,
+                      slug: form.id
+                        ? form.slug
+                        : slugifyTeamName(e.target.value),
+                    })
+                  }
                   className="mt-1 block w-full rounded-lg border border-border px-3 py-2"
                 />
               </label>
@@ -249,6 +322,69 @@ export default function TeamManager({
                   <option value="lead">Lead</option>
                   <option value="core">Core</option>
                   <option value="alumni">Alumni</option>
+                </select>
+              </label>
+              <label className="text-sm">
+                Profile slug
+                <input
+                  value={form.slug || slugifyTeamName(form.name)}
+                  onChange={(e) =>
+                    setForm({ ...form, slug: slugifyTeamName(e.target.value) })
+                  }
+                  onBlur={async (e) => {
+                    const clean = slugifyTeamName(e.target.value);
+                    if (!clean) return;
+                    try {
+                      const result = await checkTeamSlug(clean, form.id);
+                      setMessage(
+                        result.available
+                          ? "Profile URL is available."
+                          : "That profile URL is already used.",
+                      );
+                    } catch (error) {
+                      setMessage(
+                        error instanceof Error
+                          ? error.message
+                          : "Could not check profile URL.",
+                      );
+                    }
+                  }}
+                  className="mt-1 block w-full rounded-lg border border-border px-3 py-2"
+                />
+              </label>
+              <label className="text-sm">
+                Circle color
+                <select
+                  value={form.color}
+                  onChange={(e) =>
+                    setForm({ ...form, color: e.target.value as TeamColor })
+                  }
+                  className="mt-1 block w-full rounded-lg border border-border px-3 py-2"
+                >
+                  {teamColors.map((color) => (
+                    <option key={color} value={color}>
+                      {color}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="text-sm">
+                Name label position
+                <select
+                  value={form.labelPosition}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      labelPosition: e.target.value as TeamLabelPosition,
+                    })
+                  }
+                  className="mt-1 block w-full rounded-lg border border-border px-3 py-2"
+                >
+                  {teamLabelPositions.map((position) => (
+                    <option key={position} value={position}>
+                      {position}
+                    </option>
+                  ))}
                 </select>
               </label>
               <label className="text-sm sm:col-span-2">
@@ -276,6 +412,117 @@ export default function TeamManager({
                   onChange={(e) => void photo(e.target.files?.[0])}
                   className="mt-1 block w-full text-sm"
                 />
+              </label>
+              <p className="text-xs text-mute sm:col-span-2">
+                Use a square image, face centered, at least 600 × 600 px and no
+                larger than 2 MB.
+              </p>
+              <div className="sm:col-span-2">
+                <p className="text-sm">Photo focal point</p>
+                <div className="mt-2 flex items-center gap-4">
+                  <div className="size-28 overflow-hidden rounded-full bg-wash">
+                    {form.photo && (
+                      <ImageKitImage
+                        src={form.photo.url}
+                        alt=""
+                        width={112}
+                        height={112}
+                        className="size-full object-cover"
+                        style={{
+                          objectPosition: `${form.photoFocus.x}% ${form.photoFocus.y}%`,
+                        }}
+                      />
+                    )}
+                  </div>
+                  <div className="grid flex-1 gap-2">
+                    <label className="text-xs">
+                      Horizontal {form.photoFocus.x}%
+                      <input
+                        aria-label="Photo horizontal focal point"
+                        type="range"
+                        min="0"
+                        max="100"
+                        value={form.photoFocus.x}
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            photoFocus: {
+                              ...form.photoFocus,
+                              x: Number(e.target.value),
+                            },
+                          })
+                        }
+                        className="block w-full"
+                      />
+                    </label>
+                    <label className="text-xs">
+                      Vertical {form.photoFocus.y}%
+                      <input
+                        aria-label="Photo vertical focal point"
+                        type="range"
+                        min="0"
+                        max="100"
+                        value={form.photoFocus.y}
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            photoFocus: {
+                              ...form.photoFocus,
+                              y: Number(e.target.value),
+                            },
+                          })
+                        }
+                        className="block w-full"
+                      />
+                    </label>
+                  </div>
+                </div>
+              </div>
+              <label className="text-sm">
+                Skills / focus areas (comma separated)
+                <input
+                  value={form.skills.join(", ")}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      skills: e.target.value
+                        .split(",")
+                        .map((x) => x.trim())
+                        .filter(Boolean)
+                        .slice(0, 12),
+                    })
+                  }
+                  className="mt-1 block w-full rounded-lg border border-border px-3 py-2"
+                />
+              </label>
+              <label className="text-sm">
+                Member since
+                <input
+                  value={form.memberSince}
+                  onChange={(e) =>
+                    setForm({ ...form, memberSince: e.target.value })
+                  }
+                  className="mt-1 block w-full rounded-lg border border-border px-3 py-2"
+                />
+              </label>
+              <label className="text-sm">
+                Public email
+                <input
+                  type="email"
+                  value={form.email}
+                  onChange={(e) => setForm({ ...form, email: e.target.value })}
+                  className="mt-1 block w-full rounded-lg border border-border px-3 py-2"
+                />
+              </label>
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={form.showEmail}
+                  onChange={(e) =>
+                    setForm({ ...form, showEmail: e.target.checked })
+                  }
+                />
+                Allow public email link
               </label>
               {["github", "linkedin", "x", "instagram", "website"].map((k) => (
                 <label key={k} className="text-sm capitalize">

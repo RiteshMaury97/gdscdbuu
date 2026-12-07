@@ -1,100 +1,60 @@
 import type { Metadata } from "next";
 import PageHead from "@/components/PageHead";
-import TeamLanyardRail from "@/components/TeamLanyardRail";
-import { team } from "@/lib/data";
-import { getAdminFirestore } from "@/lib/auth/server";
-import { MissingEnvError } from "@/lib/env";
+import TeamCard from "@/components/TeamCard";
+import { getPublicTeamMembers } from "@/lib/team.server";
+import type { TeamGroup } from "@/lib/team";
 
 export const metadata: Metadata = { title: "Team" };
-export const dynamic = "force-dynamic";
+const groups: { id: TeamGroup; label: string }[] = [
+  { id: "lead", label: "Lead" },
+  { id: "core", label: "Core team" },
+  { id: "alumni", label: "Alumni" },
+];
 
-const tones = [1, 2, 3, 4, 5] as const;
-
-export default async function Team() {
-  let saved: {
-    id: string;
-    name: string;
-    titleRole: string;
-    group: string;
-    bio: string;
-    photo: string;
-    links: { label: string; href: string }[];
-    order: number;
-  }[] = [];
-  try {
-    const snapshot = await getAdminFirestore()
-      .collection("teamMembers")
-      .where("visible", "==", true)
-      .orderBy("order")
-      .limit(100)
-      .get();
-    saved = snapshot.docs.map((doc) => {
-      const d = doc.data();
-      const links = Object.entries((d.links ?? {}) as Record<string, string>)
-        .filter(
-          ([, href]) => typeof href === "string" && href.startsWith("http"),
-        )
-        .map(([label, href]) => ({ label, href }));
-      return {
-        id: doc.id,
-        name: String(d.name ?? ""),
-        titleRole: String(d.titleRole ?? ""),
-        group: String(d.group ?? "core"),
-        bio: String(d.bio ?? ""),
-        photo: String((d.photo as { url?: string } | undefined)?.url ?? ""),
-        links,
-        order: Number(d.order ?? 0),
-      };
-    });
-    const groupOrder: Record<string, number> = { lead: 0, core: 1, alumni: 2 };
-    saved.sort(
-      (a, b) =>
-        (groupOrder[a.group] ?? 1) - (groupOrder[b.group] ?? 1) ||
-        a.order - b.order,
-    );
-  } catch (error) {
-    console.error(
-      error instanceof MissingEnvError
-        ? `Missing required environment variable: ${error.envName}`
-        : "Public team could not load; using sample team data.",
-    );
-    saved = [];
-  }
-  const members = saved.length
-    ? saved.map((member, index) => ({
-        id: member.id,
-        name: member.name,
-        role: member.titleRole,
-        team: `GDG on Campus · DBUU · ${member.group}`,
-        image: member.photo,
-        bio: member.bio,
-        tags: [member.group, "Community"],
-        links: member.links,
-        tone: tones[index % tones.length],
-      }))
-    : team.map((member, index) => ({
-        id: `${member.name}-${index}`,
-        name: member.name,
-        role: member.role,
-        team: "GDG on Campus · DBUU",
-        image: "",
-        tone: tones[index % tones.length],
-        bio: "Building a welcoming community at DBUU through learning, collaboration, and hands-on events.",
-        tags: ["Community", "Technology"],
-      }));
-
+export default async function TeamPage() {
+  const members = await getPublicTeamMembers();
   return (
     <>
       <PageHead
         title="Meet the team"
         sub="Students who run the chapter, led by our GDG on Campus Lead."
       />
-      <TeamLanyardRail
-        items={members}
-        heading="Our team"
-        caption="Meet the students building the GDG on Campus community at DBUU."
-        className="mx-auto max-w-6xl"
-      />
+      <div className="mx-auto max-w-6xl px-4 pb-16 sm:px-7">
+        {groups.map(({ id, label }) => {
+          const group = members.filter((member) => member.group === id);
+          if (!group.length) return null;
+          return (
+            <section key={id} aria-labelledby={`team-${id}`} className="mb-14">
+              <h2
+                id={`team-${id}`}
+                className="mb-8 text-center text-xl font-semibold text-ink"
+              >
+                {label}
+              </h2>
+              <ul className="grid grid-cols-2 items-start justify-items-center gap-x-3 gap-y-10 sm:gap-x-10 sm:gap-y-14 md:grid-cols-3">
+                {group.map((member, index) => (
+                  <li key={member.id} className="w-full max-w-64 text-center">
+                    <TeamCard
+                      name={member.name}
+                      role={member.titleRole}
+                      color={member.color}
+                      labelPosition={member.labelPosition}
+                      photoUrl={member.photo?.url}
+                      photoFocus={member.photoFocus}
+                      href={`/team/${member.slug}`}
+                      lead={id === "lead"}
+                      priority={index < 3}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          );
+        })}
+        {!members.length && (
+          <p className="text-center text-mute">The team will be here soon.</p>
+        )}
+      </div>
     </>
   );
 }

@@ -35,6 +35,20 @@ export default async function ManageTeamPage() {
       batch: String(v.batch ?? ""),
       order: Number(v.order ?? 0),
       visible: v.visible === true,
+      slug: String(v.slug ?? ""),
+      color: (v.color ?? "blue") as TeamRow["color"],
+      labelPosition: (v.labelPosition ??
+        "top-left") as TeamRow["labelPosition"],
+      photoFocus:
+        v.photoFocus && typeof v.photoFocus === "object"
+          ? (v.photoFocus as TeamRow["photoFocus"])
+          : { x: 50, y: 50 },
+      skills: Array.isArray(v.skills)
+        ? v.skills.filter((x): x is string => typeof x === "string")
+        : [],
+      memberSince: String(v.memberSince ?? ""),
+      email: String(v.email ?? ""),
+      showEmail: v.showEmail === true,
     };
   });
   const options = members.docs.map((d) => ({

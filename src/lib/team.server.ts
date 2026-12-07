@@ -1,0 +1,45 @@
+import "server-only";
+import { cache } from "react";
+import { getAdminFirestore } from "@/lib/auth/server";
+import { MissingEnvError } from "@/lib/env";
+import {
+  fallbackTeamMembers,
+  toTeamMember,
+  type TeamGroup,
+  type TeamMember,
+} from "@/lib/team";
+
+const groupOrder: Record<TeamGroup, number> = {
+  lead: 0,
+  core: 1,
+  alumni: 2,
+};
+
+export const getPublicTeamMembers = cache(async (): Promise<TeamMember[]> => {
+  try {
+    const snapshot = await getAdminFirestore()
+      .collection("teamMembers")
+      .where("visible", "==", true)
+      .limit(100)
+      .get();
+    if (snapshot.empty) return fallbackTeamMembers;
+    return snapshot.docs
+      .map((doc, index) => toTeamMember(doc.id, doc.data(), index))
+      .sort(
+        (a, b) =>
+          groupOrder[a.group] - groupOrder[b.group] || a.order - b.order,
+      );
+  } catch (error) {
+    console.error(
+      error instanceof MissingEnvError
+        ? `Missing required environment variable: ${error.envName}`
+        : "Public team could not load; using sample team data.",
+    );
+    return fallbackTeamMembers;
+  }
+});
+
+export async function getPublicTeamMember(slug: string) {
+  const members = await getPublicTeamMembers();
+  return members.find((member) => member.slug === slug) ?? null;
+}
