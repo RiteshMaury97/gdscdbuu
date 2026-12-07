@@ -2,6 +2,7 @@ import "server-only";
 import { FieldValue } from "firebase-admin/firestore";
 import { getAdminFirestore } from "@/lib/auth/server";
 import { getMailTransport } from "./transport";
+import { serverEnv } from "@/lib/env";
 
 export type MailFailureKind =
   | "invalid_address"
@@ -82,10 +83,10 @@ export async function getMailSettings() {
   return {
     fromName: String(
       snap.data()?.fromName ??
-        process.env.MAIL_FROM_NAME ??
+        serverEnv("MAIL_FROM_NAME") ??
         "GDG on Campus DBUU",
     ),
-    replyTo: String(snap.data()?.replyTo ?? process.env.MAIL_REPLY_TO ?? ""),
+    replyTo: String(snap.data()?.replyTo ?? serverEnv("MAIL_REPLY_TO") ?? ""),
     footerText: String(
       snap.data()?.footerText ??
         "GDG on Campus DBUU · Dev Bhoomi Uttarakhand University",
@@ -138,7 +139,7 @@ export async function sendMail(options: MailOptions) {
       true,
     );
   const { ref, settings } = await reserveQuota();
-  const user = process.env.GMAIL_USER!;
+  const user = serverEnv("GMAIL_USER")!;
   let last: MailSendError | undefined;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {

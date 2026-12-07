@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { clientEnv } from "@/lib/env";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -6,10 +7,7 @@ const allowedPath =
   /^\/gdg-dbuu\/(certificate-templates|certificate-assets|fonts|profiles|events)\/[\w./-]+$/;
 
 export async function GET(request: Request) {
-  const endpoint = process.env.NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT?.replace(
-    /\/$/,
-    "",
-  );
+  const endpoint = clientEnv.imageKitUrlEndpoint.replace(/\/$/, "");
   if (!endpoint)
     return NextResponse.json(
       { error: "ImageKit is not configured." },

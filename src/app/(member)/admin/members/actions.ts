@@ -1,5 +1,6 @@
 "use server";
 import { FieldValue } from "firebase-admin/firestore";
+import { serverEnv } from "@/lib/env";
 import { getAuth } from "firebase-admin/auth";
 import { getAdminFirestore, requireRole } from "@/lib/auth/server";
 import { revalidatePath } from "next/cache";
@@ -140,8 +141,9 @@ export async function deleteMember(uid: string, typedEmail: string) {
     throw new Error("Only an admin can delete a lead or admin account.");
   if (typedEmail.trim().toLowerCase() !== String(member.email ?? "").toLowerCase()) throw new Error("The email does not match this member.");
   if (member.role === "admin") { const admins = await db().collection("users").where("role", "==", "admin").get(); if (admins.docs.filter((doc) => doc.data().status !== "suspended").length <= 1) throw new Error("You cannot delete the last active admin."); }
-  if ((member.photo as { fileId?: string } | undefined)?.fileId && process.env.IMAGEKIT_PRIVATE_KEY) {
-    await fetch(`https://api.imagekit.io/v1/files/${encodeURIComponent(String((member.photo as { fileId: string }).fileId))}`, { method: "DELETE", headers: { authorization: `Basic ${Buffer.from(`${process.env.IMAGEKIT_PRIVATE_KEY}:`).toString("base64")}` } });
+  const imageKitPrivateKey = serverEnv("IMAGEKIT_PRIVATE_KEY");
+  if ((member.photo as { fileId?: string } | undefined)?.fileId && imageKitPrivateKey) {
+    await fetch(`https://api.imagekit.io/v1/files/${encodeURIComponent(String((member.photo as { fileId: string }).fileId))}`, { method: "DELETE", headers: { authorization: `Basic ${Buffer.from(`${imageKitPrivateKey}:`).toString("base64")}` } });
   }
   const linked = await db().collection("subscribers").where("uid", "==", uid).get();
   for (const subscriber of linked.docs) await subscriber.ref.update({ status: "unsubscribed", uid: FieldValue.delete(), unsubscribedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });

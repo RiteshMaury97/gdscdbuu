@@ -2,6 +2,7 @@ import { getUploadAuthParams } from "@imagekit/next/server";
 import { NextResponse } from "next/server";
 import { authorizeImageKitRequest } from "@/lib/imagekit/auth";
 import { IMAGEKIT_FOLDERS } from "@/lib/imagekit/types";
+import { clientEnv, serverEnv } from "@/lib/env";
 
 export const runtime = "nodejs";
 const imageTypes = new Set(["image/png", "image/jpeg", "image/webp"]);
@@ -10,8 +11,8 @@ export async function POST(request: Request) {
   const user = await authorizeImageKitRequest(request);
   if (!user.ok)
     return NextResponse.json({ error: user.error }, { status: user.status });
-  const publicKey = process.env.NEXT_PUBLIC_IMAGEKIT_PUBLIC_KEY;
-  const privateKey = process.env.IMAGEKIT_PRIVATE_KEY;
+  const publicKey = clientEnv.imageKitPublicKey;
+  const privateKey = serverEnv("IMAGEKIT_PRIVATE_KEY");
   if (!publicKey || !privateKey)
     return NextResponse.json(
       { error: "ImageKit is not configured on the server." },

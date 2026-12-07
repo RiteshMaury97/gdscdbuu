@@ -5,6 +5,12 @@ import { getFirestore } from "firebase-admin/firestore";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { isSuperadmin } from "@/lib/admin-access";
+import {
+  clientEnv,
+  MissingEnvError,
+  requiredServerEnv,
+  serverEnv,
+} from "@/lib/env";
 
 export const SESSION_COOKIE = "gdg_session";
 const sessionMaxAge = 5 * 24 * 60 * 60 * 1000;
@@ -12,15 +18,13 @@ const sessionMaxAge = 5 * 24 * 60 * 60 * 1000;
 function getAdminApp() {
   if (getApps().length) return getApps()[0];
   const projectId =
-    process.env.FIREBASE_ADMIN_PROJECT_ID ||
-    process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
-  const clientEmail = process.env.FIREBASE_ADMIN_CLIENT_EMAIL;
-  const privateKey = process.env.FIREBASE_ADMIN_PRIVATE_KEY?.replace(
+    serverEnv("FIREBASE_ADMIN_PROJECT_ID") || clientEnv.firebaseProjectId;
+  if (!projectId) throw new MissingEnvError("FIREBASE_ADMIN_PROJECT_ID");
+  const clientEmail = requiredServerEnv("FIREBASE_ADMIN_CLIENT_EMAIL");
+  const privateKey = requiredServerEnv("FIREBASE_ADMIN_PRIVATE_KEY").replace(
     /\\n/g,
     "\n",
   );
-  if (!projectId || !clientEmail || !privateKey)
-    throw new Error("Firebase Admin credentials are not configured.");
   return initializeApp({
     credential: cert({ projectId, clientEmail, privateKey }),
   });
@@ -38,7 +42,9 @@ export async function verifySessionCookie(
   if (!cookie) return null;
   try {
     return await getAuth(getAdminApp()).verifySessionCookie(cookie, true);
-  } catch {
+  } catch (error) {
+    if (error instanceof MissingEnvError)
+      console.error(`Missing required environment variable: ${error.envName}`);
     return null;
   }
 }
@@ -53,7 +59,9 @@ export async function requireUser() {
     .doc(`users/${token.uid}`)
     .get();
   const profile = snapshot.data() ?? {};
-  const role = isSuperadmin(token.uid) ? "admin" : String(profile.role ?? "member");
+  const role = isSuperadmin(token.uid)
+    ? "admin"
+    : String(profile.role ?? "member");
   if (profile.status === "suspended") redirect("/forbidden?suspended=1");
   const lastActive = profile.lastActiveAt?.toDate?.().getTime?.() ?? 0;
   if (snapshot.exists && Date.now() - lastActive >= 24 * 60 * 60 * 1000) {

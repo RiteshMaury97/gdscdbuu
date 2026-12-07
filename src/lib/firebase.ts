@@ -1,13 +1,16 @@
+"use client";
+
 import { initializeApp, getApps, getApp } from "firebase/app";
 import { getFirestore } from "firebase/firestore";
 import { getAuth } from "firebase/auth";
+import { clientEnv } from "@/lib/env";
 
 const publicConfig = {
-  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
-  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
-  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
-  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
-  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+  apiKey: clientEnv.firebaseApiKey,
+  authDomain: clientEnv.firebaseAuthDomain,
+  projectId: clientEnv.firebaseProjectId,
+  messagingSenderId: clientEnv.firebaseMessagingSenderId,
+  appId: clientEnv.firebaseAppId,
 };
 
 export const isFirebaseConfigured = Object.values(publicConfig).every(

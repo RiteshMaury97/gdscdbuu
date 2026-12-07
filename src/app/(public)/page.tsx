@@ -2,6 +2,7 @@ import Link from "next/link";
 import Brackets from "@/components/Brackets";
 import { dot } from "@/lib/data";
 import { getAdminFirestore } from "@/lib/auth/server";
+import { MissingEnvError } from "@/lib/env";
 
 export const revalidate = 60;
 
@@ -33,7 +34,14 @@ export default async function Home() {
   try {
     const snapshot = await getAdminFirestore().collection("events").where("status","==","published").get();
     events = snapshot.docs.map((doc)=>{const event=doc.data();const start=event.startAt?.toDate?.() as Date|undefined;return{id:doc.id,title:typeof event.title==="string"?event.title:"",place:typeof event.venue?.name==="string"?event.venue.name:"",date:start?.toISOString()??"",color:event.color??"blue",slug:typeof event.slug==="string"?event.slug:undefined};}).filter((event)=>event.title&&event.slug&&event.date&&new Date(event.date).getTime()>=Date.now()).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,3);
-  } catch { events=[]; }
+  } catch (error) {
+    console.error(
+      error instanceof MissingEnvError
+        ? `Missing required environment variable: ${error.envName}`
+        : "Home events could not load; using the empty event fallback.",
+    );
+    events = [];
+  }
   return (
     <>
       <section className="mx-auto grid max-w-6xl items-center gap-10 px-5 py-20 md:grid-cols-[1.3fr_1fr] md:py-28">

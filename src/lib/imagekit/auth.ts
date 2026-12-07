@@ -1,4 +1,5 @@
 import { isSuperadmin } from "@/lib/admin-access";
+import { clientEnv } from "@/lib/env";
 
 const adminRoles = new Set(["admin", "lead"]);
 
@@ -8,8 +9,8 @@ export async function authorizeImageKitRequest(request: Request) {
     ?.replace(/^Bearer\s+/i, "");
   if (!token)
     return { ok: false as const, status: 401, error: "Sign in is required." };
-  const key = process.env.NEXT_PUBLIC_FIREBASE_API_KEY;
-  const projectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
+  const key = clientEnv.firebaseApiKey;
+  const projectId = clientEnv.firebaseProjectId;
   if (!key || !projectId)
     return {
       ok: false as const,
@@ -56,14 +57,21 @@ export async function authorizeImageKitRequest(request: Request) {
     };
   const profileData = profile.ok
     ? ((await profile.json()) as {
-        fields?: { role?: { stringValue?: string }; status?: { stringValue?: string } };
+        fields?: {
+          role?: { stringValue?: string };
+          status?: { stringValue?: string };
+        };
       })
     : undefined;
   const role = isSuperadmin(uid)
     ? "superadmin"
     : (profileData?.fields?.role?.stringValue ?? "member");
   if (profileData?.fields?.status?.stringValue === "suspended")
-    return { ok: false as const, status: 403, error: "This account is suspended." };
+    return {
+      ok: false as const,
+      status: 403,
+      error: "This account is suspended.",
+    };
   return {
     ok: true as const,
     uid,

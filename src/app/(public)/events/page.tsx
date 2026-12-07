@@ -3,6 +3,7 @@ import { dot, text } from "@/lib/data";
 import PageHead from "@/components/PageHead";
 import Link from "next/link";
 import { getAdminFirestore } from "@/lib/auth/server";
+import { MissingEnvError } from "@/lib/env";
 
 export const metadata: Metadata = { title: "Events" };
 export const revalidate = 60; // refresh from Firestore every minute
@@ -32,7 +33,12 @@ async function getEvents(): Promise<PublicEvent[]> {
       })
       .sort((a, b) => a.date.localeCompare(b.date));
     return items;
-  } catch {
+  } catch (error) {
+    console.error(
+      error instanceof MissingEnvError
+        ? `Missing required environment variable: ${error.envName}`
+        : "Public events could not load; using the empty event fallback.",
+    );
     return [];
   }
 }

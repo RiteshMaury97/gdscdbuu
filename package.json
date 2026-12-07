@@ -35,6 +35,11 @@
     "tsx": "^4.23.15",
     "typescript": "^5"
   },
+  "overrides": {
+    "jwks-rsa": {
+      "jose": "4.15.9"
+    }
+  },
   "allowScripts": {
     "@firebase/util@1.12.1": true,
     "core-js@3.51.0": true,

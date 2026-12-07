@@ -2,6 +2,7 @@ import "server-only";
 import { timingSafeEqual } from "node:crypto";
 import { FieldValue } from "firebase-admin/firestore";
 import { getAdminFirestore } from "@/lib/auth/server";
+import { clientEnv } from "@/lib/env";
 import {
   createMailToken,
   hashEmail,
@@ -12,11 +13,7 @@ import {
 import { confirmationTemplate, welcomeTemplate } from "./templates";
 import { sendMail } from "./send";
 
-const site = () =>
-  (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(
-    /\/$/,
-    "",
-  );
+const site = () => clientEnv.siteUrl.replace(/\/$/, "");
 const validEmail = (email: string) =>
   email.length <= 320 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 export async function checkPublicRateLimit(
@@ -51,7 +48,11 @@ function createLinks(emailHash: string) {
     emailHash,
     3650 * 24 * 60 * 60 * 1000,
   ).token;
-  return { url: signedUrl("/newsletter/unsubscribe", token), oneClickUrl: signedUrl("/api/newsletter/unsubscribe", token), token };
+  return {
+    url: signedUrl("/newsletter/unsubscribe", token),
+    oneClickUrl: signedUrl("/api/newsletter/unsubscribe", token),
+    token,
+  };
 }
 export async function requestSubscription(
   rawEmail: string,
@@ -74,10 +75,7 @@ export async function requestSubscription(
   const decision = await db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     const data = snap.data();
-    if (
-      data?.status === "active" ||
-      data?.status === "bounced"
-    )
+    if (data?.status === "active" || data?.status === "bounced")
       return "no_send" as const;
     if (data?.status === "pending") {
       const lastSent = data.confirmSentAt?.toDate?.().getTime?.() ?? 0;
@@ -114,7 +112,10 @@ export async function requestSubscription(
     await sendMail({
       to: email,
       subject: "Confirm your GDG DBUU newsletter subscription",
-      headers: { "List-Unsubscribe": `<${createLinks(emailHash).oneClickUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
+      headers: {
+        "List-Unsubscribe": `<${createLinks(emailHash).oneClickUrl}>`,
+        "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+      },
       ...message,
     });
   }
@@ -177,7 +178,10 @@ export async function confirmSubscription(token: string) {
     await sendMail({
       to: String(subscriber?.email),
       subject: "Welcome to GDG on Campus DBUU",
-      headers: { "List-Unsubscribe": `<${oneClickUnsubscribe}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
+      headers: {
+        "List-Unsubscribe": `<${oneClickUnsubscribe}>`,
+        "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+      },
       ...welcome,
     });
   } catch {

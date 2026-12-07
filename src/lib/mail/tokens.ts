@@ -5,6 +5,7 @@ import {
   randomBytes,
   timingSafeEqual,
 } from "node:crypto";
+import { serverEnv } from "@/lib/env";
 
 export type MailTokenPurpose = "confirm" | "unsubscribe";
 type Payload = {
@@ -14,7 +15,7 @@ type Payload = {
   nonce: string;
 };
 const secret = () => {
-  const value = process.env.NEWSLETTER_SECRET;
+  const value = serverEnv("NEWSLETTER_SECRET");
   if (!value || value.length < 32)
     throw new Error(
       "Set NEWSLETTER_SECRET to a random value at least 32 characters long.",

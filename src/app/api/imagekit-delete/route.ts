@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { authorizeImageKitRequest } from "@/lib/imagekit/auth";
+import { serverEnv } from "@/lib/env";
 
 export const runtime = "nodejs";
 export async function DELETE(request: Request) {
@@ -11,7 +12,7 @@ export async function DELETE(request: Request) {
       { error: "Admin access is required." },
       { status: 403 },
     );
-  const privateKey = process.env.IMAGEKIT_PRIVATE_KEY;
+  const privateKey = serverEnv("IMAGEKIT_PRIVATE_KEY");
   if (!privateKey)
     return NextResponse.json(
       { error: "ImageKit is not configured on the server." },

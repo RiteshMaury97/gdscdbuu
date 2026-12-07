@@ -87,19 +87,19 @@ Semantic colors are defined in `src/app/globals.css` as CSS variables and expose
 to Tailwind through `@theme inline`. Use semantic tokens; never hard-code colors
 or add one-off `dark:` styles in components.
 
-Token | Light | Dark | Use
---- | --- | --- | ---
-paper | `#fff` | `#131314` | Page background
-wash | `#f8f9fa` | `#1b1c1e` | Soft sections
-card | `#fff` | `#1f2022` | Cards, menus and controls
-ink | `#202124` | `#e8eaed` | Main text
-mute | `#5f6368` | `#9aa0a6` | Secondary text
-line | `rgb(0 0 0 / .10)` | `rgb(255 255 255 / .12)` | Borders and dividers
-gblue | `#1a73e8` | `#8ab4f8` | Links and primary actions
-gred | `#d93025` | `#f28b82` | Errors and accents
-gyellow | `#fbbc04` | `#fdd663` | Highlights
-ggreen | `#188038` | `#81c995` | Success and status
-on-blue / on-red / on-yellow / on-ink | contrast-safe foreground | contrast-safe foreground | Text on solid fills
+| Token                                 | Light                    | Dark                     | Use                       |
+| ------------------------------------- | ------------------------ | ------------------------ | ------------------------- |
+| paper                                 | `#fff`                   | `#131314`                | Page background           |
+| wash                                  | `#f8f9fa`                | `#1b1c1e`                | Soft sections             |
+| card                                  | `#fff`                   | `#1f2022`                | Cards, menus and controls |
+| ink                                   | `#202124`                | `#e8eaed`                | Main text                 |
+| mute                                  | `#5f6368`                | `#9aa0a6`                | Secondary text            |
+| line                                  | `rgb(0 0 0 / .10)`       | `rgb(255 255 255 / .12)` | Borders and dividers      |
+| gblue                                 | `#1a73e8`                | `#8ab4f8`                | Links and primary actions |
+| gred                                  | `#d93025`                | `#f28b82`                | Errors and accents        |
+| gyellow                               | `#fbbc04`                | `#fdd663`                | Highlights                |
+| ggreen                                | `#188038`                | `#81c995`                | Success and status        |
+| on-blue / on-red / on-yellow / on-ink | contrast-safe foreground | contrast-safe foreground | Text on solid fills       |
 
 Principles
 
@@ -231,3 +231,7 @@ Member administration: routes `/admin/members`, `/admin/members/[uid]`, and `/ad
 Certificate member pages live at `/my-certificates` and `/my-certificates/[certId]` inside `(member)`. Read certificate records from `certificates` using server Admin SDK code after `requireUser()`; detail routes must return `notFound()` for records not owned by the signed-in UID. The member list filters by `recipientUid` and sorts the member's results by `createdAt` on the server to avoid a composite-index dependency. Certificate previews and downloads that render templates must use `src/lib/certificates/render.ts`; do not create a second renderer. The issue flow does not yet store template snapshots; changing it needs owner approval.
 
 The `/settings` route is inside `(member)`. Persist member settings under `users/{uid}.settings` and use `src/lib/settings.ts` (`UserSettings`, `defaultSettings`, `getSettings`) for the typed shape and defaults. `settings.preferences.theme` is `light`, `dark` or `system`. Each settings write must re-check the session with `requireUser()` and validate known keys. Firestore user rules permit the `settings` field only with the documented nested keys and types; member role, status, attendance, certificates and source remain protected.
+
+Environment variables must be read only through `src/lib/env.ts`. Keep public values in `clientEnv`; access server-only values through `serverEnv` or `requiredServerEnv` from server code. Never expose server values to client bundles.
+
+Keep `src/app/error.tsx` and `src/app/global-error.tsx` as branded recovery boundaries with a retry action and no stack traces or environment values. `src/app/not-found.tsx` provides the shared not-found page. Public health checks at `/api/health` return only `{ ok: true }`; do not reveal environment values or configuration details there.

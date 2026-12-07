@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
-const imageKitHost = process.env.NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT
-  ? new URL(process.env.NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT).hostname
+import { clientEnv } from "./src/lib/env";
+const imageKitHost = clientEnv.imageKitUrlEndpoint
+  ? new URL(clientEnv.imageKitUrlEndpoint).hostname
   : "ik.imagekit.io";
 const nextConfig: NextConfig = {
   images: {

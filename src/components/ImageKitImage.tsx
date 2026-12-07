@@ -1,11 +1,12 @@
 import { Image } from "@imagekit/next";
 import NextImage from "next/image";
+import { clientEnv } from "@/lib/env";
 
 type Props = Omit<React.ComponentProps<typeof Image>, "urlEndpoint" | "alt"> & {
   alt: string;
 };
 export default function ImageKitImage(props: Props) {
-  const endpoint = process.env.NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT;
+  const endpoint = clientEnv.imageKitUrlEndpoint;
   if (!endpoint) return <NextImage {...props} alt={props.alt} unoptimized />;
   if (typeof props.src !== "string" || !props.src.startsWith(endpoint))
     return <NextImage {...props} alt={props.alt} unoptimized />;

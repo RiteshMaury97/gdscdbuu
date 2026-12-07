@@ -104,3 +104,17 @@ the semantic CSS variables at the top of `src/app/globals.css`; component styles
 should use utilities such as `bg-paper`, `bg-card`, `text-ink`, `text-mute`,
 `border-line` and the Google brand tokens. Certificate artwork and QR codes
 remain unchanged, and email templates keep their own colors.
+
+## Troubleshooting a 500 on Vercel
+
+Open **Project → Logs → Runtime Logs**, filter to errors, and inspect the first
+failing request and stack trace. Check the error code and dependency path before
+changing application code. Confirm the deployment reached **Ready**, then test
+`/`, `/about`, `/events`, `/login` and `/api/health`. The health endpoint reports
+only `{ ok: true }` and does not reveal environment configuration.
+
+Environment variables are read through `src/lib/env.ts`. Confirm the variables
+needed by the affected feature are configured for the Vercel Production
+environment, then redeploy so public `NEXT_PUBLIC_*` values are included in the
+build. Check Runtime Logs again after redeploy. Firebase sign-in also requires
+the production domain in Firebase Authentication's authorized domains.
