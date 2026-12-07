@@ -12,9 +12,9 @@ import {
 } from "../actions";
 import TeamCard from "@/components/TeamCard";
 import {
-  teamColors,
   teamLabelPositions,
   slugifyTeamName,
+  toTeamColorHex,
   type TeamColor,
   type TeamLabelPosition,
 } from "@/lib/team";
@@ -78,7 +78,7 @@ export default function TeamManager({
     try {
       await saveTeamEntry({
         ...form,
-        group: form.group as "lead" | "core" | "alumni",
+        group: form.group as "lead" | "core" | "volunteer" | "alumni",
         photo: form.photo ?? undefined,
       });
       setMessage("Team entry saved.");
@@ -252,7 +252,7 @@ export default function TeamManager({
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
               <div className="rounded-2xl bg-wash p-4 sm:col-span-2">
                 <p className="mb-2 text-sm font-medium">Live card preview</p>
-                <div className="mx-auto max-w-56">
+                <div className="mx-auto max-w-[336px]">
                   <TeamCard
                     name={form.name || "Team member"}
                     role={form.titleRole || "Team role"}
@@ -319,8 +319,9 @@ export default function TeamManager({
                   onChange={(e) => setForm({ ...form, group: e.target.value })}
                   className="mt-1 block w-full rounded-lg border border-border px-3 py-2"
                 >
-                  <option value="lead">Lead</option>
-                  <option value="core">Core</option>
+                  <option value="lead">President & Faculty</option>
+                  <option value="core">Core team</option>
+                  <option value="volunteer">Volunteers</option>
                   <option value="alumni">Alumni</option>
                 </select>
               </label>
@@ -354,19 +355,16 @@ export default function TeamManager({
               </label>
               <label className="text-sm">
                 Circle color
-                <select
-                  value={form.color}
-                  onChange={(e) =>
-                    setForm({ ...form, color: e.target.value as TeamColor })
-                  }
-                  className="mt-1 block w-full rounded-lg border border-border px-3 py-2"
-                >
-                  {teamColors.map((color) => (
-                    <option key={color} value={color}>
-                      {color}
-                    </option>
-                  ))}
-                </select>
+                <input
+                  type="color"
+                  aria-label="Choose team card circle color"
+                  value={toTeamColorHex(form.color)}
+                  onChange={(e) => setForm({ ...form, color: e.target.value })}
+                  className="mt-1 block h-11 w-full cursor-pointer rounded-lg border border-border bg-card p-1"
+                />
+                <span className="mt-1 block text-xs text-mute">
+                  Choose any color for this member’s card.
+                </span>
               </label>
               <label className="text-sm">
                 Name label position

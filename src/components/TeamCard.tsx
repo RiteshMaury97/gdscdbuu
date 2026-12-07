@@ -20,7 +20,8 @@ export type TeamCardProps = {
   name: string;
   role: string;
   color: TeamColor;
-  labelPosition: TeamLabelPosition;
+  labelPosition?: TeamLabelPosition;
+  labelIndex?: number;
   photoUrl?: string | null;
   photoFocus?: { x: number; y: number };
   href?: string;
@@ -29,11 +30,21 @@ export type TeamCardProps = {
   showSrOnly?: boolean;
 };
 
+const fallbackPositions: TeamLabelPosition[] = [
+  "top-left",
+  "top-right",
+  "left",
+  "right",
+  "bottom-left",
+  "bottom-right",
+];
+
 export default function TeamCard({
   name,
   role,
   color,
   labelPosition,
+  labelIndex = 0,
   photoUrl,
   photoFocus = { x: 50, y: 50 },
   href,
@@ -42,49 +53,75 @@ export default function TeamCard({
   showSrOnly = true,
 }: TeamCardProps) {
   const colors = colorStyles[color];
+  const customColor = /^#[\da-f]{6}$/i.test(color);
+  const hex = customColor ? color : undefined;
+  const foreground = hex
+    ? (() => {
+        const channels = hex.slice(1).match(/.{2}/g)?.map((part) => parseInt(part, 16)) ?? [0, 0, 0];
+        const luminance = channels
+          .map((channel) => {
+            const value = channel / 255;
+            return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+          })
+          .reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
+        return luminance > 0.179 ? "#202124" : "#ffffff";
+      })()
+    : undefined;
+  const resolvedLabelPosition =
+    labelPosition ?? fallbackPositions[labelIndex % fallbackPositions.length];
   const content = (
     <>
       <div
-        className={`relative mx-auto aspect-square ${lead ? "w-40 sm:w-64" : "w-36 sm:w-56"}`}
+        className={`team-card-canvas ${lead ? "team-card-canvas-lead" : ""}`}
       >
         <div
-          className={`absolute inset-[6%] overflow-hidden rounded-full ${colors.background} transition-transform duration-200 group-hover:scale-[1.04] group-focus-visible:scale-[1.04] motion-reduce:group-hover:scale-100 motion-reduce:group-focus-visible:scale-100`}
+          style={hex ? { backgroundColor: hex } : undefined}
+          className={`team-card-frame rounded-full ${customColor ? "" : colors.background} transition-transform duration-200 group-hover:scale-[1.04] group-focus-visible:scale-[1.04] motion-reduce:group-hover:scale-100 motion-reduce:group-focus-visible:scale-100`}
         >
           {photoUrl ? (
-            <ImageKitImage
-              src={photoUrl}
-              alt={`Portrait of ${name}`}
-              fill
-              sizes={
-                lead
-                  ? "(max-width: 639px) 150px, 240px"
-                  : "(max-width: 639px) 130px, 210px"
-              }
-              priority={priority}
-              placeholder="blur"
-              blurDataURL={blurPlaceholder}
-              style={{ objectPosition: `${photoFocus.x}% ${photoFocus.y}%` }}
-              className="object-cover grayscale contrast-105 transition-[filter] duration-200 group-hover:grayscale-[.6] group-focus-visible:grayscale-[.6] motion-reduce:transition-none"
-            />
+            <div className="absolute inset-[6%] overflow-hidden rounded-full">
+              <ImageKitImage
+                src={photoUrl}
+                alt={`Portrait of ${name}`}
+                fill
+                sizes={
+                  lead
+                    ? "(max-width: 640px) 140px, (max-width: 1023px) 172px, (max-width: 1279px) 185px, 204px"
+                    : "(max-width: 640px) 123px, (max-width: 1023px) 160px, (max-width: 1279px) 169px, 183px"
+                }
+                priority={priority}
+                placeholder="blur"
+                blurDataURL={blurPlaceholder}
+                style={{ objectPosition: `${photoFocus.x}% ${photoFocus.y}%` }}
+                className="object-cover grayscale contrast-105 transition-[filter] duration-200 group-hover:grayscale-[.6] group-focus-visible:grayscale-[.6] motion-reduce:transition-none"
+              />
+            </div>
           ) : (
             <span
               aria-hidden="true"
-              className={`flex size-full items-center justify-center text-6xl font-semibold ${colors.initial}`}
+              style={foreground ? { color: foreground } : undefined}
+              className={`flex size-full items-center justify-center text-6xl font-semibold ${customColor ? "" : colors.initial}`}
             >
               {name.trim().charAt(0).toUpperCase() || "?"}
             </span>
           )}
         </div>
-        <div className="absolute inset-0 transition-transform duration-200 group-hover:rotate-[4deg] group-focus-visible:rotate-[4deg] motion-reduce:group-hover:rotate-0 motion-reduce:group-focus-visible:rotate-0">
-          <CurvedLabel name={name} position={labelPosition} />
+        <div className="team-card-label-layer transition-transform duration-200 group-hover:rotate-[4deg] group-focus-visible:rotate-[4deg] motion-reduce:group-hover:rotate-0 motion-reduce:group-focus-visible:rotate-0">
+          <CurvedLabel
+            name={name}
+            position={resolvedLabelPosition}
+            lead={lead}
+          />
         </div>
       </div>
       <span
-        className="mt-2 block text-center text-sm font-medium text-ink sm:hidden"
+        className="team-card-mobile-copy mt-2 text-center text-[15px] font-medium text-ink"
         aria-hidden="true"
       >
-        {name}
-        <span className="block text-xs font-normal text-mute">{role}</span>
+        <span className="team-card-mobile-name">{name}</span>
+        <span className="team-card-mobile-role block text-[13px] font-normal text-mute">
+          {role}
+        </span>
       </span>
       {showSrOnly && (
         <span className="sr-only">

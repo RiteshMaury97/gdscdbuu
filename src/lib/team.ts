@@ -19,9 +19,23 @@ export const teamLabelPositions = [
   "bottom-right",
 ] as const;
 
-export type TeamColor = (typeof teamColors)[number];
+export type TeamColor = string;
 export type TeamLabelPosition = (typeof teamLabelPositions)[number];
-export type TeamGroup = "lead" | "core" | "alumni";
+export type TeamGroup = "lead" | "core" | "volunteer" | "alumni";
+
+const teamColorHex: Record<(typeof teamColors)[number], string> = {
+  blue: "#1a73e8",
+  red: "#d93025",
+  yellow: "#fbbc04",
+  green: "#188038",
+  pink: "#f3d2f4",
+  deep: "#185b55",
+};
+
+export function toTeamColorHex(color: string) {
+  if (/^#[\da-f]{6}$/i.test(color)) return color;
+  return teamColorHex[color as keyof typeof teamColorHex] ?? teamColorHex.blue;
+}
 export type TeamMember = {
   id: string;
   uid?: string;
@@ -108,10 +122,13 @@ export function toTeamMember(
   const name = String(raw.name ?? "Team member").trim() || "Team member";
   const groupValue = String(raw.group ?? "core").toLowerCase();
   const group: TeamGroup =
-    groupValue === "lead" || groupValue === "alumni" ? groupValue : "core";
+    groupValue === "lead" || groupValue === "alumni" || groupValue === "volunteer"
+      ? groupValue
+      : "core";
   const colorValue = String(raw.color ?? "");
-  const color = teamColors.includes(colorValue as TeamColor)
-    ? (colorValue as TeamColor)
+  const color = teamColors.includes(colorValue as (typeof teamColors)[number]) ||
+    /^#[\da-f]{6}$/i.test(colorValue)
+    ? colorValue
     : teamColors[index % teamColors.length];
   const positionValue = String(raw.labelPosition ?? "");
   const labelPosition = teamLabelPositions.includes(

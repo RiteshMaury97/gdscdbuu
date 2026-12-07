@@ -207,7 +207,7 @@ type TeamSaveInput = {
   uid?: string;
   name: string;
   titleRole: string;
-  group: "lead" | "core" | "alumni";
+  group: "lead" | "core" | "volunteer" | "alumni";
   bio: string;
   photo?: {
     url: string;
@@ -257,7 +257,7 @@ export async function saveTeamEntry(input: TeamSaveInput) {
   if (matches.docs.some((doc) => doc.id !== input.id))
     throw new Error("That profile URL is already in use.");
   if (
-    !teamColors.includes(input.color) ||
+    !(teamColors.includes(input.color as (typeof teamColors)[number]) || /^#[\da-f]{6}$/i.test(input.color)) ||
     !teamLabelPositions.includes(input.labelPosition)
   )
     throw new Error("Choose a valid card color and label position.");

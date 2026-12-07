@@ -132,6 +132,91 @@ select:-webkit-autofill {
 .animate-team-modal {
   animation: team-modal-enter 180ms ease-out both;
 }
+.team-card-canvas {
+  --team-circle-size: 140px;
+  --team-label-pad: 0px;
+  position: relative;
+  width: calc(var(--team-circle-size) + 2 * var(--team-label-pad));
+  height: calc(var(--team-circle-size) + 2 * var(--team-label-pad));
+  margin-inline: auto;
+  overflow: visible;
+}
+.team-card-canvas-lead {
+  --team-circle-size: 160px;
+}
+.team-card-frame {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--team-circle-size);
+  height: var(--team-circle-size);
+  transform: translate(-50%, -50%);
+}
+.team-card-label-layer {
+  position: absolute;
+  inset: 0;
+  transform-origin: center;
+  overflow: visible;
+}
+.team-curved-label {
+  display: none;
+  overflow: visible;
+}
+.team-curved-label text {
+  stroke: var(--paper);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+.team-card-mobile-copy {
+  display: block;
+  max-width: 12rem;
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+}
+.team-card-mobile-name,
+.team-card-mobile-role {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+@media (min-width: 641px) {
+  .team-curved-label {
+    display: block;
+  }
+  .team-card-mobile-copy {
+    display: none;
+  }
+  .team-card-canvas {
+    --team-circle-size: 182px;
+    --team-label-pad: 39px;
+  }
+  .team-card-canvas-lead {
+    --team-circle-size: 196px;
+    --team-label-pad: 39px;
+  }
+}
+@media (min-width: 1024px) {
+  .team-card-canvas {
+    --team-circle-size: 192px;
+    --team-label-pad: 40px;
+  }
+  .team-card-canvas-lead {
+    --team-circle-size: 210px;
+    --team-label-pad: 40px;
+  }
+}
+@media (min-width: 1280px) {
+  .team-card-canvas {
+    --team-circle-size: 208px;
+    --team-label-pad: 44px;
+  }
+  .team-card-canvas-lead {
+    --team-circle-size: 232px;
+    --team-label-pad: 44px;
+  }
+}
 :focus-visible {
   outline: 3px solid var(--ring);
   outline-offset: 2px;

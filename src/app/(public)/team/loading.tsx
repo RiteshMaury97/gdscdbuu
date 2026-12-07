@@ -2,7 +2,7 @@ export default function TeamLoading() {
   return (
     <div
       aria-label="Loading team"
-      className="mx-auto grid max-w-6xl grid-cols-2 justify-items-center gap-10 px-4 py-12 sm:grid-cols-3"
+      className="mx-auto grid max-w-6xl grid-cols-2 justify-items-center gap-6 px-4 py-12 lg:grid-cols-3 lg:gap-10"
       role="status"
     >
       {Array.from({ length: 6 }, (_, index) => (
