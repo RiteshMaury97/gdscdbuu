@@ -133,7 +133,7 @@ export default async function Home() {
           </div>
         </div>
 
-        <div className="relative mx-auto aspect-square w-full max-w-[440px]">
+        <div className="relative aspect-square w-full">
           <div className="relative h-full">
             <GdgLogo3D />
           </div>

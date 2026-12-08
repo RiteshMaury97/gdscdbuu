@@ -61,19 +61,23 @@ export function mountGdgLogo(container: HTMLElement): () => void {
   container.style.cursor = "grab";
 
   const scene = new THREE.Scene();
+  scene.background = null;
   const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x445066, 0.85));
-  const sun = new THREE.DirectionalLight(0xffffff, 0.6);
-  sun.position.set(3, 5, 6);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x343943, 1.15));
+  const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+  sun.position.set(-3, 5, 7);
   scene.add(sun);
+  const fill = new THREE.DirectionalLight(0xffffff, 0.65);
+  fill.position.set(4, -2, 5);
+  scene.add(fill);
 
   const geometries: THREE.BufferGeometry[] = [];
   const materials: THREE.Material[] = [];
   const createMaterial = (color: number) => {
     const value = new THREE.MeshStandardMaterial({
       color,
-      roughness: 0.3,
-      metalness: 0.1,
+      roughness: 0.24,
+      metalness: 0.12,
     });
     materials.push(value);
     return value;
