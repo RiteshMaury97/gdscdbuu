@@ -3,22 +3,23 @@ import {
   createContext,
   useContext,
   useEffect,
-  useMemo,
   useRef,
   useState,
+  useCallback,
 } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
+import { doc, getDoc } from "firebase/firestore";
 import { onIdTokenChanged, signOut } from "firebase/auth";
-import { auth } from "@/lib/firebase";
+import { auth, db } from "@/lib/firebase";
 import { memberNavigation } from "@/lib/nav";
 import Brackets from "@/components/Brackets";
-import ThemeToggle from "@/components/ThemeToggle";
+import MemberHeader from "@/components/MemberHeader";
+import MemberSearch from "./MemberSearch";
+import type { Notice } from "@/components/NotificationsMenu";
+import { Avatar } from "@/components/UserMenu";
 import {
-  Bell,
-  ChevronDown,
-  Menu,
+  LogOut,
   PanelLeftClose,
   PanelLeftOpen,
   X,
@@ -46,24 +47,17 @@ export default function MemberShell({
   const router = useRouter();
   const [drawer, setDrawer] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
-  const [menu, setMenu] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [notices, setNotices] = useState<Notice[]>([]);
   const [activeUser, setActiveUser] = useState(user);
   const drawerRef = useRef<HTMLElement>(null);
   const drawerToggleRef = useRef<HTMLButtonElement>(null);
   const drawerWasOpen = useRef(false);
-  const title = useMemo(
-    () =>
-      memberNavigation.find(
-        (item) =>
-          pathname === item.href || pathname.startsWith(`${item.href}/`),
-      )?.label ?? (pathname === "/" ? "Dashboard" : "Member area"),
-    [pathname],
-  );
 
   useEffect(() => {
     if (drawerWasOpen.current) drawerToggleRef.current?.focus();
     setDrawer(false);
-    setMenu(false);
+    setSearchOpen(false);
   }, [pathname]);
   useEffect(() => {
     drawerWasOpen.current = drawer;
@@ -130,29 +124,70 @@ export default function MemberShell({
     return () => window.removeEventListener("keydown", close);
   }, [drawer]);
   useEffect(() => {
-    if (!menu) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setMenu(false);
-        return;
-      }
-      if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-      const items = Array.from(
-        document.querySelectorAll<HTMLElement>('[role="menuitem"]'),
-      );
-      if (!items.length) return;
-      event.preventDefault();
-      const current = items.indexOf(document.activeElement as HTMLElement);
-      const delta = event.key === "ArrowDown" ? 1 : -1;
-      items[(current + delta + items.length) % items.length].focus();
+    let cancelled = false;
+    void getDoc(doc(db, "users", user.uid))
+      .then((snapshot) => {
+        if (cancelled || !snapshot.exists()) return;
+        const profile = snapshot.data();
+        if (profile.settings?.notifications?.certificateIssued === false) {
+          setNotices([]);
+          return;
+        }
+        let readIds: string[] = [];
+        try {
+          const saved = localStorage.getItem(`gdg-notifications-read-${user.uid}`);
+          const parsed: unknown = saved ? JSON.parse(saved) : [];
+          if (Array.isArray(parsed))
+            readIds = parsed.filter((value): value is string => typeof value === "string");
+        } catch {
+          /* Notification read state is a local display preference. */
+        }
+        const certificates = Array.isArray(profile.certificates)
+          ? profile.certificates
+          : [];
+        setNotices(
+          certificates
+            .filter((certificate): certificate is Record<string, unknown> =>
+              Boolean(certificate && typeof certificate === "object"),
+            )
+            .map((certificate, index) => {
+              const certId = String(certificate.certId ?? `certificate-${index}`);
+              const title = String(certificate.title ?? "a certificate");
+              const date = String(certificate.date ?? "");
+              return {
+                id: certId,
+                title: `Certificate issued: ${title}`,
+                time: date ? `Issued ${date}` : "Recently issued",
+                href: certificate.certId
+                  ? `/my-certificates/${encodeURIComponent(certId)}`
+                  : "/my-certificates",
+                read: readIds.includes(certId),
+              };
+            })
+            .slice(-10)
+            .reverse(),
+        );
+      })
+      .catch(() => {
+        if (!cancelled) setNotices([]);
+      });
+    return () => {
+      cancelled = true;
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [menu]);
+  }, [user.uid]);
+  const openSearch = useCallback(() => setSearchOpen(true), []);
+  const closeSearch = useCallback(() => setSearchOpen(false), []);
+  useEffect(() => {
+    const onShortcut = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setSearchOpen((open) => !open);
+      }
+    };
+    window.addEventListener("keydown", onShortcut);
+    return () => window.removeEventListener("keydown", onShortcut);
+  }, []);
   const isAdmin = ["admin", "lead", "superadmin"].includes(activeUser.role);
-  const initials = (activeUser.name || activeUser.email || "M")
-    .slice(0, 1)
-    .toUpperCase();
   async function logout() {
     const allowed = window.dispatchEvent(
       new Event("gdg:before-logout", { cancelable: true }),
@@ -163,39 +198,97 @@ export default function MemberShell({
     router.replace("/");
     router.refresh();
   }
+  function toggleSidebar() {
+    if (window.matchMedia("(min-width: 768px)").matches) {
+      const next = !collapsed;
+      setCollapsed(next);
+      try {
+        localStorage.setItem(
+          `gdg-sidebar-${user.uid}`,
+          next ? "collapsed" : "expanded",
+        );
+      } catch {
+        /* local preference only */
+      }
+    } else {
+      setDrawer(true);
+    }
+  }
+  function markAllRead() {
+    setNotices((current) => {
+      const updated = current.map((notice) => ({ ...notice, read: true }));
+      try {
+        localStorage.setItem(
+          `gdg-notifications-read-${user.uid}`,
+          JSON.stringify(updated.map((notice) => notice.id)),
+        );
+      } catch {
+        /* Notification read state is a local display preference. */
+      }
+      return updated;
+    });
+  }
+  const navRole = isAdmin
+    ? activeUser.role === "superadmin"
+      ? "admin"
+      : (activeUser.role as "admin" | "lead")
+    : activeUser.role === "core"
+      ? "core"
+      : "member";
+  const visibleNavigation = memberNavigation.filter((item) =>
+    item.roles.includes(navRole),
+  );
+  const workspaceNavigation = visibleNavigation.filter(
+    (item) => !item.href.startsWith("/admin/"),
+  );
+  const adminNavigation = visibleNavigation.filter((item) =>
+    item.href.startsWith("/admin/"),
+  );
+  function renderNavigationItem(item: (typeof memberNavigation)[number]) {
+    const active =
+      pathname === item.href || pathname.startsWith(`${item.href}/`);
+    return (
+      <Link
+        key={item.href}
+        href={item.href}
+        aria-current={active ? "page" : undefined}
+        aria-label={item.label}
+        title={collapsed && !drawer ? item.label : undefined}
+        className={`flex h-11 items-center rounded-xl text-sm transition-colors ${collapsed && !drawer ? "justify-center px-0" : "gap-3 px-3"} ${active ? "bg-gblue/10 font-semibold text-gblue" : "text-mute hover:bg-wash hover:text-ink"}`}
+      >
+        <item.icon aria-hidden="true" className="size-[18px] shrink-0" />
+        {(!collapsed || drawer) && <span>{item.label}</span>}
+      </Link>
+    );
+  }
   const nav = (
-    <nav aria-label="Member" className="flex flex-1 flex-col gap-1 px-3 py-5">
-      <p className="px-3 pb-1 text-xs font-semibold uppercase tracking-wide text-mute">
-        Workspace
-      </p>
-      {memberNavigation
-        .filter((item) =>
-          item.roles.includes(
-            isAdmin
-              ? activeUser.role === "superadmin"
-                ? "admin"
-                : (activeUser.role as "admin" | "lead")
-              : "member",
-          ),
-        )
-        .map((item, index) => (
-          <div key={item.href}>
-            {index === 5 && (
-              <p className="mb-2 mt-5 px-3 text-xs font-semibold uppercase tracking-wide text-mute">
-                Admin
-              </p>
-            )}
-            <Link
-              href={item.href}
-              aria-current={pathname === item.href ? "page" : undefined}
-              title={collapsed && !drawer ? item.label : undefined}
-              className={`flex items-center gap-3 rounded-xl border-l-2 px-3 py-2.5 text-sm ${pathname === item.href ? "border-gblue bg-gblue/10 font-medium text-gblue" : "border-transparent text-mute hover:bg-wash hover:text-ink"}`}
-            >
-              <item.icon aria-hidden="true" className="size-4 shrink-0" />
-              {(!collapsed || drawer) && item.label}
-            </Link>
-          </div>
-        ))}
+    <nav
+      aria-label="Member workspace and administration"
+      className="min-h-0 flex-1 overflow-y-auto px-3 py-4"
+    >
+      {workspaceNavigation.length > 0 && (
+        <section aria-label="Workspace" className="space-y-1">
+          {(!collapsed || drawer) && (
+            <h2 className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-mute">
+              Workspace
+            </h2>
+          )}
+          {workspaceNavigation.map(renderNavigationItem)}
+        </section>
+      )}
+      {adminNavigation.length > 0 && (
+        <section
+          aria-label="Admin"
+          className={`${workspaceNavigation.length ? "mt-5 border-t border-border pt-4" : ""} space-y-1`}
+        >
+          {(!collapsed || drawer) && (
+            <h2 className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-mute">
+              Admin
+            </h2>
+          )}
+          {adminNavigation.map(renderNavigationItem)}
+        </section>
+      )}
     </nav>
   );
   return (
@@ -206,95 +299,18 @@ export default function MemberShell({
       >
         Skip to content
       </a>
-      <header className="sticky top-0 z-40 flex h-16 items-center justify-between border-b border-border bg-card px-4 md:px-6">
-        <div className="flex items-center gap-3">
-          <button
-            ref={drawerToggleRef}
-            type="button"
-            onClick={() => setDrawer(true)}
-            className="rounded-lg p-2 hover:bg-wash md:hidden"
-            aria-label="Open member navigation"
-          >
-            <Menu aria-hidden="true" className="size-5" />
-          </button>
-          <Brackets className="h-7" />
-          <span className="font-semibold">GDG on Campus DBUU</span>
-          <span className="hidden pl-5 text-sm text-mute md:inline">
-            / {title}
-          </span>
-        </div>
-        <div className="relative flex items-center gap-3">
-          <span aria-hidden="true" className="hidden text-mute sm:inline">
-            <Bell aria-hidden="true" className="size-4" />
-          </span>
-          <button
-            type="button"
-            onClick={() => setMenu((value) => !value)}
-            aria-expanded={menu}
-            aria-haspopup="menu"
-            className="flex items-center gap-2 rounded-full p-1.5 hover:bg-wash"
-            aria-label="Open user menu"
-          >
-            {activeUser.photoURL ? (
-              <Image
-                src={activeUser.photoURL}
-                alt=""
-                width={32}
-                height={32}
-                unoptimized
-                className="size-8 rounded-full object-cover"
-              />
-            ) : (
-              <span className="grid size-8 place-items-center rounded-full bg-gblue/10 font-semibold text-gblue">
-                {initials}
-              </span>
-            )}
-            <span className="hidden max-w-36 truncate text-sm sm:inline">
-              {activeUser.name}
-            </span>
-            <ChevronDown aria-hidden="true" className="size-4 text-mute" />
-          </button>
-          {menu && (
-            <div
-              role="menu"
-              className="absolute right-0 top-12 z-50 w-52 rounded-2xl border border-border bg-card p-2 shadow-lg"
-            >
-              <p role="none" className="px-3 py-2">
-                <span className="rounded-full bg-gblue/10 px-2.5 py-1 text-xs font-medium capitalize text-gblue">
-                  {activeUser.role}
-                </span>
-              </p>
-              <div role="none" className="px-2 pb-2">
-                <ThemeToggle />
-              </div>
-              {[
-                ["View profile", "/profile"],
-                ["Settings", "/settings"],
-                ["Visit public site", "/"],
-              ].map(([label, href]) => (
-                <Link
-                  role="menuitem"
-                  key={href}
-                  href={href}
-                  onClick={() => setMenu(false)}
-                  className="block rounded-xl px-3 py-2 text-sm hover:bg-wash"
-                >
-                  {label}
-                </Link>
-              ))}
-              <button
-                role="menuitem"
-                onClick={logout}
-                className="w-full rounded-xl px-3 py-2 text-left text-sm text-gred hover:bg-gred/10"
-              >
-                Log out
-              </button>
-            </div>
-          )}
-        </div>
-      </header>
+      <MemberHeader
+        user={activeUser}
+        notices={notices}
+        onMarkAllRead={markAllRead}
+        onToggleSidebar={toggleSidebar}
+        sidebarToggleRef={drawerToggleRef}
+        onSearch={openSearch}
+        onLogout={logout}
+      />
+      <MemberSearch open={searchOpen} onClose={closeSearch} role={activeUser.role} />
       <aside
-        className={`fixed bottom-0 left-0 top-16 z-30 hidden flex-col border-r border-border bg-card transition-[width] duration-200 md:flex ${collapsed ? "w-[76px]" : "w-64"}`}
+        className={`fixed bottom-0 left-0 top-20 z-30 hidden flex-col border-r border-border border-t-[3px] border-t-gblue bg-card transition-[width] duration-200 md:flex ${collapsed ? "w-[72px]" : "w-[240px]"}`}
       >
         <button
           className="mx-4 mt-4 self-end rounded-lg px-2 py-1 text-mute hover:bg-wash"
@@ -312,44 +328,51 @@ export default function MemberShell({
           }}
           aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
         >
-          {collapsed ? (<PanelLeftOpen aria-hidden="true" className="size-4" />) : (<PanelLeftClose aria-hidden="true" className="size-4" />)}
+          {collapsed ? (
+            <PanelLeftOpen aria-hidden="true" className="size-4" />
+          ) : (
+            <PanelLeftClose aria-hidden="true" className="size-4" />
+          )}
         </button>
         {nav}
-        <div className="border-t border-border p-4">
-          <div className="flex items-center gap-2">
-            {activeUser.photoURL ? (
-              <Image
-                src={activeUser.photoURL}
-                alt=""
-                width={36}
-                height={36}
-                unoptimized
-                className="size-9 rounded-full object-cover"
-              />
+        <div className="border-t border-border p-3">
+          <div
+            className={`rounded-2xl bg-wash p-2.5 ${collapsed ? "flex flex-col items-center gap-2" : ""}`}
+          >
+            <div className={`flex min-w-0 items-center ${collapsed ? "justify-center" : "gap-2.5"}`}>
+              <Avatar user={activeUser} size={40} />
+              {!collapsed && (
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold text-ink">
+                    {activeUser.name}
+                  </span>
+                  <span className="block truncate text-xs capitalize text-mute">
+                    {activeUser.role}
+                  </span>
+                </span>
+              )}
+            </div>
+            {collapsed ? (
+              <button
+                type="button"
+                onClick={logout}
+                aria-label="Log out"
+                title="Log out"
+                className="grid size-9 place-items-center rounded-xl text-mute hover:bg-card hover:text-gred"
+              >
+                <LogOut aria-hidden="true" className="size-4" />
+              </button>
             ) : (
-              <span className="grid size-9 place-items-center rounded-full bg-gblue/10 font-semibold text-gblue">
-                {initials}
-              </span>
-            )}
-            {!collapsed && (
-              <span className="min-w-0">
-                <span className="block truncate text-sm font-medium">
-                  {activeUser.name}
-                </span>
-                <span className="block text-xs capitalize text-mute">
-                  {activeUser.role}
-                </span>
-              </span>
+              <button
+                type="button"
+                onClick={logout}
+                className="mt-2 flex w-full items-center gap-2 rounded-xl px-1 py-1 text-left text-xs font-medium text-mute hover:text-gred"
+              >
+                <LogOut aria-hidden="true" className="size-3.5" />
+                Log out
+              </button>
             )}
           </div>
-          {!collapsed && (
-            <button
-              onClick={logout}
-              className="mt-3 w-full text-left text-sm text-mute hover:text-gred"
-            >
-              Log out
-            </button>
-          )}
         </div>
       </aside>
       {drawer && (
@@ -395,7 +418,7 @@ export default function MemberShell({
       )}
       <main
         id="main"
-        className={`min-w-0 px-4 py-6 sm:px-6 md:px-8 ${collapsed ? "md:ml-[76px]" : "md:ml-64"}`}
+        className={`min-w-0 px-4 py-6 sm:px-6 md:px-8 ${collapsed ? "md:ml-[72px]" : "md:ml-[240px]"}`}
       >
         <div className="mx-auto max-w-6xl">
           <MemberContext.Provider value={activeUser}>

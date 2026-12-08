@@ -6,7 +6,8 @@ import type { TeamGroup } from "@/lib/team";
 
 export const metadata: Metadata = { title: "Team" };
 const groups: { id: string; members: TeamGroup[]; label: string }[] = [
-  { id: "president-faculty", members: ["lead"], label: "President & Faculty" },
+  { id: "president", members: ["lead"], label: "President" },
+  { id: "faculty", members: ["faculty"], label: "Faculty" },
   { id: "core", members: ["core"], label: "Core team" },
   { id: "volunteers", members: ["volunteer", "alumni"], label: "Volunteers" },
 ];
@@ -35,7 +36,10 @@ export default async function TeamPage() {
               </h2>
               <ul className="grid grid-cols-2 items-start justify-items-center gap-x-3 gap-y-10 sm:gap-x-6 sm:gap-y-14 lg:grid-cols-3 lg:gap-x-5">
                 {group.map((member, index) => (
-                  <li key={member.id} className="w-full max-w-[336px] text-center">
+                  <li
+                    key={member.id}
+                    className="w-full max-w-[336px] text-center"
+                  >
                     <TeamCard
                       name={member.name}
                       role={member.titleRole}

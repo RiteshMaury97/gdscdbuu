@@ -19,6 +19,9 @@ export type ServerEnvName =
   | "GMAIL_USER"
   | "GMAIL_APP_PASSWORD"
   | "NEWSLETTER_SECRET"
+  | "GOOGLE_FONTS_API_KEY"
+  | "NEXT_PUBLIC_SITE_URL"
+  | "NODE_ENV"
   | "MAIL_FROM_NAME"
   | "MAIL_REPLY_TO"
   | "CRON_SECRET";

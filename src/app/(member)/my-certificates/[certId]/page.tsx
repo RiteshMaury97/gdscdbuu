@@ -7,6 +7,23 @@ import type { IssuedCertificate } from "@/lib/certificates/types";
 
 export const metadata: Metadata = { title: "Certificate details" };
 
+function serializeFirestoreValue(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(serializeFirestoreValue);
+  if (value && typeof value === "object") {
+    const timestamp = value as { toDate?: () => Date };
+    if (typeof timestamp.toDate === "function")
+      return timestamp.toDate().toISOString();
+    if (value instanceof Date) return value.toISOString();
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [
+        key,
+        serializeFirestoreValue(item),
+      ]),
+    );
+  }
+  return value;
+}
+
 export default async function MyCertificatePage({
   params,
 }: {
@@ -47,11 +64,11 @@ export default async function MyCertificatePage({
   }
   const data = certificate.data() ?? {};
   if (data.recipientUid !== user.uid) notFound();
-  const memberCertificate = { ...data };
+  const memberCertificate = serializeFirestoreValue(data) as Record<
+    string,
+    unknown
+  >;
   delete memberCertificate.issuedBy;
-  const createdAt = (
-    memberCertificate.createdAt as { toDate?: () => Date } | undefined
-  )?.toDate?.();
   return (
     <CertificateView
       id={certId}
@@ -59,7 +76,6 @@ export default async function MyCertificatePage({
         {
           ...memberCertificate,
           certId: certificate.id,
-          ...(createdAt ? { createdAt: createdAt.toISOString() } : {}),
         } as IssuedCertificate
       }
     />

@@ -73,14 +73,27 @@ export default function TeamManager({
   const [message, setMessage] = useState("");
   async function save() {
     if (!form) return;
+    if (!form.name.trim() || !form.titleRole.trim()) {
+      setMessage("Enter both a profile name and team title before saving.");
+      return;
+    }
     setBusy(true);
     setMessage("");
     try {
-      await saveTeamEntry({
+      const result = await saveTeamEntry({
         ...form,
-        group: form.group as "lead" | "core" | "volunteer" | "alumni",
+        group: form.group as
+          | "lead"
+          | "faculty"
+          | "core"
+          | "volunteer"
+          | "alumni",
         photo: form.photo ?? undefined,
       });
+      if (!result.success) {
+        setMessage(result.error);
+        return;
+      }
       setMessage("Team entry saved.");
       location.reload();
     } catch (e) {
@@ -273,7 +286,9 @@ export default function TeamManager({
                     setForm({
                       ...form,
                       uid: ev.target.value,
-                      ...(m && !form.name ? { name: m.name } : {}),
+                      ...(m && !form.name
+                        ? { name: m.name, slug: slugifyTeamName(m.name) }
+                        : {}),
                     });
                   }}
                   className="mt-1 block w-full rounded-lg border border-border px-3 py-2"
@@ -290,13 +305,12 @@ export default function TeamManager({
                 Display name
                 <input
                   value={form.name}
+                  required
                   onChange={(e) =>
                     setForm({
                       ...form,
                       name: e.target.value,
-                      slug: form.id
-                        ? form.slug
-                        : slugifyTeamName(e.target.value),
+                      slug: slugifyTeamName(e.target.value),
                     })
                   }
                   className="mt-1 block w-full rounded-lg border border-border px-3 py-2"
@@ -306,6 +320,7 @@ export default function TeamManager({
                 Team title
                 <input
                   value={form.titleRole}
+                  required
                   onChange={(e) =>
                     setForm({ ...form, titleRole: e.target.value })
                   }
@@ -319,7 +334,8 @@ export default function TeamManager({
                   onChange={(e) => setForm({ ...form, group: e.target.value })}
                   className="mt-1 block w-full rounded-lg border border-border px-3 py-2"
                 >
-                  <option value="lead">President & Faculty</option>
+                  <option value="lead">President</option>
+                  <option value="faculty">Faculty</option>
                   <option value="core">Core team</option>
                   <option value="volunteer">Volunteers</option>
                   <option value="alumni">Alumni</option>
@@ -329,9 +345,7 @@ export default function TeamManager({
                 Profile slug
                 <input
                   value={form.slug || slugifyTeamName(form.name)}
-                  onChange={(e) =>
-                    setForm({ ...form, slug: slugifyTeamName(e.target.value) })
-                  }
+                  readOnly
                   onBlur={async (e) => {
                     const clean = slugifyTeamName(e.target.value);
                     if (!clean) return;
@@ -340,7 +354,7 @@ export default function TeamManager({
                       setMessage(
                         result.available
                           ? "Profile URL is available."
-                          : "That profile URL is already used.",
+                          : "A number will be added to make the profile URL unique.",
                       );
                     } catch (error) {
                       setMessage(
@@ -350,8 +364,11 @@ export default function TeamManager({
                       );
                     }
                   }}
-                  className="mt-1 block w-full rounded-lg border border-border px-3 py-2"
+                  className="mt-1 block w-full rounded-lg border border-border bg-wash px-3 py-2"
                 />
+                <span className="mt-1 block text-xs text-mute">
+                  Generated from the profile name. A number is added if needed.
+                </span>
               </label>
               <label className="text-sm">
                 Circle color

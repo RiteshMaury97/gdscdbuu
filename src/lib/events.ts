@@ -23,7 +23,7 @@ export type EventRecord = {
   counts?: { registered: number; waitlisted: number; attended: number };
   registration?: {
     open: boolean;
-    capacity?: number;
+    capacity?: number | null;
     waitlist: boolean;
     requireApproval: boolean;
     closesAt?: string;

@@ -52,7 +52,11 @@ export async function saveEvent(form: FormData) {
     .map((tag) => tag.trim())
     .filter(Boolean)
     .slice(0, 8);
-  const capacity = Number(read(form, "capacity")) || undefined;
+  const capacityValue = read(form, "capacity");
+  const capacity = capacityValue ? Number(capacityValue) : null;
+  if (capacity !== null && (!Number.isSafeInteger(capacity) || capacity < 1)) {
+    throw new Error("Capacity must be a positive whole number.");
+  }
   const existing = id ? await db.collection("events").doc(id).get() : null;
   const data = {
     title,

@@ -17,17 +17,48 @@ const links = [
   ["/team", "Team"],
 ];
 
-type InitialUser = { uid: string; name?: string; email?: string; picture?: string } | null;
-export default function Navbar({ initialUser = null }: { initialUser?: InitialUser }) {
+type InitialUser = {
+  uid: string;
+  name?: string;
+  email?: string;
+  picture?: string;
+} | null;
+export default function Navbar({
+  initialUser = null,
+}: {
+  initialUser?: InitialUser;
+}) {
   const path = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [profileMenu, setProfileMenu] = useState(false);
-  const [user, setUser] = useState<{ uid: string; displayName: string | null; email: string | null; photoURL: string | null } | null>(initialUser ? { uid: initialUser.uid, displayName: initialUser.name ?? null, email: initialUser.email ?? null, photoURL: initialUser.picture ?? null } : null);
+  const [user, setUser] = useState<{
+    uid: string;
+    displayName: string | null;
+    email: string | null;
+    photoURL: string | null;
+  } | null>(
+    initialUser
+      ? {
+          uid: initialUser.uid,
+          displayName: initialUser.name ?? null,
+          email: initialUser.email ?? null,
+          photoURL: initialUser.picture ?? null,
+        }
+      : null,
+  );
 
   useEffect(() => {
     if (!isFirebaseConfigured) return;
-    return onAuthStateChanged(auth, (firebaseUser) => { if (firebaseUser) setUser({ uid: firebaseUser.uid, displayName: firebaseUser.displayName, email: firebaseUser.email, photoURL: firebaseUser.photoURL }); });
+    return onAuthStateChanged(auth, (firebaseUser) => {
+      if (firebaseUser)
+        setUser({
+          uid: firebaseUser.uid,
+          displayName: firebaseUser.displayName,
+          email: firebaseUser.email,
+          photoURL: firebaseUser.photoURL,
+        });
+    });
   }, []);
 
   async function logOut() {
@@ -69,10 +100,17 @@ export default function Navbar({ initialUser = null }: { initialUser?: InitialUs
           ))}
           {user ? (
             <li>
-              <Link href="/dashboard" className="rounded-full px-4 py-2 text-sm font-medium text-gblue hover:bg-gblue/10">Dashboard</Link>
+              <Link
+                href="/dashboard"
+                className="rounded-full px-4 py-2 text-sm font-medium text-gblue hover:bg-gblue/10"
+              >
+                Dashboard
+              </Link>
             </li>
           ) : null}
-          <li><ThemeToggle /></li>
+          <li>
+            <ThemeToggle />
+          </li>
           {user ? (
             <li className="relative ml-2">
               <button
@@ -105,6 +143,12 @@ export default function Navbar({ initialUser = null }: { initialUser?: InitialUs
                   >
                     Dashboard
                   </Link>
+                  <Link href="/forgot-password" onClick={() => setProfileMenu(false)} className="block rounded-xl px-3 py-2 text-sm hover:bg-wash">
+                    Reset password
+                  </Link>
+                  <Link href="/register" onClick={() => setProfileMenu(false)} className="block rounded-xl px-3 py-2 text-sm hover:bg-wash">
+                    Register another account
+                  </Link>
                   <button
                     type="button"
                     onClick={logOut}
@@ -116,14 +160,24 @@ export default function Navbar({ initialUser = null }: { initialUser?: InitialUs
               )}
             </li>
           ) : (
-            <li>
-              <Link
-                href="/login"
-                className="ml-2 rounded-full bg-gblue px-5 py-2 text-sm font-medium text-on-blue hover:bg-gblue/90"
-              >
-                Log in
-              </Link>
-            </li>
+            <>
+              <li>
+                <Link
+                  href="/register"
+                  className={`rounded-full px-4 py-2 text-sm transition-colors hover:bg-wash ${path === "/register" ? "font-medium text-gblue" : "text-mute"}`}
+                >
+                  Register
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/login"
+                  className="ml-1 rounded-full bg-gblue px-5 py-2 text-sm font-medium text-on-blue hover:bg-gblue/90"
+                >
+                  Log in
+                </Link>
+              </li>
+            </>
           )}
         </ul>
         <button
@@ -141,7 +195,16 @@ export default function Navbar({ initialUser = null }: { initialUser?: InitialUs
         <ul className="border-t border-line px-5 pb-4 md:hidden">
           {[
             ...links,
-            [user ? "/dashboard" : "/login", user ? "Dashboard" : "Log in"],
+            ...(user
+              ? [
+                  ["/dashboard", "Dashboard"],
+                  ["/forgot-password", "Reset password"],
+                  ["/register", "Register another account"],
+                ]
+              : [
+                  ["/register", "Register"],
+                  ["/login", "Log in"],
+                ]),
           ].map(([href, label]) => (
             <li key={href}>
               <Link
@@ -164,7 +227,9 @@ export default function Navbar({ initialUser = null }: { initialUser?: InitialUs
               </button>
             </li>
           )}
-          <li className="pt-3"><ThemeToggle /></li>
+          <li className="pt-3">
+            <ThemeToggle />
+          </li>
         </ul>
       )}
     </header>

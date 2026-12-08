@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server";
+import { getAuth } from "firebase-admin/auth";
 import {
   createSessionCookie,
+  getAdminFirestore,
   SESSION_COOKIE,
   SESSION_MAX_AGE,
 } from "@/lib/auth/server";
+import { isSuperadmin } from "@/lib/admin-access";
 
 export const runtime = "nodejs";
 export async function POST(request: Request) {
@@ -15,6 +18,24 @@ export async function POST(request: Request) {
       { status: 401 },
     );
   try {
+    const db = getAdminFirestore();
+    const decoded = await getAuth().verifyIdToken(token);
+    const profile = await db.doc(`users/${decoded.uid}`).get();
+    if (!profile.exists && !isSuperadmin(decoded.uid)) {
+      return NextResponse.json(
+        {
+          error:
+            "No GDG DBUU account was found. Please create an account first, then log in.",
+        },
+        { status: 403 },
+      );
+    }
+    if (profile.data()?.status === "suspended") {
+      return NextResponse.json(
+        { error: "This account is suspended." },
+        { status: 403 },
+      );
+    }
     const cookie = await createSessionCookie(token);
     const response = NextResponse.json({ ok: true });
     response.cookies.set(SESSION_COOKIE, cookie, {

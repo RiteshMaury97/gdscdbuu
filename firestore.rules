@@ -131,7 +131,7 @@ service cloud.firestore {
           || request.resource.data.email == resource.data.email)
         && (!('photoURL' in resource.data)
           || request.resource.data.photoURL == resource.data.photoURL)
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'status', 'suspendedReason', 'suspendedAt', 'suspendedBy', 'eventsAttended', 'certificates', 'lastActiveAt', 'source']);
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'status', 'suspendedReason', 'suspendedAt', 'suspendedBy', 'eventsAttended', 'certificates', 'lastActiveAt', 'source']));
       allow delete: if signedInAs(uid);
     }
 
@@ -207,16 +207,21 @@ service cloud.firestore {
     }
 
     match /certificates/{certId} {
-      allow get: if true;
-      allow list: if certificateStaff();
-      allow create: if certificateStaff()
-        && request.resource.data.certId == certId
-        && request.resource.data.status == 'valid'
-        && request.resource.data.issuedBy == request.auth.uid;
+      allow get: if certificateStaff()
+        || (resource.data.keys().hasAny(['recipientUid']) && signedInAs(resource.data.recipientUid))
+        || (resource.data.keys().hasAny(['recipient']) && signedInAs(resource.data.recipient.uid));
+      allow list: if certificateStaff()
+        || (resource.data.keys().hasAny(['recipientUid']) && signedInAs(resource.data.recipientUid));
+      // Issuance and scan-stat mutations go through server code with Admin SDK.
+      allow create: if false;
       allow update: if certificateStaff()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'imageUrl'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'imageUrl', 'image', 'revokedAt', 'revokedBy', 'revokeReason', 'token', 'replacedBy'])
         && (request.resource.data.status == resource.data.status || request.resource.data.status == 'revoked');
       allow delete: if false;
+      match /scans/{scanId} {
+        allow read: if certificateStaff();
+        allow write: if false;
+      }
     }
 
     match /counters/{counterId} {

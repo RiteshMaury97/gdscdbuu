@@ -13,9 +13,11 @@ const choices: { value: ThemeChoice; label: string }[] = [
 export default function ThemeToggle({
   variant = "menu",
   onChange,
+  compact = false,
 }: {
   variant?: "menu" | "radio";
   onChange?: (theme: ThemeChoice) => void;
+  compact?: boolean;
 }) {
   const { theme, mounted, setTheme } = useTheme();
   const [open, setOpen] = useState(false);
@@ -44,20 +46,22 @@ export default function ThemeToggle({
 
   if (variant === "radio") {
     return (
-      <fieldset className="mt-5">
-        <legend className="font-medium">Appearance</legend>
-        <p className="mt-1 text-sm text-mute">
-          Choose how the website looks on this device.
-        </p>
+      <fieldset className={compact ? "" : "mt-5"}>
+        {!compact && <legend className="font-medium">Appearance</legend>}
+        {!compact && (
+          <p className="mt-1 text-sm text-mute">
+            Choose how the website looks on this device.
+          </p>
+        )}
         <div
           role="radiogroup"
           aria-label="Theme"
-          className="mt-3 flex flex-wrap gap-3"
+          className={`${compact ? "" : "mt-3"} grid grid-cols-1 gap-3 sm:grid-cols-3`}
         >
           {choices.map((choice) => (
             <label
               key={choice.value}
-              className="flex cursor-pointer items-center gap-2 rounded-xl border border-line bg-card px-4 py-3"
+              className={`flex cursor-pointer items-center gap-2 rounded-xl border border-line bg-card px-4 py-3 ${compact ? "min-h-14" : ""}`}
             >
               <input
                 type="radio"
@@ -73,7 +77,7 @@ export default function ThemeToggle({
         </div>
         <p
           role={error ? "status" : undefined}
-          className="mt-2 min-h-5 text-sm text-gred"
+          className={`${compact ? "mt-1" : "mt-2"} min-h-5 text-sm text-gred`}
         >
           {error
             ? "Theme changed here, but could not sync it to your account."
@@ -111,7 +115,7 @@ export default function ThemeToggle({
           onKeyDown={(event) => {
             if (event.key === "Escape") {
               setOpen(false);
-            trigger.current?.focus();
+              trigger.current?.focus();
               return;
             }
             if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
@@ -140,7 +144,9 @@ export default function ThemeToggle({
               className="block w-full rounded-lg px-3 py-2 text-left text-sm text-ink hover:bg-wash"
             >
               {choice.label}
-              {mounted && theme === choice.value && ( <Check aria-hidden="true" className="ml-2 inline size-4" /> )}
+              {mounted && theme === choice.value && (
+                <Check aria-hidden="true" className="ml-2 inline size-4" />
+              )}
             </button>
           ))}
         </div>

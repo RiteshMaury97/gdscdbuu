@@ -11,9 +11,10 @@ import {
 
 const groupOrder: Record<TeamGroup, number> = {
   lead: 0,
-  core: 1,
-  volunteer: 2,
-  alumni: 2,
+  faculty: 1,
+  core: 2,
+  volunteer: 3,
+  alumni: 3,
 };
 
 export const getPublicTeamMembers = cache(async (): Promise<TeamMember[]> => {

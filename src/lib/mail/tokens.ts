@@ -7,7 +7,7 @@ import {
 } from "node:crypto";
 import { serverEnv } from "@/lib/env";
 
-export type MailTokenPurpose = "confirm" | "unsubscribe";
+export type MailTokenPurpose = "confirm" | "unsubscribe" | "password-reset";
 type Payload = {
   purpose: MailTokenPurpose;
   emailHash: string;

@@ -24,6 +24,13 @@ export type CertificateField = {
   autoFit: boolean;
   locked: boolean;
   zIndex: number;
+  qrErrorCorrection?: "L" | "M" | "Q" | "H";
+  qrForeground?: string;
+  qrTransparent?: boolean;
+  qrRadius?: number;
+  qrCaption?: boolean;
+  qrPrintCertId?: boolean;
+  qrBracketsLogo?: boolean;
 };
 
 export type CertificateTemplate = {
@@ -38,6 +45,7 @@ export type CertificateTemplate = {
   createdBy: string;
   issuer?: string;
   customFonts?: { family: string; url: string; storedImage?: StoredImage }[];
+  publicFields?: string[];
 };
 
 export type IssuedCertificate = {
@@ -58,6 +66,44 @@ export type IssuedCertificate = {
   imageUrl?: string;
   image?: StoredImage;
   createdAt?: unknown;
+  token?: string;
+  recipient?: {
+    uid?: string;
+    name: string;
+    email?: string;
+    enrollmentNo?: string;
+    course?: string;
+    branch?: string;
+    year?: number;
+    college: string;
+  };
+  eventRecord?: {
+    id?: string;
+    title: string;
+    type?: string;
+    date: string;
+    endDate?: string;
+    venue?: string;
+    organizer: string;
+  };
+  achievement?: string;
+  issuerRecord?: { name: string; designation: string };
+  issuedAt?: unknown;
+  templateSnapshot?: {
+    imageUrl: string;
+    image?: StoredImage;
+    width: number;
+    height: number;
+    fields: CertificateField[];
+  };
+  publicFields?: string[];
+  stats?: { scans: number; lastScannedAt?: unknown };
+  version?: number;
+  revokedAt?: unknown;
+  revokedBy?: string;
+  revokeReason?: string;
+  supersedes?: string;
+  replacedBy?: string;
 };
 
 export type CertificateValues = Record<string, string>;
@@ -104,6 +150,27 @@ export function createTextField(
     autoFit: true,
     locked: false,
     zIndex: index + 1,
+  };
+}
+
+export function createQrField(index = 0): CertificateField {
+  return {
+    ...createTextField("", index),
+    id: `qr-${Date.now()}-${index}`,
+    type: "qr",
+    x: 44,
+    y: 76,
+    w: 12,
+    h: 12,
+    fontSize: 12,
+    fontWeight: 500,
+    qrErrorCorrection: "Q",
+    qrForeground: "#202124",
+    qrTransparent: false,
+    qrRadius: 4,
+    qrCaption: true,
+    qrPrintCertId: true,
+    qrBracketsLogo: false,
   };
 }
 import type { StoredImage } from "@/lib/imagekit/types";

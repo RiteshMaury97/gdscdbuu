@@ -12,7 +12,7 @@ export default async function SettingsPage() {
     user.profile.createdAt as { toDate?: () => Date } | undefined
   )?.toDate?.();
   return (
-    <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+    <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:py-10">
       <h1 className="text-3xl font-semibold text-ink">Settings</h1>
       <p className="mt-2 text-mute">
         Manage your member preferences and account details.

@@ -207,7 +207,7 @@ type TeamSaveInput = {
   uid?: string;
   name: string;
   titleRole: string;
-  group: "lead" | "core" | "volunteer" | "alumni";
+  group: "lead" | "faculty" | "core" | "volunteer" | "alumni";
   bio: string;
   photo?: {
     url: string;
@@ -234,36 +234,84 @@ export async function checkTeamSlug(slug: string, id?: string) {
   await staff();
   const clean = slugifyTeamName(slug);
   if (!clean) return { available: false };
-  const matches = await db()
-    .collection("teamMembers")
-    .where("slug", "==", clean)
-    .limit(2)
-    .get();
-  return { available: matches.docs.every((doc) => doc.id === id) };
+  const firestore = db();
+  const [matches, reservation] = await Promise.all([
+    firestore
+      .collection("teamMembers")
+      .where("slug", "==", clean)
+      .limit(2)
+      .get(),
+    firestore.collection("teamSlugIndex").doc(clean).get(),
+  ]);
+  const reservedBy = reservation.data()?.teamMemberId;
+  return {
+    available:
+      matches.docs.every((doc) => doc.id === id) &&
+      (!reservedBy || reservedBy === id),
+  };
 }
 export async function saveTeamEntry(input: TeamSaveInput) {
   const actor = await staff();
   const name = input.name.trim().slice(0, 80);
   const titleRole = input.titleRole.trim().slice(0, 80);
   const bio = input.bio.trim().slice(0, 160);
-  if (!name || !titleRole) throw new Error("Name and team role are required.");
-  const slug = slugifyTeamName(input.slug || name);
-  if (!slug) throw new Error("Enter a valid profile URL.");
-  const matches = await db()
-    .collection("teamMembers")
-    .where("slug", "==", slug)
-    .limit(2)
-    .get();
-  if (matches.docs.some((doc) => doc.id !== input.id))
-    throw new Error("That profile URL is already in use.");
+  if (!name || !titleRole)
+    return {
+      success: false as const,
+      error: "Enter both a profile name and team title before saving.",
+    };
+  const baseSlug = slugifyTeamName(input.slug || name);
+  if (!baseSlug)
+    return { success: false as const, error: "Enter a valid profile name." };
   if (
-    !(teamColors.includes(input.color as (typeof teamColors)[number]) || /^#[\da-f]{6}$/i.test(input.color)) ||
+    !(
+      teamColors.includes(input.color as (typeof teamColors)[number]) ||
+      /^#[\da-f]{6}$/i.test(input.color)
+    ) ||
     !teamLabelPositions.includes(input.labelPosition)
   )
-    throw new Error("Choose a valid card color and label position.");
+    return {
+      success: false as const,
+      error: "Choose a valid card color and label position.",
+    };
   const ref = input.id
     ? db().collection("teamMembers").doc(input.id)
     : db().collection("teamMembers").doc();
+  const before = input.id ? await ref.get() : null;
+  const oldSlug = String(before?.data()?.slug ?? "");
+  const firestore = db();
+  let slug = "";
+  for (let suffix = 1; suffix <= 10000; suffix += 1) {
+    const candidate =
+      suffix === 1 ? baseSlug : `${baseSlug.slice(0, 64)}-${suffix}`;
+    const matches = await firestore
+      .collection("teamMembers")
+      .where("slug", "==", candidate)
+      .limit(2)
+      .get();
+    if (matches.docs.some((doc) => doc.id !== ref.id)) continue;
+
+    const indexRef = firestore.collection("teamSlugIndex").doc(candidate);
+    const reserved = await firestore.runTransaction(async (transaction) => {
+      const reservation = await transaction.get(indexRef);
+      const ownerId = reservation.data()?.teamMemberId;
+      if (reservation.exists && ownerId !== ref.id) return false;
+      transaction.set(indexRef, {
+        teamMemberId: ref.id,
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+      return true;
+    });
+    if (reserved) {
+      slug = candidate;
+      break;
+    }
+  }
+  if (!slug)
+    return {
+      success: false as const,
+      error: "Could not generate an available profile URL.",
+    };
   await ref.set(
     {
       ...(input.uid ? { uid: input.uid } : {}),
@@ -299,6 +347,14 @@ export async function saveTeamEntry(input: TeamSaveInput) {
     },
     { merge: true },
   );
+  if (oldSlug && oldSlug !== slug) {
+    const oldIndex = firestore.collection("teamSlugIndex").doc(oldSlug);
+    await firestore.runTransaction(async (transaction) => {
+      const reservation = await transaction.get(oldIndex);
+      if (reservation.data()?.teamMemberId === ref.id)
+        transaction.delete(oldIndex);
+    });
+  }
   await record(
     input.id ? "team_entry_updated" : "team_entry_created",
     actor,
@@ -308,6 +364,7 @@ export async function saveTeamEntry(input: TeamSaveInput) {
   );
   revalidatePath("/team");
   revalidatePath("/admin/members/team");
+  return { success: true as const, slug };
 }
 export async function deleteTeamEntry(id: string) {
   const actor = await staff();

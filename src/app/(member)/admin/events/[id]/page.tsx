@@ -29,15 +29,45 @@ export default async function EditEventPage({
   const snap = await getAdminFirestore().collection("events").doc(id).get();
   if (!snap.exists) notFound();
   const data = snap.data()!;
+  const registration =
+    data.registration && typeof data.registration === "object"
+      ? data.registration
+      : {};
+  const venue = data.venue && typeof data.venue === "object" ? data.venue : {};
+  const online =
+    data.online && typeof data.online === "object" ? data.online : {};
   const initial = {
-    ...data,
+    title: String(data.title ?? ""),
+    slug: String(data.slug ?? ""),
+    summary: String(data.summary ?? ""),
+    description: String(data.description ?? ""),
+    type: String(data.type ?? "Workshop"),
+    tags: Array.isArray(data.tags) ? data.tags.map(String) : [],
+    color: String(data.color ?? "blue"),
     startAt: valueDate(data.startAt),
     endAt: valueDate(data.endAt),
+    timeZone: String(data.timeZone ?? "Asia/Kolkata"),
+    mode: String(data.mode ?? "offline"),
+    venue: {
+      name: String(venue.name ?? ""),
+      address: String(venue.address ?? ""),
+      mapUrl: String(venue.mapUrl ?? ""),
+    },
+    online: {
+      platform: String(online.platform ?? ""),
+      url: String(online.url ?? ""),
+    },
     cover: data.cover as StoredImage | undefined,
-    closesAt: valueDate(
-      (data.registration as { closesAt?: unknown } | undefined)?.closesAt,
-    ),
-  } as Record<string, string | boolean | StoredImage>;
+    registration: {
+      open: Boolean(registration.open),
+      waitlist: Boolean(registration.waitlist),
+      requireApproval: Boolean(registration.requireApproval),
+      capacity:
+        typeof registration.capacity === "number" ? registration.capacity : "",
+      closesAt: valueDate(registration.closesAt),
+    },
+    featured: Boolean(data.featured),
+  };
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">

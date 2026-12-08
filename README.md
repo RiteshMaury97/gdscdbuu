@@ -20,6 +20,7 @@ Import the repository in Vercel and keep the Next.js framework preset and defaul
 - `NEXT_PUBLIC_FIREBASE_PROJECT_ID`
 - `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`
 - `NEXT_PUBLIC_FIREBASE_APP_ID`
+- `NEXT_PUBLIC_SITE_URL` (canonical HTTPS URL used for certificate verification QR links)
 - `FIREBASE_ADMIN_PROJECT_ID`
 - `FIREBASE_ADMIN_CLIENT_EMAIL`
 - `FIREBASE_ADMIN_PRIVATE_KEY` (server-only; paste the private key with `\\n` line breaks)
@@ -39,7 +40,11 @@ Members can use `/settings` to manage notification, privacy and member-area pref
 
 ## Certificate admin
 
-Open `/admin/certificates`, create a template, upload a PNG, JPG or WebP background (maximum 5 MB), then add and style token fields. Issue certificates individually or upload a CSV with `name,email,enrollmentNo,course,role`. Each certificate gets a sequential ID and a public page at `/certificates/{certId}`; share `/verify/{certId}` to verify its status.
+Open `/admin/certificates`, create a template, upload a PNG, JPG or WebP background (maximum 5 MB), then add and style token fields. The issuer adds a verification QR to every newly issued certificate; CSV imports accept `name,email,enrollmentNo,course,branch,year,role,achievement`. A scanned QR opens `/verify/{certId}?k={token}`. Typing an ID at `/verify` shows validity, event, role, date and recipient initials only.
+
+When the recipient's `settings.privacy.certificatesViewableByLink` is enabled (the default), a valid QR link may show their name, college, course, branch, event title/type/date/venue, role, achievement, issuer, certificate ID, issue date/status, and masked email/enrollment number. Full email, phone, enrollment number and year are never shown publicly. Members can turn link visibility off in Settings; this leaves only initials and the minimal validity details. Certificate verification reads data through Firebase Admin server code; Firestore client reads are limited to the owner and certificate staff. QR tokens are random, URL-safe secrets stored on the certificate record and compared in constant time. Revoke a certificate from `/admin/certificates`; use **Regenerate QR** to invalidate prior QR codes and download a replacement QR image.
+
+Certificate issue/verification needs `NEXT_PUBLIC_SITE_URL` set to the canonical HTTPS site URL (localhost is allowed in development). Firebase Admin service-account values must be configured in local `.env.local` and Vercel. New certificates store a complete recipient/event/issuer record, template snapshot, public-field allowlist, token, status, scan stats and version. Existing certificate documents without tokens cannot use QR detail verification; use **Reissue** in the admin list to create a replacement with a new ID/token, or migrate them with new tokens and replace their printed QR images. Scans are stored in `certificates/{certId}/scans/{scanId}` and include only a browser family, optional country and daily HMAC-hashed IP. No composite Firestore indexes are required. The rate-limit collection `certificateVerifyLimits` writes an `expiresAt` timestamp; enabling Firestore TTL on that field lets Firebase clean up expired rate-limit documents.
 
 Uploads are authorized by `/api/imagekit-auth`; the Firebase ID token and Firestore role are checked before admin upload credentials are issued. Deletion uses the admin-only `/api/imagekit-delete` route. Media uses the `/gdg-dbuu/certificate-templates`, `/gdg-dbuu/certificate-assets`, `/gdg-dbuu/fonts`, `/gdg-dbuu/profiles`, and `/gdg-dbuu/events` folders. Add browser uploads through `FileDropzone` and `uploadToImageKit`; render with `ImageKitImage`. See the [official ImageKit Next.js guide](https://imagekit.io/docs/integration/nextjs).
 
@@ -53,7 +58,7 @@ Email delivery requires a trusted server mail integration; it is not configured 
 
 ### Member certificates
 
-Members can open **My certificates** from the signed-in member area at `/my-certificates`. The page lists certificates attached to their account and links to the full certificate, its public page and its verification page. The existing certificate image can be downloaded from the public certificate page. Certificates issued before account signup must be linked by an administrator by attaching the member UID to the certificate record; automatic email matching is not yet enabled.
+Members can open **My certificates** from the signed-in member area at `/my-certificates`. The page lists certificates attached to their account and links to their full certificate and verification page. Certificate images and their QR tokens are available to the owner and staff; public verification is through the token-aware `/verify` route. Certificates issued before account signup must be linked by an administrator by attaching the member UID to the certificate record; automatic email matching is not yet enabled.
 
 ## Firestore collections
 

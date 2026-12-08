@@ -1,23 +1,18 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  arrayUnion,
-  collection,
-  doc,
-  getDocs,
-  runTransaction,
-  serverTimestamp,
-} from "firebase/firestore";
+import { collection, doc, getDocs } from "firebase/firestore";
 import JSZip from "jszip";
 import { jsPDF } from "jspdf";
+import Image from "next/image";
 import { auth, db } from "@/lib/firebase";
 import { uploadToImageKit } from "@/lib/imagekit/upload";
 import { renderCertificate } from "@/lib/certificates/render";
 import type {
   CertificateTemplate,
+  CertificateField,
   CertificateValues,
-  IssuedCertificate,
 } from "@/lib/certificates/types";
+import { DEFAULT_CERTIFICATE_PUBLIC_FIELDS } from "@/lib/certificates/privacy";
 
 type Recipient = {
   name: string;
@@ -28,8 +23,10 @@ type Recipient = {
   role?: string;
   year?: string;
   branch?: string;
+  achievement?: string;
 };
 const COLLEGE = "Dev Bhoomi Uttarakhand University";
+type EventOption = { id: string; title: string; date: string; type?: string; venue?: string };
 function parseCsv(text: string): Recipient[] {
   const lines = text.trim().split(/\r?\n/);
   if (lines.length < 2) return [];
@@ -51,6 +48,9 @@ function parseCsv(text: string): Recipient[] {
         enrollmentNo: row.enrollmentno,
         course: row.course,
         role: row.role,
+        branch: row.branch,
+        year: row.year,
+        achievement: row.achievement,
       };
     })
     .filter((r) => r.name.length > 1);
@@ -62,6 +62,11 @@ export default function IssueForm() {
   const [role, setRole] = useState("Participant");
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [issuer, setIssuer] = useState("Chapter Lead");
+  const [issuerDesignation, setIssuerDesignation] = useState("Chapter Lead");
+  const [eventType, setEventType] = useState("Workshop");
+  const [venue, setVenue] = useState("");
+  const [eventId, setEventId] = useState("");
+  const [eventOptions, setEventOptions] = useState<EventOption[]>([]);
   const [mode, setMode] = useState<"single" | "multiple" | "csv">("single");
   const [users, setUsers] = useState<Recipient[]>([]);
   const [search, setSearch] = useState("");
@@ -78,7 +83,9 @@ export default function IssueForm() {
   const [busy, setBusy] = useState(false);
   const [, setCancel] = useState(false);
   const [completed, setCompleted] = useState(0);
+  const [previewPng, setPreviewPng] = useState("");
   const [emailOptIn, setEmailOptIn] = useState(false);
+  const [publicDetailsEnabled, setPublicDetailsEnabled] = useState(true);
   const cancelRef = useRef(false);
   useEffect(() => {
     void getDocs(collection(db, "certificateTemplates"))
@@ -107,8 +114,17 @@ export default function IssueForm() {
           .filter((u) => u.name),
       ),
     );
+    void getDocs(collection(db, "events")).then((snapshot) => {
+      setEventOptions(snapshot.docs.map((item) => {
+        const data = item.data();
+        const startAt = data.startAt as { toDate?: () => Date } | undefined;
+        const dateValue = typeof data.date === "string" ? data.date : startAt?.toDate?.().toISOString().slice(0, 10) ?? "";
+        return { id: item.id, title: String(data.title ?? ""), date: dateValue, type: String(data.type ?? data.tag ?? ""), venue: String(data.venue ?? data.place ?? "") };
+      }).filter((item) => item.title));
+    }).catch(() => undefined);
   }, []);
   const template = templates.find((t) => t.id === templateId);
+  const searchValue = typeof search === "string" ? search : "";
   const people = useMemo(
     () =>
       mode === "csv"
@@ -122,10 +138,10 @@ export default function IssueForm() {
   );
   const matches = users
     .filter((u) =>
-      `${u.name} ${u.email}`.toLowerCase().includes(search.toLowerCase()),
+      `${u.name} ${u.email}`.toLowerCase().includes(searchValue.toLowerCase()),
     )
     .slice(0, 8);
-  const previewValues: CertificateValues = {
+  const previewValues: CertificateValues = useMemo(() => ({
     name: people[0]?.name || "Your Name Here",
     college: COLLEGE,
     course: people[0]?.course ?? "Course and branch",
@@ -135,8 +151,30 @@ export default function IssueForm() {
     date,
     issuer,
     certId: `GDG-DBUU-${new Date().getFullYear()}-00001`,
-    verifyUrl: `${typeof window !== "undefined" ? window.location.origin : ""}/verify/GDG-DBUU-${new Date().getFullYear()}-00001`,
-  };
+    verifyUrl: (typeof window !== "undefined" ? window.location.origin : "https://gdgdbuu.example") + "/verify/sample?k=sample-preview-token-1234567890",
+  }), [people, event, role, date, issuer]);
+  useEffect(() => {
+    if (!template) {
+      setPreviewPng("");
+      return;
+    }
+    let current = true;
+    const qrField: CertificateField = {
+      id: "preview-verification-qr", type: "qr", x: 44, y: 78, w: 12, h: 12,
+      fontFamily: "Outfit", fontSize: 12, fontWeight: 500, italic: false, underline: false,
+      color: "#202124", align: "center", letterSpacing: 0, lineHeight: 1,
+      textTransform: "none", opacity: 1, rotation: 0, autoFit: true,
+      locked: false, zIndex: 999, qrErrorCorrection: "Q", qrForeground: "#202124",
+      qrPrintCertId: true,
+    };
+    const fields = template.fields.some((field) => field.type === "qr")
+      ? template.fields
+      : [...template.fields, qrField];
+    void renderCertificate({ ...template, fields }, previewValues)
+      .then((canvas) => { if (current) setPreviewPng(canvas.toDataURL("image/png")); })
+      .catch(() => { if (current) setPreviewPng(""); });
+    return () => { current = false; };
+  }, [template, previewValues]);
   async function issue() {
     setError("");
     setStatus("");
@@ -156,52 +194,36 @@ export default function IssueForm() {
     const zip = new JSZip();
     let issued = 0;
     let failed = 0;
+    let emailsSent = 0;
+    const emailFailures: string[] = [];
     const failures: string[] = [];
     for (const person of people) {
       if (cancelRef.current) break;
       let certId = "";
       try {
-        const counter = doc(db, "counters", "certificates");
-        await runTransaction(db, async (tx) => {
-          const counterSnap = await tx.get(counter);
-          const next = Number(counterSnap.data()?.lastNumber ?? 0) + 1;
-          certId = `GDG-DBUU-${new Date().getFullYear()}-${String(next).padStart(5, "0")}`;
-          const certRef = doc(db, "certificates", certId);
-          const certificate: IssuedCertificate = {
-            certId,
+        const issueResponse = await fetch("/api/certificates/issue", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
             templateId,
-            recipientName: person.name.trim(),
-            ...(person.uid ? { recipientUid: person.uid } : {}),
-            ...(person.email ? { recipientEmail: person.email } : {}),
-            ...(person.enrollmentNo
-              ? { enrollmentNo: person.enrollmentNo }
-              : {}),
-            ...(person.course ? { course: person.course } : {}),
-            college: COLLEGE,
-            event: event.trim(),
+            recipient: { ...person, role: person.role || role },
+            event: { id: eventId || undefined, title: event.trim(), date, type: eventType, venue },
             role: person.role || role,
-            date,
             issuer: issuer.trim(),
-            status: "valid",
-            issuedBy: current.uid,
-            createdAt: serverTimestamp(),
-          };
-          tx.set(counter, { lastNumber: next, updatedAt: serverTimestamp() });
-          tx.set(certRef, certificate);
-          if (person.uid)
-            tx.set(
-              doc(db, "users", person.uid),
-              {
-                certificates: arrayUnion({
-                  title: event.trim(),
-                  date,
-                  url: `/certificates/${encodeURIComponent(certId)}`,
-                  certId,
-                }),
-              },
-              { merge: true },
-            );
+            issuerDesignation: issuerDesignation.trim(),
+            achievement: person.achievement ?? "",
+            publicFields: publicDetailsEnabled ? DEFAULT_CERTIFICATE_PUBLIC_FIELDS : [],
+            sendEmail: emailOptIn,
+          }),
         });
+        const issuedRecord = await issueResponse.json() as { certId?: string; verifyUrl?: string; fields?: CertificateField[]; error?: string; emailStatus?: "not_requested" | "missing_address" | "sent" | "failed"; emailError?: string };
+        if (!issueResponse.ok || !issuedRecord.certId || !issuedRecord.verifyUrl)
+          throw new Error(issuedRecord.error || "Could not issue certificate.");
+        if (issuedRecord.emailStatus === "sent") emailsSent++;
+        if (issuedRecord.emailStatus === "missing_address" || issuedRecord.emailStatus === "failed") {
+          emailFailures.push(`${person.name}: ${issuedRecord.emailStatus === "missing_address" ? "no email address" : issuedRecord.emailError || "email could not be sent"}`);
+        }
+        certId = issuedRecord.certId;
         const values = {
           ...previewValues,
           name: person.name.trim(),
@@ -209,9 +231,10 @@ export default function IssueForm() {
           enrollmentNo: person.enrollmentNo ?? "",
           role: person.role || role,
           certId,
-          verifyUrl: `${window.location.origin}/verify/${encodeURIComponent(certId)}`,
+          verifyUrl: issuedRecord.verifyUrl,
         };
-        const canvas = await renderCertificate(template, values);
+        const renderTemplate = { ...template, fields: issuedRecord.fields ?? template.fields };
+        const canvas = await renderCertificate(renderTemplate, values);
         const pngUrl = canvas.toDataURL("image/png");
         const blob = await new Promise<Blob>((resolve, reject) =>
           canvas.toBlob(
@@ -267,7 +290,7 @@ export default function IssueForm() {
     }
     setBusy(false);
     setStatus(
-      `${issued} issued · ${failed} failed${cancelRef.current ? " · cancelled" : ""}${emailOptIn ? " · Email delivery is not configured yet" : ""}${failures.length ? ` — ${failures.join("; ")}` : ""}`,
+      `${issued} issued · ${failed} failed${cancelRef.current ? " · cancelled" : ""}${emailOptIn ? ` · ${emailsSent} emailed${emailFailures.length ? ` · ${emailFailures.length} email failed (${emailFailures.join("; ")})` : ""}` : ""}${failures.length ? ` — ${failures.join("; ")}` : ""}`,
     );
   }
   return (
@@ -277,6 +300,8 @@ export default function IssueForm() {
       <p className="mt-2 text-mute">
         Issue individually or import a recipient list.
       </p>
+      <p className="mt-3 rounded-xl border border-gyellow/40 bg-gyellow/10 p-3 text-sm text-mute">When link visibility is on, a scanned QR can show the recipient name, college, course, branch, event, role, achievement, issuer, certificate ID, issue date, status, and masked email/enrollment number. Recipients can turn this off in Settings.</p>
+      <label className="mt-3 flex items-start gap-2 text-sm"><input type="checkbox" checked={publicDetailsEnabled} onChange={(event) => setPublicDetailsEnabled(event.target.checked)} className="mt-1" />Allow this certificate&apos;s QR link to show the selected public details, if the recipient&apos;s privacy setting also allows it.</label>
       <div className="mt-7 grid gap-5 lg:grid-cols-[1fr_360px]">
         <div className="space-y-5 rounded-2xl border border-border bg-card p-5">
           <label className="block text-sm font-medium">
@@ -294,11 +319,14 @@ export default function IssueForm() {
             </select>
           </label>
           <div className="grid gap-3 sm:grid-cols-2">
+            <label className="text-sm sm:col-span-2">Use event details from an event record
+              <select value={eventId} onChange={(e) => { const selected = eventOptions.find((item) => item.id === e.target.value); setEventId(selected?.id ?? ""); if (selected) { setEvent(selected.title); setDate(selected.date || date); setEventType(selected.type || "Workshop"); setVenue(selected.venue || ""); } }} className="mt-1 block w-full rounded-xl border border-border p-3"><option value="">Enter event manually</option>{eventOptions.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select>
+            </label>
             <label className="text-sm">
               Event or workshop
               <input
                 value={event}
-                onChange={(e) => setEvent(e.target.value)}
+                onChange={(e) => { setEvent(e.target.value); setEventId(""); }}
                 className="mt-1 block w-full rounded-xl border border-border p-3"
               />
             </label>
@@ -310,6 +338,8 @@ export default function IssueForm() {
                 className="mt-1 block w-full rounded-xl border border-border p-3"
               />
             </label>
+            <label className="text-sm">Event type<input value={eventType} onChange={(e) => setEventType(e.target.value)} className="mt-1 block w-full rounded-xl border border-border p-3" /></label>
+            <label className="text-sm">Venue<input value={venue} onChange={(e) => setVenue(e.target.value)} className="mt-1 block w-full rounded-xl border border-border p-3" /></label>
             <label className="text-sm">
               Date
               <input
@@ -327,6 +357,7 @@ export default function IssueForm() {
                 className="mt-1 block w-full rounded-xl border border-border p-3"
               />
             </label>
+            <label className="text-sm">Issuer designation<input value={issuerDesignation} onChange={(e) => setIssuerDesignation(e.target.value)} className="mt-1 block w-full rounded-xl border border-border p-3" /></label>
           </div>
           <div className="flex flex-wrap gap-2">
             <button
@@ -353,12 +384,13 @@ export default function IssueForm() {
               <label className="block text-sm">
                 Search members or enter a name
                 <input
-                  value={search}
+                  value={searchValue}
                   onChange={(e) => {
-                    setSearch(e.target.value);
+                    const value = e.currentTarget.value;
+                    setSearch(value);
                     setRecipient((p) => ({
                       ...p,
-                      name: e.target.value,
+                      name: value,
                       uid: undefined,
                       email: undefined,
                     }));
@@ -367,7 +399,7 @@ export default function IssueForm() {
                   className="mt-1 block w-full rounded-xl border border-border p-3"
                 />
               </label>
-              {search && matches.length > 0 && (
+              {searchValue && matches.length > 0 && (
                 <ul className="mt-1 max-h-40 overflow-auto rounded-xl border border-border bg-card">
                   {matches.map((u) => (
                     <li key={u.uid}>
@@ -424,6 +456,9 @@ export default function IssueForm() {
                     className="mt-1 block w-full rounded-xl border border-border p-3"
                   />
                 </label>
+                <label className="text-sm">Branch<input value={recipient.branch ?? ""} onChange={(e) => setRecipient({ ...recipient, branch: e.target.value })} className="mt-1 block w-full rounded-xl border border-border p-3" /></label>
+                <label className="text-sm">Year<input type="number" min="1" max="8" value={recipient.year ?? ""} onChange={(e) => setRecipient({ ...recipient, year: e.target.value })} className="mt-1 block w-full rounded-xl border border-border p-3" /></label>
+                <label className="text-sm sm:col-span-2">Achievement<input value={recipient.achievement ?? ""} onChange={(e) => setRecipient({ ...recipient, achievement: e.target.value })} placeholder="Optional, e.g. 1st place" className="mt-1 block w-full rounded-xl border border-border p-3" /></label>
               </div>
             </div>
           ) : mode === "multiple" ? (
@@ -431,8 +466,8 @@ export default function IssueForm() {
               <label className="block text-sm">
                 Search members
                 <input
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
+                  value={searchValue}
+                  onChange={(e) => setSearch(e.currentTarget.value ?? "")}
                   placeholder="Name or email"
                   className="mt-1 block w-full rounded-xl border border-border p-3"
                 />
@@ -467,7 +502,7 @@ export default function IssueForm() {
                     (u) =>
                       `${u.name} ${u.email}`
                         .toLowerCase()
-                        .includes(search.toLowerCase()) &&
+                        .includes(searchValue.toLowerCase()) &&
                       (!yearFilter || u.year === yearFilter) &&
                       (!branchFilter ||
                         u.branch
@@ -527,7 +562,7 @@ export default function IssueForm() {
                       setError(
                         rows.length
                           ? ""
-                          : "No valid name rows found. Expected columns: name,email,enrollmentNo,course,role.",
+                          : "No valid name rows found. Expected columns: name,email,enrollmentNo,course,branch,year,role,achievement.",
                       );
                     }
                   }}
@@ -619,6 +654,7 @@ export default function IssueForm() {
         <aside className="h-fit rounded-2xl border border-border bg-wash p-4">
           <h2 className="font-semibold">Preview · first recipient</h2>
           {template && (
+            <>
             <div
               className="relative mt-3 overflow-hidden rounded-xl bg-certificate"
               style={{
@@ -627,40 +663,10 @@ export default function IssueForm() {
                 backgroundSize: "100% 100%",
               }}
             >
-              {template.fields.map(
-                (f) =>
-                  f.type === "text" && (
-                    <span
-                      key={f.id}
-                      className="absolute flex items-center overflow-hidden"
-                      style={{
-                        left: `${f.x}%`,
-                        top: `${f.y}%`,
-                        width: `${f.w}%`,
-                        height: `${f.h}%`,
-                        fontSize: `clamp(8px, ${(f.fontSize / template.width) * 100}cqw, 64px)`,
-                        fontFamily: f.fontFamily,
-                        color: f.color,
-                        fontWeight: f.fontWeight,
-                        textAlign: f.align,
-                        justifyContent:
-                          f.align === "left"
-                            ? "flex-start"
-                            : f.align === "right"
-                              ? "flex-end"
-                              : "center",
-                        transform: `rotate(${f.rotation}deg)`,
-                        opacity: f.opacity,
-                      }}
-                    >
-                      {(f.token ?? "").replace(
-                        /\{\{\s*([\w]+)\s*\}\}/g,
-                        (_, k: string) => previewValues[k] ?? "",
-                      )}
-                    </span>
-                  ),
-              )}
+              {previewPng ? <Image unoptimized width={template.width} height={template.height} src={previewPng} alt="Certificate preview with scannable verification QR" className="absolute inset-0 z-[1000] h-full w-full object-fill" /> : <p role="status" className="absolute inset-0 grid place-items-center p-4 text-center text-sm text-mute">Rendering preview with a scannable sample QR…</p>}
             </div>
+            <a href={previewValues.verifyUrl} target="_blank" rel="noreferrer" className="mt-2 inline-block text-sm text-gblue underline">Test scan</a>
+            </>
           )}
           {!template && (
             <p className="mt-3 text-sm text-mute">

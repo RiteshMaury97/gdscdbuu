@@ -208,7 +208,7 @@ export function SubscriberAdmin({
         ))}
       </div>
       <div className="mt-8 flex gap-2 border-b border-line">
-        {["Subscribers", "Campaigns", "Settings"].map((item) => (
+        {["Subscribers", "Campaigns"].map((item) => (
           <button
             key={item}
             onClick={() => setTab(item)}
@@ -480,23 +480,6 @@ export function SubscriberAdmin({
             Campaign scheduling and batch delivery are not enabled in this
             workspace yet.
           </p>
-        </section>
-      )}
-      {tab === "Settings" && (
-        <section className={`${card} mt-5`}>
-          <h2 className="text-lg font-semibold text-ink">
-            Mail delivery settings
-          </h2>
-          <p className="mt-2 text-sm text-mute">
-            Configured through server environment and Firestore mail settings.
-            Current daily cap: {stats.limit}; sent today: {stats.sent}.
-          </p>
-          <div className="mt-4 rounded-xl bg-wash p-4 text-sm leading-6 text-mute">
-            SMTP credentials are server-only. Set GMAIL_USER,
-            GMAIL_APP_PASSWORD, NEWSLETTER_SECRET and NEXT_PUBLIC_SITE_URL in
-            local and Vercel environments. Use a dedicated club account and only
-            send to opted-in subscribers.
-          </div>
         </section>
       )}
     </main>

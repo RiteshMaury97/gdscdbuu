@@ -89,7 +89,7 @@
   --color-chart-3: var(--gyellow);
   --color-chart-4: var(--ggreen);
   --color-chart-5: var(--chart-5);
-  --font-sans: var(--font-outfit), system-ui, sans-serif;
+  --font-sans: Outfit, "Segoe UI", Arial, sans-serif;
 }
 
 html {

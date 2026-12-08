@@ -38,6 +38,12 @@ function classify(error: unknown): MailSendError {
   const code = Number(e?.responseCode ?? 0);
   const text =
     `${e?.code ?? ""} ${e?.response ?? ""} ${e?.message ?? ""}`.toLowerCase();
+  if (/not configured|gmail_user|gmail_app_password/.test(text))
+    return new MailSendError(
+      "Email delivery is not configured. Set GMAIL_USER and GMAIL_APP_PASSWORD on the server.",
+      "unknown",
+      true,
+    );
   if (code === 535 || /auth|credentials|username and password/.test(text))
     return new MailSendError(
       "Gmail rejected the login. Check the app password and that 2-Step Verification is on.",
