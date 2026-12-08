@@ -18,12 +18,7 @@ import MemberHeader from "@/components/MemberHeader";
 import MemberSearch from "./MemberSearch";
 import type { Notice } from "@/components/NotificationsMenu";
 import { Avatar } from "@/components/UserMenu";
-import {
-  LogOut,
-  PanelLeftClose,
-  PanelLeftOpen,
-  X,
-} from "lucide-react";
+import { LogOut, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 
 type User = {
   uid: string;
@@ -44,6 +39,7 @@ export default function MemberShell({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const isAdminPath = pathname.startsWith("/admin");
   const router = useRouter();
   const [drawer, setDrawer] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
@@ -88,7 +84,7 @@ export default function MemberShell({
           ...current,
           name: firebaseUser.displayName || current.name,
           email: firebaseUser.email || current.email,
-          photoURL: firebaseUser.photoURL || current.photoURL,
+          photoURL: current.photoURL || firebaseUser.photoURL || "",
         }));
       }),
     [],
@@ -135,10 +131,14 @@ export default function MemberShell({
         }
         let readIds: string[] = [];
         try {
-          const saved = localStorage.getItem(`gdg-notifications-read-${user.uid}`);
+          const saved = localStorage.getItem(
+            `gdg-notifications-read-${user.uid}`,
+          );
           const parsed: unknown = saved ? JSON.parse(saved) : [];
           if (Array.isArray(parsed))
-            readIds = parsed.filter((value): value is string => typeof value === "string");
+            readIds = parsed.filter(
+              (value): value is string => typeof value === "string",
+            );
         } catch {
           /* Notification read state is a local display preference. */
         }
@@ -151,7 +151,9 @@ export default function MemberShell({
               Boolean(certificate && typeof certificate === "object"),
             )
             .map((certificate, index) => {
-              const certId = String(certificate.certId ?? `certificate-${index}`);
+              const certId = String(
+                certificate.certId ?? `certificate-${index}`,
+              );
               const title = String(certificate.title ?? "a certificate");
               const date = String(certificate.date ?? "");
               return {
@@ -308,9 +310,13 @@ export default function MemberShell({
         onSearch={openSearch}
         onLogout={logout}
       />
-      <MemberSearch open={searchOpen} onClose={closeSearch} role={activeUser.role} />
+      <MemberSearch
+        open={searchOpen}
+        onClose={closeSearch}
+        role={activeUser.role}
+      />
       <aside
-        className={`fixed bottom-0 left-0 top-20 z-30 hidden flex-col border-r border-border border-t-[3px] border-t-gblue bg-card transition-[width] duration-200 md:flex ${collapsed ? "w-[72px]" : "w-[240px]"}`}
+        className={`fixed bottom-0 left-0 top-[84px] z-30 hidden flex-col border-r border-border border-t-[3px] border-t-gblue bg-card transition-[width] duration-200 md:flex ${collapsed ? "w-[72px]" : "w-[240px]"}`}
       >
         <button
           className="mx-4 mt-4 self-end rounded-lg px-2 py-1 text-mute hover:bg-wash"
@@ -339,7 +345,9 @@ export default function MemberShell({
           <div
             className={`rounded-2xl bg-wash p-2.5 ${collapsed ? "flex flex-col items-center gap-2" : ""}`}
           >
-            <div className={`flex min-w-0 items-center ${collapsed ? "justify-center" : "gap-2.5"}`}>
+            <div
+              className={`flex min-w-0 items-center ${collapsed ? "justify-center" : "gap-2.5"}`}
+            >
               <Avatar user={activeUser} size={40} />
               {!collapsed && (
                 <span className="min-w-0 flex-1">
@@ -420,7 +428,9 @@ export default function MemberShell({
         id="main"
         className={`min-w-0 px-4 py-6 sm:px-6 md:px-8 ${collapsed ? "md:ml-[72px]" : "md:ml-[240px]"}`}
       >
-        <div className="mx-auto max-w-6xl">
+        <div
+          className={`mx-auto w-full ${isAdminPath ? "max-w-[1680px]" : "max-w-6xl"}`}
+        >
           <MemberContext.Provider value={activeUser}>
             {children}
           </MemberContext.Provider>

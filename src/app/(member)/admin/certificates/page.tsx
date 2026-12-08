@@ -163,7 +163,7 @@ export default function CertificateAdminPage() {
   }
   return (
     <AdminGate>
-      <div className="mx-auto max-w-6xl px-5 py-10">
+      <div className="w-full px-1 py-6 sm:px-2 lg:py-8">
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-sm font-medium text-gblue">GDG on Campus DBUU</p>
@@ -202,7 +202,7 @@ export default function CertificateAdminPage() {
               Loading templates…
             </p>
           ) : templates.length ? (
-            <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(min(100%,300px),320px))] gap-4">
               {templates.map((t) => (
                 <article
                   key={t.id}

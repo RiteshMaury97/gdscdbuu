@@ -27,11 +27,11 @@ export default function FAQPage() {
                 Still have a question?
               </h2>
               <p className="mt-1 text-mute">
-                Ask the team at an event, or get in touch with a team member.
+                Ask the team at an event, or send us a message.
               </p>
             </div>
             <Link
-              href="/team"
+              href="/contact"
               className="inline-flex shrink-0 items-center justify-center rounded-full bg-gblue px-6 py-3 font-medium text-on-blue hover:bg-gblue/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gblue"
             >
               Contact the team

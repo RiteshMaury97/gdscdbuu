@@ -73,7 +73,11 @@ export async function requireUser() {
     uid: token.uid,
     email: token.email ?? "",
     name: token.name ?? "Member",
-    photoURL: token.picture ?? "",
+    photoURL:
+      (typeof profile.photo?.url === "string" && profile.photo.url) ||
+      (typeof profile.photoURL === "string" && profile.photoURL) ||
+      token.picture ||
+      "",
     role,
     profile,
   };

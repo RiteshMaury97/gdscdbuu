@@ -29,6 +29,134 @@ export const team: Member[] = [
 export type FaqCategory = "General" | "Joining" | "Events" | "Certificates";
 export type Faq = { q: string; a: string; category: FaqCategory };
 
+export const homeTopics = [
+  "Android",
+  "Flutter",
+  "Firebase",
+  "Cloud",
+  "AI",
+] as const;
+
+export const homeIdeas = [
+  {
+    label: "A mobile app",
+    description:
+      "Start with Flutter and Firebase: make an app that lists campus events.",
+  },
+  {
+    label: "Something with AI",
+    description:
+      "Start with AI: make a study helper that answers questions from your notes.",
+  },
+  {
+    label: "A website",
+    description:
+      "Start with Firebase and Cloud: put your first website online with sign-in.",
+  },
+] as const;
+
+export const homePillars = [
+  {
+    title: "Learn",
+    description:
+      "Study jams and workshops on Android, Flutter, Firebase, Cloud and AI.",
+    tone: "blue",
+  },
+  {
+    title: "Build",
+    description:
+      "Hackathons and project nights where ideas become working apps.",
+    tone: "red",
+  },
+  {
+    title: "Connect",
+    description: "Meet seniors, alumni and Google Developer Experts.",
+    tone: "yellow",
+  },
+  {
+    title: "Grow",
+    description:
+      "Take on new challenges, share what you learn and build your portfolio.",
+    tone: "green",
+  },
+] as const;
+
+export const homeSteps = [
+  {
+    number: "01",
+    title: "Make a profile",
+    description: "Create your account and tell us a little about yourself.",
+    href: "/register",
+    action: "Create an account",
+  },
+  {
+    number: "02",
+    title: "Pick an event",
+    description: "Find a workshop, study jam or project session that interests you.",
+    href: "/events",
+    action: "Explore events",
+  },
+  {
+    number: "03",
+    title: "Show up and build",
+    description: "Bring your curiosity, meet your peers and make something together.",
+    href: "/about",
+    action: "About the chapter",
+  },
+] as const;
+
+export const homeTeamAreas = [
+  {
+    title: "Technical",
+    description: "Run workshops and build chapter projects.",
+    tone: "blue",
+  },
+  {
+    title: "Design",
+    description: "Create posters, interfaces and visual stories.",
+    tone: "red",
+  },
+  {
+    title: "Events",
+    description: "Plan sessions, venues and speaker experiences.",
+    tone: "yellow",
+  },
+  {
+    title: "Outreach",
+    description: "Welcome new members and share what the chapter does.",
+    tone: "green",
+  },
+] as const;
+
+export const homeTerminalCommands = [
+  {
+    command: "help",
+    output: "Commands: about, events, tracks, join, clear",
+  },
+  {
+    command: "about",
+    output:
+      "A student developer community at Dev Bhoomi Uttarakhand University.",
+  },
+  {
+    command: "tracks",
+    output: "Android · Flutter · Firebase · Cloud · AI",
+  },
+  {
+    command: "join",
+    output: "Create a profile, choose an event and come build with us.",
+  },
+] as const;
+
+export const contactTopics = [
+  "Joining",
+  "Speaking",
+  "Partnership",
+  "Certificates",
+] as const;
+
+export const contactEmail = "gdgdbuu@gmail.com";
+
 export const faqCategories: FaqCategory[] = [
   "General",
   "Joining",

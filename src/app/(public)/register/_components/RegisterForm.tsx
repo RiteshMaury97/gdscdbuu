@@ -2,8 +2,13 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { createUserWithEmailAndPassword, updateProfile } from "firebase/auth";
-import { doc, setDoc, serverTimestamp } from "firebase/firestore";
+import {
+  createUserWithEmailAndPassword,
+  GoogleAuthProvider,
+  signInWithPopup,
+  updateProfile,
+} from "firebase/auth";
+import { doc, getDoc, setDoc, serverTimestamp } from "firebase/firestore";
 import { auth, db, isFirebaseConfigured } from "@/lib/firebase";
 import Brackets from "@/components/Brackets";
 
@@ -13,6 +18,72 @@ export default function RegisterForm({ nextPath }: { nextPath: string }) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+
+  async function startSession(user: typeof auth.currentUser) {
+    if (!user) throw new Error("Could not read your Google account.");
+    const token = await user.getIdToken();
+    const response = await fetch("/api/auth/session", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { authorization: `Bearer ${token}` },
+    });
+    if (!response.ok) {
+      const result = (await response.json().catch(() => null)) as {
+        error?: string;
+      } | null;
+      throw new Error(result?.error || "Could not start your sign-in session.");
+    }
+    window.location.replace(nextPath);
+  }
+
+  async function registerWithGoogle() {
+    setError("");
+    setBusy(true);
+    try {
+      const credential = await signInWithPopup(auth, new GoogleAuthProvider());
+      const profileRef = doc(db, "users", credential.user.uid);
+      const existingProfile = await getDoc(profileRef);
+      if (!existingProfile.exists()) {
+        await setDoc(profileRef, {
+          uid: credential.user.uid,
+          displayName:
+            credential.user.displayName?.trim().slice(0, 60) || "Member",
+          email: credential.user.email || "",
+          photoURL: credential.user.photoURL || "",
+          phone: "",
+          enrollmentNo: "",
+          course: "",
+          branch: "",
+          year: 0,
+          section: "",
+          bio: "",
+          skills: [],
+          interests: [],
+          github: "",
+          linkedin: "",
+          portfolio: "",
+          role: "member",
+          newsletter: false,
+          eventsAttended: [],
+          certificates: [],
+          status: "active",
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+      await startSession(credential.user);
+    } catch (cause) {
+      const code = (cause as { code?: string }).code;
+      setError(
+        code === "auth/popup-closed-by-user"
+          ? "Google sign-up was cancelled."
+          : cause instanceof Error
+            ? cause.message
+            : "Could not create your account with Google. Please try again.",
+      );
+      setBusy(false);
+    }
+  }
 
   async function register(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -143,6 +214,21 @@ export default function RegisterForm({ nextPath }: { nextPath: string }) {
           {busy ? "Creating account…" : "Create account"}
         </button>
       </form>
+      <div className="mt-5 w-full">
+        <div className="mb-4 flex items-center gap-3 text-xs text-mute">
+          <span className="h-px flex-1 bg-border" />
+          <span>or</span>
+          <span className="h-px flex-1 bg-border" />
+        </div>
+        <button
+          type="button"
+          onClick={registerWithGoogle}
+          disabled={busy || !isFirebaseConfigured}
+          className="w-full rounded-full border border-border bg-card px-7 py-3 font-medium text-ink hover:bg-wash disabled:opacity-60"
+        >
+          Continue with Google
+        </button>
+      </div>
       {!isFirebaseConfigured && (
         <p role="status" className="mt-3 text-sm text-mute">
           Account creation is temporarily unavailable. Please contact the

@@ -36,6 +36,15 @@ export async function POST(request: Request) {
         { status: 403 },
       );
     }
+    const profileData = profile.data();
+    const hasProfilePhoto =
+      (typeof profileData?.photoURL === "string" &&
+        profileData.photoURL.trim().length > 0) ||
+      (typeof profileData?.photo?.url === "string" &&
+        profileData.photo.url.trim().length > 0);
+    if (profile.exists && !hasProfilePhoto && decoded.picture) {
+      await profile.ref.update({ photoURL: decoded.picture });
+    }
     const cookie = await createSessionCookie(token);
     const response = NextResponse.json({ ok: true });
     response.cookies.set(SESSION_COOKIE, cookie, {
