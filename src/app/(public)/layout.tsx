@@ -9,10 +9,14 @@ export default async function PublicLayout({
   children: React.ReactNode;
 }) {
   return (
-    <>
-      <Navbar initialUser={await verifySessionCookie((await cookies()).get(SESSION_COOKIE)?.value)} />
-      <main>{children}</main>
+    <div className="flex min-h-dvh flex-col">
+      <Navbar
+        initialUser={await verifySessionCookie(
+          (await cookies()).get(SESSION_COOKIE)?.value,
+        )}
+      />
+      <main className="mx-auto w-full max-w-7xl flex-1">{children}</main>
       <Footer />
-    </>
+    </div>
   );
 }
