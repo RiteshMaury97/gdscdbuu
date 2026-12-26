@@ -3,7 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cookies } from "next/headers";
-import { CalendarDays, MapPin } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, CalendarDays, MapPin } from "lucide-react";
 import Brackets from "@/components/Brackets";
 import EventShareButton from "./EventShareButton";
 import RegisterButton from "./RegisterButton";
@@ -13,6 +13,7 @@ import {
   verifySessionCookie,
 } from "@/lib/auth/server";
 import type { EventRecord } from "@/lib/events";
+import { getMasterData } from "@/lib/master-data.server";
 
 export const dynamic = "force-dynamic";
 
@@ -100,8 +101,16 @@ export default async function EventDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const event = await findEvent(slug);
+  const [event, eventTypes, eventModes] = await Promise.all([
+    findEvent(slug),
+    getMasterData("event-types"),
+    getMasterData("event-modes"),
+  ]);
   if (!event) notFound();
+  const eventTypeLabel =
+    eventTypes.find((item) => item.value === event.type)?.label ?? event.type;
+  const eventModeLabel =
+    eventModes.find((item) => item.value === event.mode)?.label ?? event.mode;
 
   const now = Date.now();
   const startMs = event.startAt ? new Date(event.startAt).getTime() : 0;
@@ -145,7 +154,8 @@ export default async function EventDetailPage({
         href="/events"
         className="inline-flex items-center gap-2 text-sm text-mute transition-colors hover:text-gblue"
       >
-        ← <span>All events</span>
+        <ArrowLeft aria-hidden="true" className="size-4" />
+        <span>All events</span>
       </Link>
 
       <div className="relative mt-6 flex aspect-[2.15/1] max-h-[430px] min-h-44 items-center justify-center overflow-hidden rounded-3xl border border-line bg-wash sm:aspect-[2.6/1]">
@@ -166,11 +176,11 @@ export default async function EventDetailPage({
       <header className="mt-6">
         <div className="flex flex-wrap gap-2">
           <span className="rounded-full bg-gblue/10 px-4 py-1.5 text-sm font-medium text-gblue">
-            {event.type}
+            {eventTypeLabel}
           </span>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-wash px-4 py-1.5 text-sm capitalize text-mute">
             <MapPin size={15} />
-            {event.mode}
+            {eventModeLabel}
           </span>
           {event.status === "cancelled" && (
             <span className="rounded-full bg-gred/10 px-4 py-1.5 text-sm font-medium text-gred">
@@ -260,7 +270,8 @@ export default async function EventDetailPage({
                       rel="noopener noreferrer"
                       className="mt-3 inline-block text-gblue hover:underline"
                     >
-                      Get directions →
+                      Get directions
+                      <ArrowUpRight aria-hidden="true" className="ml-1 inline size-4" />
                     </a>
                   )}
                 </div>

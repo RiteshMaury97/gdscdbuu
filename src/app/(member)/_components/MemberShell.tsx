@@ -243,8 +243,13 @@ export default function MemberShell({
   const workspaceNavigation = visibleNavigation.filter(
     (item) => !item.href.startsWith("/admin/"),
   );
-  const adminNavigation = visibleNavigation.filter((item) =>
-    item.href.startsWith("/admin/"),
+  const adminNavigation = visibleNavigation.filter(
+    (item) =>
+      item.href.startsWith("/admin/") &&
+      !item.href.startsWith("/admin/master-data/"),
+  );
+  const masterDataNavigation = visibleNavigation.filter((item) =>
+    item.href.startsWith("/admin/master-data/"),
   );
   function renderNavigationItem(item: (typeof memberNavigation)[number]) {
     const active =
@@ -289,6 +294,19 @@ export default function MemberShell({
             </h2>
           )}
           {adminNavigation.map(renderNavigationItem)}
+        </section>
+      )}
+      {masterDataNavigation.length > 0 && (
+        <section
+          aria-label="Master data"
+          className={`${workspaceNavigation.length || adminNavigation.length ? "mt-5 border-t border-border pt-4" : ""} space-y-1`}
+        >
+          {(!collapsed || drawer) && (
+            <h2 className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-mute">
+              Master data
+            </h2>
+          )}
+          {masterDataNavigation.map(renderNavigationItem)}
         </section>
       )}
     </nav>

@@ -2,24 +2,49 @@
 
 import { useState } from "react";
 import TeamCard from "@/components/TeamCard";
-import type { TeamGroup, TeamMember } from "@/lib/team";
-
-const groups: { id: string; members: TeamGroup[]; label: string }[] = [
-  { id: "president", members: ["lead"], label: "President" },
-  { id: "faculty", members: ["faculty"], label: "Faculty" },
-  { id: "core", members: ["core"], label: "Core team" },
-  { id: "volunteers", members: ["volunteer", "alumni"], label: "Volunteers" },
-];
+import type { MasterDataItem } from "@/lib/master-data";
+import type { TeamMember } from "@/lib/team";
 
 function sessionYear(session: string) {
   return Number(session.match(/(?:19|20)\d{2}/)?.[0] ?? 0);
 }
 
-export default function TeamDirectory({ members }: { members: TeamMember[] }) {
-  const sessions = [...new Set(members.map((member) => member.session))].sort(
-    (a, b) => sessionYear(b) - sessionYear(a) || b.localeCompare(a),
+export default function TeamDirectory({
+  members,
+  groups,
+  sessions: masterSessions,
+}: {
+  members: TeamMember[];
+  groups: MasterDataItem[];
+  sessions: MasterDataItem[];
+}) {
+  const knownGroups = new Set(groups.map((group) => group.value));
+  const displayGroups = [
+    ...groups,
+    ...[...new Set(members.map((member) => member.group))]
+      .filter((group) => !knownGroups.has(group))
+      .map((group) => ({
+        value: group,
+        label: `${group} · not in master data`,
+      })),
+  ];
+  const knownSessions = new Set(masterSessions.map((session) => session.value));
+  const sessions = [
+    ...masterSessions,
+    ...[...new Set(members.map((member) => member.session))]
+      .filter((session) => !knownSessions.has(session))
+      .map((session) => ({
+        value: session,
+        label: `${session} · not in master data`,
+      })),
+  ].sort(
+    (a, b) =>
+      sessionYear(b.value) - sessionYear(a.value) ||
+      b.value.localeCompare(a.value),
   );
-  const [selectedSession, setSelectedSession] = useState(sessions[0] ?? "");
+  const [selectedSession, setSelectedSession] = useState(
+    () => sessions[0]?.value ?? "",
+  );
   const sessionMembers = members.filter(
     (member) => member.session === selectedSession,
   );
@@ -35,8 +60,8 @@ export default function TeamDirectory({ members }: { members: TeamMember[] }) {
             className="mt-2 block w-full rounded-xl border border-line bg-card px-4 py-3"
           >
             {sessions.map((session) => (
-              <option key={session} value={session}>
-                {session}
+              <option key={session.value} value={session.value}>
+                {session.label}
               </option>
             ))}
           </select>
@@ -44,18 +69,22 @@ export default function TeamDirectory({ members }: { members: TeamMember[] }) {
       )}
       {selectedSession && (
         <h2 className="mb-10 text-center text-2xl font-semibold text-ink">
-          Team · {selectedSession}
+          Team ·{" "}
+          {sessions.find((session) => session.value === selectedSession)
+            ?.label ?? selectedSession}
         </h2>
       )}
-      {groups.map(({ id, members: groupIds, label }) => {
-        const group = sessionMembers.filter((member) =>
-          groupIds.includes(member.group),
-        );
+      {displayGroups.map(({ value, label }) => {
+        const group = sessionMembers.filter((member) => member.group === value);
         if (!group.length) return null;
         return (
-          <section key={id} aria-labelledby={`team-${id}`} className="mb-14">
+          <section
+            key={value}
+            aria-labelledby={`team-${value}`}
+            className="mb-14"
+          >
             <h3
-              id={`team-${id}`}
+              id={`team-${value}`}
               className="mb-8 text-center text-xl font-semibold text-ink"
             >
               {label}

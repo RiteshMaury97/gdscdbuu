@@ -5,6 +5,7 @@ import {
   type AdminMember,
 } from "./_components/MemberDirectory";
 import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 
 export default async function AdminMembersPage({
   searchParams,
@@ -86,7 +87,8 @@ export default async function AdminMembersPage({
             href={`/admin/members?cursor=${snapshot.docs.at(-1)?.id}`}
             className="rounded-full bg-gblue px-4 py-2 text-sm font-semibold text-on-blue"
           >
-            Next 50 members →
+            Next 50 members
+            <ArrowRight aria-hidden="true" className="ml-1 inline size-4" />
           </Link>
         )}
       </div>

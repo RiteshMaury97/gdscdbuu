@@ -3,6 +3,8 @@ import Link from "next/link";
 import { getAdminFirestore } from "@/lib/auth/server";
 import EventForm from "../_components/EventForm";
 import type { StoredImage } from "@/lib/imagekit/types";
+import { getMasterData } from "@/lib/master-data.server";
+import { ArrowLeft } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Edit event" };
@@ -26,10 +28,11 @@ export default async function EditEventPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const snap = await getAdminFirestore()
-    .collection("platforms/gdg/events")
-    .doc(id)
-    .get();
+  const [snap, eventTypes, eventModes] = await Promise.all([
+    getAdminFirestore().collection("platforms/gdg/events").doc(id).get(),
+    getMasterData("event-types"),
+    getMasterData("event-modes"),
+  ]);
   if (!snap.exists) notFound();
   const data = snap.data()!;
   const registration =
@@ -44,13 +47,13 @@ export default async function EditEventPage({
     slug: String(data.slug ?? ""),
     summary: String(data.summary ?? ""),
     description: String(data.description ?? ""),
-    type: String(data.type ?? "Workshop"),
+    type: String(data.type ?? eventTypes[0]?.value ?? ""),
     tags: Array.isArray(data.tags) ? data.tags.map(String) : [],
     color: String(data.color ?? "blue"),
     startAt: valueDate(data.startAt),
     endAt: valueDate(data.endAt),
     timeZone: String(data.timeZone ?? "Asia/Kolkata"),
-    mode: String(data.mode ?? "offline"),
+    mode: String(data.mode ?? eventModes[0]?.value ?? ""),
     venue: {
       name: String(venue.name ?? ""),
       address: String(venue.address ?? ""),
@@ -76,7 +79,8 @@ export default async function EditEventPage({
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <Link href="/admin/events" className="text-sm text-gblue">
-            ← Events
+            <ArrowLeft aria-hidden="true" className="mr-1 inline size-4" />
+            Events
           </Link>
           <h1 className="mt-3 text-3xl font-semibold">Edit event</h1>
           <p className="mt-1 text-sm text-mute">
@@ -90,7 +94,22 @@ export default async function EditEventPage({
           Manage registrations
         </Link>
       </div>
-      <EventForm id={id} initial={initial} />
+      <EventForm
+        id={id}
+        initial={initial}
+        eventTypes={[
+          ...eventTypes,
+          ...(eventTypes.some((item) => item.value === initial.type)
+            ? []
+            : [{ value: String(initial.type), label: String(initial.type) }]),
+        ]}
+        eventModes={[
+          ...eventModes,
+          ...(eventModes.some((item) => item.value === initial.mode)
+            ? []
+            : [{ value: String(initial.mode), label: String(initial.mode) }]),
+        ]}
+      />
     </div>
   );
 }

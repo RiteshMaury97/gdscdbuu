@@ -18,6 +18,7 @@ import {
   type TeamColor,
   type TeamLabelPosition,
 } from "@/lib/team";
+import type { MasterDataItem } from "@/lib/master-data";
 export type TeamRow = {
   id: string;
   uid: string;
@@ -41,23 +42,11 @@ export type TeamRow = {
   showEmail: boolean;
 };
 type MemberOption = { uid: string; name: string; email: string };
-function currentSession() {
-  const year = new Date().getFullYear();
-  return `${year}-${year + 1}`;
-}
-function sessionYear(session: string) {
-  return Number(session.match(/(?:19|20)\d{2}/)?.[0] ?? 0);
-}
-function sortedSessions(entries: TeamRow[]) {
-  return [
-    ...new Set(entries.map((entry) => entry.session || "Session not set")),
-  ].sort((a, b) => sessionYear(b) - sessionYear(a) || b.localeCompare(a));
-}
 const empty = (): Omit<TeamRow, "id"> => ({
   uid: "",
   name: "",
   titleRole: "",
-  group: "core",
+  group: "",
   bio: "",
   photo: null,
   links: {},
@@ -77,17 +66,37 @@ const empty = (): Omit<TeamRow, "id"> => ({
 export default function TeamManager({
   initialEntries,
   members,
+  teamGroups,
+  teamSessions,
 }: {
   initialEntries: TeamRow[];
   members: MemberOption[];
+  teamGroups: MasterDataItem[];
+  teamSessions: MasterDataItem[];
 }) {
   const [entries, setEntries] = useState(initialEntries);
-  const [selectedSession, setSelectedSession] = useState(currentSession);
+  const [selectedSession, setSelectedSession] = useState(
+    () => teamSessions[0]?.value ?? initialEntries[0]?.session ?? "",
+  );
   const [form, setForm] = useState<TeamRow | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const sessions = sortedSessions(entries);
-  if (!sessions.includes(currentSession())) sessions.unshift(currentSession());
+  const knownSessionValues = new Set(teamSessions.map((item) => item.value));
+  const knownGroupValues = new Set(teamGroups.map((item) => item.value));
+  const sessions = [
+    ...teamSessions,
+    ...[
+      ...new Set(entries.map((entry) => entry.session).filter(Boolean)),
+    ]
+      .filter((value) => !knownSessionValues.has(value))
+      .map((value) => ({ value, label: `${value} · not in master data` })),
+  ];
+  const groups = [
+    ...teamGroups,
+    ...[...new Set(entries.map((entry) => entry.group).filter(Boolean))]
+      .filter((value) => !knownGroupValues.has(value))
+      .map((value) => ({ value, label: `${value} · not in master data` })),
+  ];
   const sessionEntries = entries.filter(
     (entry) => (entry.session || "Session not set") === selectedSession,
   ).sort((a, b) => a.order - b.order);
@@ -102,12 +111,6 @@ export default function TeamManager({
     try {
       const result = await saveTeamEntry({
         ...form,
-        group: form.group as
-          | "lead"
-          | "faculty"
-          | "core"
-          | "volunteer"
-          | "alumni",
         photo: form.photo ?? undefined,
       });
       if (!result.success) {
@@ -206,8 +209,8 @@ export default function TeamManager({
               className="mt-1 block min-w-44 rounded-full border border-border bg-card px-4 py-2.5"
             >
               {sessions.map((session) => (
-                <option key={session} value={session}>
-                  {session}
+                <option key={session.value} value={session.value}>
+                  {session.label}
                 </option>
               ))}
             </select>
@@ -217,9 +220,15 @@ export default function TeamManager({
               setForm({
                 ...empty(),
                 id: "",
+                group: teamGroups[0]?.value ?? "",
                 session: selectedSession,
                 order: sessionEntries.length,
               })
+            }
+            disabled={
+              !teamSessions.length ||
+              !teamGroups.length ||
+              !knownSessionValues.has(selectedSession)
             }
             className="rounded-full bg-gblue px-4 py-2.5 text-sm font-semibold text-on-blue"
           >
@@ -227,6 +236,12 @@ export default function TeamManager({
           </button>
         </div>
       </div>
+      {(!teamSessions.length || !teamGroups.length) && (
+        <p role="status" className="mt-4 rounded-xl bg-gyellow/10 p-3 text-sm">
+          Add at least one team session and team group in Master data before
+          creating a team entry.
+        </p>
+      )}
       {message && (
         <p role="status" className="mt-4 rounded-xl bg-gblue/10 p-3 text-sm">
           {message}
@@ -254,7 +269,14 @@ export default function TeamManager({
             <div className="min-w-40 flex-1">
               <h2 className="font-semibold text-ink">{e.name}</h2>
               <p className="text-sm text-mute">
-                {e.titleRole} · {e.group} · {e.session || "Session not set"} · {e.visible ? "Visible" : "Hidden"}
+                {[
+                  e.titleRole,
+                  teamGroups.find((item) => item.value === e.group)?.label ??
+                    e.group,
+                  (sessions.find((item) => item.value === e.session)?.label ??
+                    e.session) || "Session not set",
+                  e.visible ? "Visible" : "Hidden",
+                ].join(" · ")}
               </p>
             </div>
             <button
@@ -383,16 +405,21 @@ export default function TeamManager({
               </label>
               <label className="text-sm">
                 Team session / academic year
-                <input
+                <select
                   value={form.session}
                   onChange={(event) =>
                     setForm({ ...form, session: event.target.value })
                   }
-                  placeholder="2026-2027"
-                  maxLength={40}
                   required
                   className="mt-1 block w-full rounded-lg border border-border px-3 py-2"
-                />
+                >
+                  <option value="">Choose a master session</option>
+                  {sessions.map((session) => (
+                    <option key={session.value} value={session.value}>
+                      {session.label}
+                    </option>
+                  ))}
+                </select>
               </label>
               <label className="text-sm">
                 Group
@@ -401,11 +428,12 @@ export default function TeamManager({
                   onChange={(e) => setForm({ ...form, group: e.target.value })}
                   className="mt-1 block w-full rounded-lg border border-border px-3 py-2"
                 >
-                  <option value="lead">President</option>
-                  <option value="faculty">Faculty</option>
-                  <option value="core">Core team</option>
-                  <option value="volunteer">Volunteers</option>
-                  <option value="alumni">Alumni</option>
+                  <option value="">Choose a master group</option>
+                  {groups.map((group) => (
+                    <option key={group.value} value={group.value}>
+                      {group.label}
+                    </option>
+                  ))}
                 </select>
               </label>
               <label className="text-sm">

@@ -6,8 +6,15 @@ import { useMemo, useState } from "react";
 import type { EventRecord } from "@/lib/events";
 import { eventDate } from "@/lib/events";
 import { changeEventStatus, deleteEvent, duplicateEvent } from "../actions";
+import type { MasterDataItem } from "@/lib/master-data";
 
-export default function EventList({ events }: { events: EventRecord[] }) {
+export default function EventList({
+  events,
+  eventTypes,
+}: {
+  events: EventRecord[];
+  eventTypes: MasterDataItem[];
+}) {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
   const [when, setWhen] = useState("all");
@@ -22,9 +29,15 @@ export default function EventList({ events }: { events: EventRecord[] }) {
           event.title.toLowerCase().includes(search.toLowerCase()) &&
           (status === "all" || event.status === status) &&
           (type === "all" || event.type === type) &&
-          (when === "all" || (when === "upcoming" ? new Date(event.startAt).getTime() >= Date.now() : new Date(event.endAt).getTime() < Date.now())) &&
-          (!from || new Date(event.startAt).getTime() >= new Date(from).getTime()) &&
-          (!to || new Date(event.startAt).getTime() <= new Date(`${to}T23:59:59`).getTime()),
+          (when === "all" ||
+            (when === "upcoming"
+              ? new Date(event.startAt).getTime() >= Date.now()
+              : new Date(event.endAt).getTime() < Date.now())) &&
+          (!from ||
+            new Date(event.startAt).getTime() >= new Date(from).getTime()) &&
+          (!to ||
+            new Date(event.startAt).getTime() <=
+              new Date(`${to}T23:59:59`).getTime()),
       ),
     [events, search, status, when, type, from, to],
   );
@@ -64,12 +77,57 @@ export default function EventList({ events }: { events: EventRecord[] }) {
             <option key={s}>{s}</option>
           ))}
         </select>
-        <label className="sr-only" htmlFor="event-type">Filter type</label>
-        <select id="event-type" value={type} onChange={(e)=>setType(e.target.value)} className="rounded-xl border border-border px-3 py-2.5"><option value="all">All types</option>{Array.from(new Set(events.map((event)=>event.type).filter(Boolean))).sort().map((item)=><option key={item}>{item}</option>)}</select>
-        <label className="sr-only" htmlFor="event-when">Upcoming or past</label>
-        <select id="event-when" value={when} onChange={(e)=>setWhen(e.target.value)} className="rounded-xl border border-border px-3 py-2.5"><option value="all">Any date</option><option value="upcoming">Upcoming</option><option value="past">Past</option></select>
-        <label className="sr-only" htmlFor="event-from">Start date</label><input id="event-from" aria-label="From date" type="date" value={from} onChange={(e)=>setFrom(e.target.value)} className="rounded-xl border border-border px-3 py-2.5"/>
-        <label className="sr-only" htmlFor="event-to">End date</label><input id="event-to" aria-label="To date" type="date" value={to} onChange={(e)=>setTo(e.target.value)} className="rounded-xl border border-border px-3 py-2.5"/>
+        <label className="sr-only" htmlFor="event-type">
+          Filter type
+        </label>
+        <select
+          id="event-type"
+          value={type}
+          onChange={(e) => setType(e.target.value)}
+          className="rounded-xl border border-border px-3 py-2.5"
+        >
+          <option value="all">All types</option>
+          {eventTypes.map((item) => (
+            <option key={item.value} value={item.value}>
+              {item.label}
+            </option>
+          ))}
+        </select>
+        <label className="sr-only" htmlFor="event-when">
+          Upcoming or past
+        </label>
+        <select
+          id="event-when"
+          value={when}
+          onChange={(e) => setWhen(e.target.value)}
+          className="rounded-xl border border-border px-3 py-2.5"
+        >
+          <option value="all">Any date</option>
+          <option value="upcoming">Upcoming</option>
+          <option value="past">Past</option>
+        </select>
+        <label className="sr-only" htmlFor="event-from">
+          Start date
+        </label>
+        <input
+          id="event-from"
+          aria-label="From date"
+          type="date"
+          value={from}
+          onChange={(e) => setFrom(e.target.value)}
+          className="rounded-xl border border-border px-3 py-2.5"
+        />
+        <label className="sr-only" htmlFor="event-to">
+          End date
+        </label>
+        <input
+          id="event-to"
+          aria-label="To date"
+          type="date"
+          value={to}
+          onChange={(e) => setTo(e.target.value)}
+          className="rounded-xl border border-border px-3 py-2.5"
+        />
       </div>
       {notice && (
         <p role="status" className="mt-3 text-sm text-gblue">

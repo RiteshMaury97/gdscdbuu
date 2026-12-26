@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import { notFound } from "next/navigation";
 import { getAdminFirestore } from "@/lib/auth/server";
 import RegistrationsTable from "./_components/RegistrationsTable";
@@ -24,7 +25,8 @@ export default async function RegistrationsPage({
     <div className="space-y-6">
       <div>
         <Link href={`/admin/events/${id}`} className="text-sm text-gblue">
-          ← Event
+          <ArrowLeft aria-hidden="true" className="mr-1 inline size-4" />
+          Event
         </Link>
         <h1 className="mt-3 text-3xl font-semibold">Registrations</h1>
         <p className="mt-1 text-mute">

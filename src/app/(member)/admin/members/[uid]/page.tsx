@@ -3,6 +3,7 @@ import ImageKitImage from "@/components/ImageKitImage";
 import { notFound } from "next/navigation";
 import { getAdminFirestore, requireRole } from "@/lib/auth/server";
 import { addMemberNote } from "../actions";
+import { ArrowLeft } from "lucide-react";
 const show = (v: unknown) =>
   v == null || v === "" ? "—" : Array.isArray(v) ? v.join(", ") : String(v);
 export default async function MemberDetail({
@@ -55,7 +56,8 @@ export default async function MemberDetail({
   return (
     <main className="mx-auto max-w-5xl px-4 py-8 sm:px-7">
       <Link href="/admin/members" className="text-sm font-semibold text-gblue">
-        ← All members
+        <ArrowLeft aria-hidden="true" className="mr-1 inline size-4" />
+        All members
       </Link>
       <header className="mt-5 flex flex-wrap items-center gap-4 rounded-2xl border border-border bg-card p-5">
         <div className="flex size-16 items-center justify-center overflow-hidden rounded-full bg-gblue/10 text-xl font-bold text-gblue">

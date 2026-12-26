@@ -1,9 +1,10 @@
 import { getAdminFirestore, requireRole } from "@/lib/auth/server";
+import { getMasterData } from "@/lib/master-data.server";
 import TeamManager, { type TeamRow } from "../_components/TeamManager";
 export default async function ManageTeamPage() {
   const actor = await requireRole(["admin", "lead"]);
   if (!actor) return null;
-  const [team, members] = await Promise.all([
+  const [team, members, teamGroups, teamSessions] = await Promise.all([
     getAdminFirestore()
       .collection("platforms/gdg/teamMembers")
       .orderBy("order")
@@ -14,6 +15,8 @@ export default async function ManageTeamPage() {
       .orderBy("displayName")
       .limit(250)
       .get(),
+    getMasterData("team-groups"),
+    getMasterData("team-sessions"),
   ]);
   const entries: TeamRow[] = team.docs.map((d) => {
     const v = d.data();
@@ -22,7 +25,7 @@ export default async function ManageTeamPage() {
       uid: String(v.uid ?? ""),
       name: String(v.name ?? ""),
       titleRole: String(v.titleRole ?? ""),
-      group: String(v.group ?? "core"),
+      group: String(v.group ?? teamGroups[2]?.value ?? ""),
       bio: String(v.bio ?? ""),
       photo:
         v.photo && typeof v.photo === "object"
@@ -57,5 +60,12 @@ export default async function ManageTeamPage() {
     name: String(d.data().displayName ?? "Member"),
     email: String(d.data().email ?? ""),
   }));
-  return <TeamManager initialEntries={entries} members={options} />;
+  return (
+    <TeamManager
+      initialEntries={entries}
+      members={options}
+      teamGroups={teamGroups}
+      teamSessions={teamSessions}
+    />
+  );
 }

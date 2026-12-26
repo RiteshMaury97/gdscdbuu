@@ -133,7 +133,7 @@ remain unchanged, and email templates keep their own colors.
 
 ## Troubleshooting a 500 on Vercel
 
-Open **Project → Logs → Runtime Logs**, filter to errors, and inspect the first
+Open **Project**, then **Logs**, then **Runtime Logs**; filter to errors and inspect the first
 failing request and stack trace. Check the error code and dependency path before
 changing application code. Confirm the deployment reached **Ready**, then test
 `/`, `/about`, `/events`, `/login` and `/api/health`. The health endpoint reports

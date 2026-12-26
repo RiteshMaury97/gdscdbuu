@@ -30,6 +30,9 @@ export const gdgPaths = {
   activity: (eventId: string) =>
     `${platformDocumentPath("gdg", "events", eventId)}/activity` as const,
   certificates: () => platformCollectionPath("gdg", "certificates"),
+  masterData: () => platformCollectionPath("gdg", "masterData"),
+  masterDataCategory: (category: string) =>
+    platformDocumentPath("gdg", "masterData", category),
   certificate: (certificateId: string) =>
     platformDocumentPath("gdg", "certificates", certificateId),
   certificateScans: (certificateId: string) =>

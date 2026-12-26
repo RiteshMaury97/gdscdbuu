@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getAdminFirestore } from "@/lib/auth/server";
 import type { EventRecord } from "@/lib/events";
 import EventList from "./_components/EventList";
+import { getMasterData } from "@/lib/master-data.server";
 
 export const dynamic = "force-dynamic";
 function serialize(value: unknown): unknown {
@@ -21,6 +22,7 @@ function serialize(value: unknown): unknown {
   return value;
 }
 export default async function AdminEventsPage() {
+  const eventTypes = await getMasterData("event-types");
   let events: EventRecord[] = [];
   try {
     const snapshot = await getAdminFirestore()
@@ -40,6 +42,12 @@ export default async function AdminEventsPage() {
   } catch {
     events = [];
   }
+  const eventTypeOptions = [
+    ...eventTypes,
+    ...[...new Set(events.map((event) => event.type).filter(Boolean))]
+      .filter((value) => !eventTypes.some((item) => item.value === value))
+      .map((value) => ({ value, label: `${value} · existing` })),
+  ];
   const now = Date.now();
   const monthStart = new Date();
   monthStart.setDate(1);
@@ -96,7 +104,7 @@ export default async function AdminEventsPage() {
           </section>
         ))}
       </div>
-      <EventList events={events} />
+      <EventList events={events} eventTypes={eventTypeOptions} />
     </div>
   );
 }

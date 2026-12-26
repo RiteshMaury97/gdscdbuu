@@ -12,6 +12,7 @@ import {
   type TeamColor,
   type TeamLabelPosition,
 } from "@/lib/team";
+import { getMasterData } from "@/lib/master-data.server";
 
 async function staff() {
   const actor = await requireRole(["admin", "lead"]);
@@ -275,7 +276,7 @@ type TeamSaveInput = {
   uid?: string;
   name: string;
   titleRole: string;
-  group: "lead" | "faculty" | "core" | "volunteer" | "alumni";
+  group: string;
   bio: string;
   photo?: {
     url: string;
@@ -325,6 +326,10 @@ export async function saveTeamEntry(input: TeamSaveInput) {
   const titleRole = input.titleRole.trim().slice(0, 80);
   const bio = input.bio.trim().slice(0, 160);
   const session = input.session.trim().slice(0, 40);
+  const [groups, sessions] = await Promise.all([
+    getMasterData("team-groups"),
+    getMasterData("team-sessions"),
+  ]);
   if (!name || !titleRole)
     return {
       success: false as const,
@@ -334,6 +339,29 @@ export async function saveTeamEntry(input: TeamSaveInput) {
     return {
       success: false as const,
       error: "Enter the academic session for this team entry.",
+    };
+  const previous = input.id
+    ? (
+        await db().collection("platforms/gdg/teamMembers").doc(input.id).get()
+      ).data()
+    : undefined;
+  const beforeGroup = String(previous?.group ?? "");
+  const beforeSession = String(previous?.session ?? "");
+  if (
+    !groups.some((item) => item.value === input.group) &&
+    beforeGroup !== input.group
+  )
+    return {
+      success: false as const,
+      error: "Choose a team group from master data.",
+    };
+  if (
+    !sessions.some((item) => item.value === session) &&
+    beforeSession !== session
+  )
+    return {
+      success: false as const,
+      error: "Choose a team session from master data.",
     };
   const baseSlug = slugifyTeamName(input.slug || name);
   if (!baseSlug)

@@ -3,6 +3,7 @@ import { dot, type EventItem } from "@/lib/data";
 import { MissingEnvError } from "@/lib/env";
 import { getAdminFirestore } from "@/lib/auth/server";
 import EventsExplorer from "@/components/EventsExplorer";
+import { getMasterData } from "@/lib/master-data.server";
 
 export const metadata: Metadata = {
   title: "Events",
@@ -69,7 +70,17 @@ async function getEvents(): Promise<EventItem[]> {
 }
 
 export default async function EventsPage() {
-  const events = await getEvents();
+  const [events, eventTypes] = await Promise.all([
+    getEvents(),
+    getMasterData("event-types"),
+  ]);
+  const eventTypeLabels = new Map(
+    eventTypes.map((item) => [item.value, item.label]),
+  );
+  const eventsWithLabels = events.map((event) => ({
+    ...event,
+    tag: eventTypeLabels.get(event.tag) ?? event.tag,
+  }));
   const today = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Kolkata",
     year: "numeric",
@@ -77,5 +88,5 @@ export default async function EventsPage() {
     day: "2-digit",
   }).format(new Date());
 
-  return <EventsExplorer events={events} today={today} />;
+  return <EventsExplorer events={eventsWithLabels} today={today} />;
 }

@@ -13,6 +13,7 @@ import type {
   CertificateValues,
 } from "@/lib/certificates/types";
 import { DEFAULT_CERTIFICATE_PUBLIC_FIELDS } from "@/lib/certificates/privacy";
+import type { MasterDataItem } from "@/lib/master-data";
 
 type Recipient = {
   name: string;
@@ -61,7 +62,11 @@ function parseCsv(text: string): Recipient[] {
     })
     .filter((r) => r.name.length > 1);
 }
-export default function IssueForm() {
+export default function IssueForm({
+  eventTypes,
+}: {
+  eventTypes: MasterDataItem[];
+}) {
   const [templates, setTemplates] = useState<CertificateTemplate[]>([]);
   const [templateId, setTemplateId] = useState("");
   const [event, setEvent] = useState("");
@@ -69,10 +74,22 @@ export default function IssueForm() {
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [issuer, setIssuer] = useState("Chapter Lead");
   const [issuerDesignation, setIssuerDesignation] = useState("Chapter Lead");
-  const [eventType, setEventType] = useState("Workshop");
+  const [eventType, setEventType] = useState(() => eventTypes[0]?.value ?? "");
   const [venue, setVenue] = useState("");
   const [eventId, setEventId] = useState("");
   const [eventOptions, setEventOptions] = useState<EventOption[]>([]);
+  const availableEventTypes = [
+    ...eventTypes,
+    ...[
+      ...new Set(
+        eventOptions
+          .map((option) => option.type)
+          .filter((value): value is string => Boolean(value)),
+      ),
+    ]
+      .filter((value) => !eventTypes.some((item) => item.value === value))
+      .map((value) => ({ value, label: `${value} · existing` })),
+  ];
   const [mode, setMode] = useState<"single" | "multiple" | "csv">("single");
   const [users, setUsers] = useState<Recipient[]>([]);
   const [search, setSearch] = useState("");
@@ -426,7 +443,7 @@ export default function IssueForm() {
                   if (selected) {
                     setEvent(selected.title);
                     setDate(selected.date || date);
-                    setEventType(selected.type || "Workshop");
+                    setEventType(selected.type || eventTypes[0]?.value || "");
                     setVenue(selected.venue || "");
                   }
                 }}
@@ -461,11 +478,17 @@ export default function IssueForm() {
             </label>
             <label className="text-sm">
               Event type
-              <input
+              <select
                 value={eventType}
                 onChange={(e) => setEventType(e.target.value)}
                 className="mt-1 block w-full rounded-xl border border-border p-3"
-              />
+              >
+                {availableEventTypes.map((item) => (
+                  <option key={item.value} value={item.value}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
             </label>
             <label className="text-sm">
               Venue

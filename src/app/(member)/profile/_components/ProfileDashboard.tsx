@@ -21,24 +21,13 @@ import {
 import { doc, getDoc } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
 import ProfileOverview from "@/components/ProfileOverview";
+import type { MasterDataItem } from "@/lib/master-data";
 import {
   getUserProfile,
   saveUserProfile,
   type EditableProfile,
   type UserProfile,
 } from "@/lib/profile";
-
-const INTEREST_OPTIONS = [
-  "Web",
-  "Android",
-  "Flutter",
-  "Cloud",
-  "AI/ML",
-  "Firebase",
-  "Design",
-  "DSA",
-  "Open Source",
-];
 
 type EventInfo = { id: string; title: string; date: string; tag: string };
 type Errors = Partial<Record<keyof EditableProfile, string>>;
@@ -62,7 +51,7 @@ function editable(profile: UserProfile): EditableProfile {
   };
 }
 
-function validate(profile: EditableProfile): Errors {
+function validate(profile: EditableProfile, studyYears: number[]): Errors {
   const errors: Errors = {};
   const name = profile.displayName.trim();
   if (name.length < 2 || name.length > 60)
@@ -75,7 +64,7 @@ function validate(profile: EditableProfile): Errors {
   }
   if (!profile.course.trim()) errors.course = "Enter your course.";
   if (!profile.branch.trim()) errors.branch = "Enter your branch.";
-  if (![1, 2, 3, 4].includes(profile.year))
+  if (!studyYears.includes(profile.year))
     errors.year = "Choose a study year.";
   if (
     profile.phone &&
@@ -151,7 +140,13 @@ function Field({
   );
 }
 
-export default function ProfileDashboard() {
+export default function ProfileDashboard({
+  interestOptions,
+  studyYears,
+}: {
+  interestOptions: MasterDataItem[];
+  studyYears: MasterDataItem[];
+}) {
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -166,6 +161,7 @@ export default function ProfileDashboard() {
   const [message, setMessage] = useState("");
   const [shareMessage, setShareMessage] = useState("");
   const [error, setError] = useState("");
+  const studyYearValues = studyYears.map((item) => Number(item.value));
 
   const loadProfile = useCallback(async (currentUser: User) => {
     try {
@@ -290,7 +286,7 @@ export default function ProfileDashboard() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!user || !profile || !draft) return;
-    const nextErrors = validate(draft);
+    const nextErrors = validate(draft, studyYearValues);
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length) return;
 
@@ -487,7 +483,7 @@ export default function ProfileDashboard() {
           roleLabel={roleLabel}
           memberSince={memberSince}
           events={events}
-          interestOptions={INTEREST_OPTIONS.slice(0, 6)}
+          interestOptions={interestOptions.slice(0, 6)}
           completion={completion}
           checklist={checklist}
           shareMessage={shareMessage}
@@ -579,17 +575,9 @@ export default function ProfileDashboard() {
                 className="w-full rounded-xl border border-ink/15 bg-card px-3.5 py-2.5 outline-none focus:border-gblue"
               >
                 <option value="">Choose year</option>
-                {[1, 2, 3, 4].map((year) => (
-                  <option key={year} value={year}>
-                    {year}
-                    {year === 1
-                      ? "st"
-                      : year === 2
-                        ? "nd"
-                        : year === 3
-                          ? "rd"
-                          : "th"}{" "}
-                    year
+                {studyYears.map((item) => (
+                  <option key={item.value} value={item.value}>
+                    {item.label}
                   </option>
                 ))}
               </select>
@@ -686,11 +674,11 @@ export default function ProfileDashboard() {
             <fieldset>
               <legend className="text-sm font-medium">Interests</legend>
               <div className="mt-2 flex flex-wrap gap-2">
-                {INTEREST_OPTIONS.map((interest) => {
-                  const checked = draft.interests.includes(interest);
+                {interestOptions.map((interest) => {
+                  const checked = draft.interests.includes(interest.value);
                   return (
                     <label
-                      key={interest}
+                      key={interest.value}
                       className={`cursor-pointer rounded-full border px-3 py-1.5 text-sm ${checked ? "border-gblue bg-gblue/10 text-gblue" : "border-ink/15 hover:bg-wash"}`}
                     >
                       <input
@@ -702,13 +690,13 @@ export default function ProfileDashboard() {
                             "interests",
                             checked
                               ? draft.interests.filter(
-                                  (item) => item !== interest,
+                                  (item) => item !== interest.value,
                                 )
-                              : [...draft.interests, interest],
+                              : [...draft.interests, interest.value],
                           )
                         }
                       />
-                      {interest}
+                      {interest.label}
                     </label>
                   );
                 })}

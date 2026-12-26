@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import {
+  ArrowRight,
   CalendarDays,
   Code2,
   Flame,
@@ -118,7 +119,7 @@ export default function EventCard({
           </p>
           <span className="mt-4 text-sm font-semibold text-gblue">
             {past ? "View event details" : "View details"}{" "}
-            <span aria-hidden="true">→</span>
+            <ArrowRight aria-hidden="true" className="ml-1 inline size-4" />
           </span>
         </div>
       </Link>

@@ -4,7 +4,8 @@ import { FieldValue } from "firebase-admin/firestore";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getAdminFirestore, requireRole } from "@/lib/auth/server";
-import { slugify } from "@/lib/events";
+import { EVENT_MODE, slugify } from "@/lib/events";
+import { getMasterData } from "@/lib/master-data.server";
 
 function read(form: FormData, key: string) {
   return String(form.get(key) ?? "").trim();
@@ -20,6 +21,9 @@ export async function saveEvent(form: FormData) {
   const startAt = read(form, "startAt");
   const endAt = read(form, "endAt");
   const status = read(form, "intent") === "publish" ? "published" : "draft";
+  const eventTypes = await getMasterData("event-types");
+  const eventModes = await getMasterData("event-modes");
+  const type = read(form, "type") || eventTypes[0]?.value || "";
   const coverRaw = read(form, "cover");
   let cover: Record<string, unknown> | undefined;
   if (coverRaw) {
@@ -39,14 +43,26 @@ export async function saveEvent(form: FormData) {
   if (status === "published" && !cover)
     throw new Error("Upload a cover image before publishing.");
   const db = getAdminFirestore();
+  const existing = id
+    ? await db.collection("platforms/gdg/events").doc(id).get()
+    : null;
+  if (
+    !eventTypes.some((item) => item.value === type) &&
+    existing?.data()?.type !== type
+  )
+    throw new Error("Choose an event type from master data.");
+  const mode = read(form, "mode");
+  if (
+    !eventModes.some((item) => item.value === mode) &&
+    existing?.data()?.mode !== mode
+  )
+    throw new Error("Choose an event mode from master data.");
   const collisions = await db
     .collection("platforms/gdg/events")
     .where("slug", "==", slug)
     .get();
   if (collisions.docs.some((doc) => doc.id !== id))
     throw new Error("That slug is already in use.");
-  const mode = read(form, "mode") as "offline" | "online" | "hybrid";
-  const type = read(form, "type") || "Other";
   const tags = read(form, "tags")
     .split(",")
     .map((tag) => tag.trim())
@@ -57,9 +73,6 @@ export async function saveEvent(form: FormData) {
   if (capacity !== null && (!Number.isSafeInteger(capacity) || capacity < 1)) {
     throw new Error("Capacity must be a positive whole number.");
   }
-  const existing = id
-    ? await db.collection("platforms/gdg/events").doc(id).get()
-    : null;
   const data = {
     title,
     slug,
@@ -73,7 +86,7 @@ export async function saveEvent(form: FormData) {
     timeZone: read(form, "timeZone") || "Asia/Kolkata",
     mode,
     venue:
-      mode !== "online"
+      mode !== EVENT_MODE.online
         ? {
             name: read(form, "venueName"),
             address: read(form, "venueAddress"),
@@ -81,7 +94,7 @@ export async function saveEvent(form: FormData) {
           }
         : FieldValue.delete(),
     online:
-      mode !== "offline"
+      mode !== EVENT_MODE.offline
         ? { platform: read(form, "platform"), url: read(form, "onlineUrl") }
         : FieldValue.delete(),
     cover: cover ?? existing?.data()?.cover ?? null,
