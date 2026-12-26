@@ -3,6 +3,7 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { FieldValue } from "firebase-admin/firestore";
 import { getAdminFirestore } from "@/lib/auth/server";
 import { serverEnv } from "@/lib/env";
+import { gdgPaths } from "@/lib/firestore-paths";
 
 function hash(value: string, day: string) {
   const key =
@@ -26,7 +27,7 @@ export async function allowVerifyRequest(ip: string) {
   const day = now.toISOString().slice(0, 10);
   const ipHash = hash(ip, day);
   const rateRef = db.doc(
-    `certificateVerifyLimits/${hash(`${minute}:${ipHash}`, day)}`,
+    gdgPaths.certificateVerifyLimit(hash(`${minute}:${ipHash}`, day)),
   );
   const count = await db.runTransaction(async (transaction) => {
     const snapshot = await transaction.get(rateRef);
@@ -66,7 +67,7 @@ export async function recordVerification(options: {
   ipHash: string;
 }) {
   const db = getAdminFirestore();
-  const certRef = db.doc(`certificates/${options.certId}`);
+  const certRef = db.doc(`platforms/gdg/certificates/${options.certId}`);
   await db.runTransaction(async (transaction) => {
     const cert = await transaction.get(certRef);
     if (!cert.exists) return;

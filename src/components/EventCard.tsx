@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import {
+  ArrowRight,
   CalendarDays,
   Code2,
   Flame,
@@ -9,6 +10,7 @@ import {
   Trophy,
 } from "lucide-react";
 import type { EventItem } from "@/lib/data";
+import { formatDate } from "@/lib/date";
 
 const coverTones = {
   blue: "bg-gblue text-on-blue",
@@ -27,23 +29,14 @@ function eventIcon(tag: string) {
 }
 
 function DateBadge({ date }: { date: string }) {
-  const value = new Date(date);
-  if (Number.isNaN(value.getTime())) return null;
-  const month = value.toLocaleDateString("en-IN", {
-    month: "short",
-    timeZone: "Asia/Kolkata",
-  });
-  const day = value.toLocaleDateString("en-IN", {
-    day: "numeric",
-    timeZone: "Asia/Kolkata",
-  });
+  const label = formatDate(date);
+  if (label === "—") return null;
   return (
     <time
       dateTime={date}
       className="absolute left-4 top-4 z-10 grid min-w-16 place-items-center rounded-xl bg-card px-3 py-2 text-ink shadow-sm"
     >
-      <span className="text-xs uppercase text-mute">{month}</span>
-      <span className="text-2xl font-semibold leading-tight">{day}</span>
+      <span className="text-sm font-semibold leading-tight">{label}</span>
     </time>
   );
 }
@@ -93,10 +86,7 @@ export default function EventCard({
   event: EventItem;
   past?: boolean;
 }) {
-  const dateLabel = new Date(event.date).toLocaleDateString("en-IN", {
-    dateStyle: "long",
-    timeZone: "Asia/Kolkata",
-  });
+  const dateLabel = formatDate(event.date);
   return (
     <article className="group flex min-w-0 flex-col overflow-hidden rounded-3xl border border-line bg-card transition-shadow hover:shadow-lg">
       <Link
@@ -118,7 +108,7 @@ export default function EventCard({
           </p>
           <span className="mt-4 text-sm font-semibold text-gblue">
             {past ? "View event details" : "View details"}{" "}
-            <span aria-hidden="true">→</span>
+            <ArrowRight aria-hidden="true" className="ml-1 inline size-4" />
           </span>
         </div>
       </Link>

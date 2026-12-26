@@ -88,25 +88,27 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     media.addEventListener("change", onSystemChange);
     const unsubscribe = isFirebaseConfigured
       ? onAuthStateChanged(auth, async (user) => {
-      if (!user) return;
-      try {
-        const { getDoc, doc } = await import("firebase/firestore");
-        const { db } = await import("@/lib/firebase");
-        const snapshot = await getDoc(doc(db, "users", user.uid));
-        const accountTheme = snapshot.data()?.settings?.preferences?.theme;
-        if (!validTheme(accountTheme)) return;
-        themeRef.current = accountTheme;
-        setThemeState(accountTheme);
-        try {
-          localStorage.setItem("theme", accountTheme);
-        } catch {
-          /* local preference only */
-        }
-        applyTheme(accountTheme, media.matches);
-      } catch {
-        // Keep the local/system preference if account settings are unavailable.
-      }
-      })
+          if (!user) return;
+          try {
+            const { getDoc, doc } = await import("firebase/firestore");
+            const { db } = await import("@/lib/firebase");
+            const snapshot = await getDoc(
+              doc(db, "platforms/gdg/users", user.uid),
+            );
+            const accountTheme = snapshot.data()?.settings?.preferences?.theme;
+            if (!validTheme(accountTheme)) return;
+            themeRef.current = accountTheme;
+            setThemeState(accountTheme);
+            try {
+              localStorage.setItem("theme", accountTheme);
+            } catch {
+              /* local preference only */
+            }
+            applyTheme(accountTheme, media.matches);
+          } catch {
+            // Keep the local/system preference if account settings are unavailable.
+          }
+        })
       : () => {};
     return () => {
       window.removeEventListener("storage", onStorage);

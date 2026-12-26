@@ -3,7 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cookies } from "next/headers";
-import { CalendarDays, MapPin } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, CalendarDays, MapPin } from "lucide-react";
 import Brackets from "@/components/Brackets";
 import EventShareButton from "./EventShareButton";
 import RegisterButton from "./RegisterButton";
@@ -13,12 +13,14 @@ import {
   verifySessionCookie,
 } from "@/lib/auth/server";
 import type { EventRecord } from "@/lib/events";
+import { getMasterData } from "@/lib/master-data.server";
+import { formatDate, formatTime } from "@/lib/date";
 
 export const dynamic = "force-dynamic";
 
 async function findEvent(slug: string) {
   const snap = await getAdminFirestore()
-    .collection("events")
+    .collection("platforms/gdg/events")
     .where("slug", "==", slug)
     .limit(1)
     .get();
@@ -89,9 +91,9 @@ function dateTime(
   options: Intl.DateTimeFormatOptions,
 ) {
   if (!value) return "Time to be announced";
-  return new Intl.DateTimeFormat("en-IN", { ...options, timeZone }).format(
-    new Date(value),
-  );
+  return options.hour || options.minute
+    ? formatTime(value, timeZone)
+    : formatDate(value, timeZone);
 }
 
 export default async function EventDetailPage({
@@ -100,8 +102,16 @@ export default async function EventDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const event = await findEvent(slug);
+  const [event, eventTypes, eventModes] = await Promise.all([
+    findEvent(slug),
+    getMasterData("event-types"),
+    getMasterData("event-modes"),
+  ]);
   if (!event) notFound();
+  const eventTypeLabel =
+    eventTypes.find((item) => item.value === event.type)?.label ?? event.type;
+  const eventModeLabel =
+    eventModes.find((item) => item.value === event.mode)?.label ?? event.mode;
 
   const now = Date.now();
   const startMs = event.startAt ? new Date(event.startAt).getTime() : 0;
@@ -113,7 +123,7 @@ export default async function EventDetailPage({
   let registrationStatus = "";
   if (token) {
     const registration = await getAdminFirestore()
-      .collection("events")
+      .collection("platforms/gdg/events")
       .doc(event.id)
       .collection("registrations")
       .doc(token.uid)
@@ -145,7 +155,8 @@ export default async function EventDetailPage({
         href="/events"
         className="inline-flex items-center gap-2 text-sm text-mute transition-colors hover:text-gblue"
       >
-        ← <span>All events</span>
+        <ArrowLeft aria-hidden="true" className="size-4" />
+        <span>All events</span>
       </Link>
 
       <div className="relative mt-6 flex aspect-[2.15/1] max-h-[430px] min-h-44 items-center justify-center overflow-hidden rounded-3xl border border-line bg-wash sm:aspect-[2.6/1]">
@@ -166,11 +177,11 @@ export default async function EventDetailPage({
       <header className="mt-6">
         <div className="flex flex-wrap gap-2">
           <span className="rounded-full bg-gblue/10 px-4 py-1.5 text-sm font-medium text-gblue">
-            {event.type}
+            {eventTypeLabel}
           </span>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-wash px-4 py-1.5 text-sm capitalize text-mute">
             <MapPin size={15} />
-            {event.mode}
+            {eventModeLabel}
           </span>
           {event.status === "cancelled" && (
             <span className="rounded-full bg-gred/10 px-4 py-1.5 text-sm font-medium text-gred">
@@ -260,7 +271,8 @@ export default async function EventDetailPage({
                       rel="noopener noreferrer"
                       className="mt-3 inline-block text-gblue hover:underline"
                     >
-                      Get directions →
+                      Get directions
+                      <ArrowUpRight aria-hidden="true" className="ml-1 inline size-4" />
                     </a>
                   )}
                 </div>
@@ -285,9 +297,8 @@ export default async function EventDetailPage({
               <div>
                 <p className="font-semibold">
                   {dateTime(event.startAt, timeZone, {
-                    weekday: "short",
-                    day: "numeric",
-                    month: "short",
+                    day: "2-digit",
+                    month: "2-digit",
                     year: "numeric",
                   })}
                 </p>

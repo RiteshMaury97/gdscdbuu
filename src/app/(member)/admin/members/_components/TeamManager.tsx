@@ -22,6 +22,7 @@ import {
   type TeamColor,
   type TeamLabelPosition,
 } from "@/lib/team";
+import type { MasterDataItem } from "@/lib/master-data";
 export type TeamRow = {
   id: string;
   uid: string;
@@ -32,6 +33,7 @@ export type TeamRow = {
   photo: StoredImage | null;
   links: Record<string, string>;
   batch: string;
+  session: string;
   order: number;
   visible: boolean;
   slug: string;
@@ -56,11 +58,12 @@ const empty = (): Omit<TeamRow, "id"> => ({
   uid: "",
   name: "",
   titleRole: "",
-  group: "core",
+  group: "",
   bio: "",
   photo: null,
   links: {},
   batch: "",
+  session: "",
   order: 0,
   visible: true,
   slug: "",
@@ -77,28 +80,18 @@ const empty = (): Omit<TeamRow, "id"> => ({
 export default function TeamManager({
   initialEntries,
   members,
+  teamGroups,
+  teamSessions,
 }: {
   initialEntries: TeamRow[];
   members: MemberOption[];
+  teamGroups: MasterDataItem[];
+  teamSessions: MasterDataItem[];
 }) {
   const [entries, setEntries] = useState(initialEntries);
-  const [searchQuery, setSearchQuery] = useState("");
   const [form, setForm] = useState<TeamRow | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [photoBusy, setPhotoBusy] = useState(false);
-  const [photoRemoving, setPhotoRemoving] = useState(false);
-  const [removeBackgroundOnUpload, setRemoveBackgroundOnUpload] =
-    useState(false);
-  const normalizedSearch = searchQuery.trim().toLocaleLowerCase();
-  const filteredEntries = entries
-    .map((entry, index) => ({ entry, index }))
-    .filter(({ entry }) =>
-      [entry.name, entry.titleRole, entry.group, entry.email]
-        .join(" ")
-        .toLocaleLowerCase()
-        .includes(normalizedSearch),
-    );
   async function save() {
     if (!form) return;
     if (!form.name.trim() || !form.titleRole.trim()) {
@@ -110,12 +103,6 @@ export default function TeamManager({
     try {
       const result = await saveTeamEntry({
         ...form,
-        group: form.group as
-          | "lead"
-          | "faculty"
-          | "core"
-          | "volunteer"
-          | "alumni",
         photo: form.photo ?? undefined,
       });
       if (!result.success) {
@@ -198,12 +185,23 @@ export default function TeamManager({
     }
   }
   async function reorder(index: number, delta: number) {
-    const next = [...entries];
+    const sessionList = [...sessionEntries];
     const target = index + delta;
-    if (target < 0 || target >= next.length) return;
-    [next[index], next[target]] = [next[target], next[index]];
+    if (target < 0 || target >= sessionList.length) return;
+    [sessionList[index], sessionList[target]] = [
+      sessionList[target],
+      sessionList[index],
+    ];
+    const orderById = new Map(
+      sessionList.map((entry, position) => [entry.id, position]),
+    );
+    const next = entries.map((entry) =>
+      orderById.has(entry.id)
+        ? { ...entry, order: orderById.get(entry.id)! }
+        : entry,
+    );
     setEntries(next);
-    await reorderTeamEntries(next.map((x) => x.id));
+    await reorderTeamEntries(sessionList.map((entry) => entry.id));
   }
   return (
     <main className="mx-auto max-w-6xl px-4 py-8 sm:px-7">
@@ -218,36 +216,55 @@ export default function TeamManager({
             or entered manually.
           </p>
         </div>
-        <button
-          onClick={() => setForm({ ...empty(), id: "", order: entries.length })}
-          className="rounded-full bg-gblue px-4 py-2.5 text-sm font-semibold text-on-blue"
-        >
-          Add team entry
-        </button>
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="text-sm font-medium text-ink">
+            Team session / year
+            <select
+              value={selectedSession}
+              onChange={(event) => setSelectedSession(event.target.value)}
+              className="mt-1 block min-w-44 rounded-full border border-border bg-card px-4 py-2.5"
+            >
+              {sessions.map((session) => (
+                <option key={session.value} value={session.value}>
+                  {session.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            onClick={() =>
+              setForm({
+                ...empty(),
+                id: "",
+                group: teamGroups[0]?.value ?? "",
+                session: selectedSession,
+                order: sessionEntries.length,
+              })
+            }
+            disabled={
+              !teamSessions.length ||
+              !teamGroups.length ||
+              !knownSessionValues.has(selectedSession)
+            }
+            className="rounded-full bg-gblue px-4 py-2.5 text-sm font-semibold text-on-blue"
+          >
+            Add team entry
+          </button>
+        </div>
       </div>
+      {(!teamSessions.length || !teamGroups.length) && (
+        <p role="status" className="mt-4 rounded-xl bg-gyellow/10 p-3 text-sm">
+          Add at least one team session and team group in Master data before
+          creating a team entry.
+        </p>
+      )}
       {message && (
         <p role="status" className="mt-4 rounded-xl bg-gblue/10 p-3 text-sm">
           {message}
         </p>
       )}
       <div className="mt-6 grid gap-3">
-        {entries.length > 0 && (
-          <label className="relative block">
-            <Search
-              aria-hidden="true"
-              className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-mute"
-            />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(event) => setSearchQuery(event.target.value)}
-              placeholder="Search team members"
-              aria-label="Search team members"
-              className="w-full rounded-xl border border-border bg-card py-2.5 pl-10 pr-3 text-sm text-ink placeholder:text-mute"
-            />
-          </label>
-        )}
-        {filteredEntries.map(({ entry: e, index: i }) => (
+        {entries.map((e, i) => (
           <article
             key={e.id}
             className="flex flex-wrap items-center gap-4 rounded-2xl border border-border bg-card p-4"
@@ -268,7 +285,14 @@ export default function TeamManager({
             <div className="min-w-40 flex-1">
               <h2 className="font-semibold text-ink">{e.name}</h2>
               <p className="text-sm text-mute">
-                {e.titleRole} · {e.group} · {e.visible ? "Visible" : "Hidden"}
+                {[
+                  e.titleRole,
+                  teamGroups.find((item) => item.value === e.group)?.label ??
+                    e.group,
+                  (sessions.find((item) => item.value === e.session)?.label ??
+                    e.session) || "Session not set",
+                  e.visible ? "Visible" : "Hidden",
+                ].join(" · ")}
               </p>
             </div>
             <button
@@ -311,10 +335,10 @@ export default function TeamManager({
             </button>
           </article>
         ))}
-        {!entries.length && (
+        {!sessionEntries.length && (
           <p className="rounded-2xl border border-dashed border-border p-10 text-center text-sm text-mute">
-            No team entries yet. Public page will use its existing fallback
-            until the first entry is saved.
+            No entries for this session yet. Add a team entry to start this
+            session’s public team.
           </p>
         )}
         {entries.length > 0 && filteredEntries.length === 0 && (
@@ -414,17 +438,36 @@ export default function TeamManager({
                 />
               </label>
               <label className="text-sm">
+                Team session / academic year
+                <select
+                  value={form.session}
+                  onChange={(event) =>
+                    setForm({ ...form, session: event.target.value })
+                  }
+                  required
+                  className="mt-1 block w-full rounded-lg border border-border px-3 py-2"
+                >
+                  <option value="">Choose a master session</option>
+                  {sessions.map((session) => (
+                    <option key={session.value} value={session.value}>
+                      {session.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="text-sm">
                 Group
                 <select
                   value={form.group}
                   onChange={(e) => setForm({ ...form, group: e.target.value })}
                   className="mt-1 block w-full rounded-lg border border-border px-3 py-2"
                 >
-                  <option value="lead">President</option>
-                  <option value="faculty">Faculty</option>
-                  <option value="core">Core team</option>
-                  <option value="volunteer">Volunteers</option>
-                  <option value="alumni">Alumni</option>
+                  <option value="">Choose a master group</option>
+                  {groups.map((group) => (
+                    <option key={group.value} value={group.value}>
+                      {group.label}
+                    </option>
+                  ))}
                 </select>
               </label>
               <label className="text-sm">

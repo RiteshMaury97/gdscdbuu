@@ -31,7 +31,7 @@ export default async function MyCertificatePage({
 }) {
   const [{ certId }, user] = await Promise.all([params, requireUser()]);
   const certificate = await getAdminFirestore()
-    .doc(`certificates/${certId}`)
+    .doc(`platforms/gdg/certificates/${certId}`)
     .get();
   if (!certificate.exists) {
     return (

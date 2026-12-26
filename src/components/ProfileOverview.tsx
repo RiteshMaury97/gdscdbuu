@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import ImageKitImage from "@/components/ImageKitImage";
 import type { UserProfile } from "@/lib/profile";
+import type { MasterDataItem } from "@/lib/master-data";
 
 type EventInfo = { id: string; title: string; date: string; tag: string };
 type ChecklistItem = { label: string; done: boolean };
@@ -11,7 +12,7 @@ type ProfileOverviewProps = {
   roleLabel: string;
   memberSince: string;
   events: EventInfo[];
-  interestOptions: string[];
+  interestOptions: MasterDataItem[];
   completion: number;
   checklist: ChecklistItem[];
   shareMessage: string;
@@ -266,13 +267,14 @@ export default function ProfileOverview({
             <ul className="flex flex-wrap gap-2">
               {(profile.interests.length
                 ? profile.interests
-                : interestOptions
+                : interestOptions.map((item) => item.value)
               ).map((interest) => (
                 <li
                   key={interest}
                   className={`rounded-full border px-3 py-1 text-sm ${profile.interests.includes(interest) ? "border-ggreen/40 bg-ggreen/10 text-ggreen" : "border-line text-mute"}`}
                 >
-                  {interest}
+                  {interestOptions.find((item) => item.value === interest)
+                    ?.label ?? interest}
                 </li>
               ))}
               <li>

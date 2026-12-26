@@ -15,6 +15,7 @@ export default async function MyEventsPage() {
     const db = getAdminFirestore();
     const snap = await db
       .collectionGroup("registrations")
+      .where("organizationId", "==", "gdg")
       .where("uid", "==", user.uid)
       .get();
     registrations = await Promise.all(

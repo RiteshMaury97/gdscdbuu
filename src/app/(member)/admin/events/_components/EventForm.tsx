@@ -5,6 +5,7 @@ import FileDropzone from "@/components/FileDropzone";
 import type { StoredImage } from "@/lib/imagekit/types";
 import { slugify } from "@/lib/events";
 import { saveEvent } from "../actions";
+import type { MasterDataItem } from "@/lib/master-data";
 
 // Firestore event values include nested objects (cover, venue, registration),
 // so the index signature must allow values beyond plain form fields.
@@ -12,9 +13,13 @@ type Values = Record<string, unknown> & { cover?: StoredImage };
 export default function EventForm({
   id,
   initial = {},
+  eventTypes,
+  eventModes,
 }: {
   id?: string;
   initial?: Values;
+  eventTypes: MasterDataItem[];
+  eventModes: MasterDataItem[];
 }) {
   const [title, setTitle] = useState(String(initial.title ?? ""));
   const [slug, setSlug] = useState(String(initial.slug ?? ""));
@@ -29,8 +34,18 @@ export default function EventForm({
         try {
           await saveEvent(form);
         } catch (cause) {
-          if (cause && typeof cause === "object" && "digest" in cause && String(cause.digest).startsWith("NEXT_REDIRECT")) throw cause;
-          setError(cause instanceof Error ? cause.message : "Could not save this event.");
+          if (
+            cause &&
+            typeof cause === "object" &&
+            "digest" in cause &&
+            String(cause.digest).startsWith("NEXT_REDIRECT")
+          )
+            throw cause;
+          setError(
+            cause instanceof Error
+              ? cause.message
+              : "Could not save this event.",
+          );
         }
       }}
       className="space-y-7"
@@ -110,19 +125,13 @@ export default function EventForm({
             Event type
             <select
               name="type"
-              defaultValue={String(initial.type ?? "Workshop")}
+              defaultValue={String(initial.type ?? eventTypes[0]?.value ?? "")}
               className="rounded-xl border border-border px-3 py-2.5 font-normal"
             >
-              {[
-                "Workshop",
-                "Hackathon",
-                "Talk",
-                "Study jam",
-                "Meetup",
-                "Contest",
-                "Other",
-              ].map((x) => (
-                <option key={x}>{x}</option>
+              {eventTypes.map((item) => (
+                <option key={item.value} value={item.value}>
+                  {item.label}
+                </option>
               ))}
             </select>
           </label>
@@ -188,11 +197,13 @@ export default function EventForm({
             Mode
             <select
               name="mode"
-              defaultValue={String(initial.mode ?? "offline")}
+              defaultValue={String(initial.mode ?? eventModes[0]?.value ?? "")}
               className="rounded-xl border border-border px-3 py-2.5 font-normal"
             >
-              {["offline", "online", "hybrid"].map((x) => (
-                <option key={x}>{x}</option>
+              {eventModes.map((item) => (
+                <option key={item.value} value={item.value}>
+                  {item.label}
+                </option>
               ))}
             </select>
           </label>

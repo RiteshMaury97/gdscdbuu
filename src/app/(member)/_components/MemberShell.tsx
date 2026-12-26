@@ -121,7 +121,7 @@ export default function MemberShell({
   }, [drawer]);
   useEffect(() => {
     let cancelled = false;
-    void getDoc(doc(db, "users", user.uid))
+    void getDoc(doc(db, "platforms/gdg/users", user.uid))
       .then((snapshot) => {
         if (cancelled || !snapshot.exists()) return;
         const profile = snapshot.data();
@@ -243,8 +243,13 @@ export default function MemberShell({
   const workspaceNavigation = visibleNavigation.filter(
     (item) => !item.href.startsWith("/admin/"),
   );
-  const adminNavigation = visibleNavigation.filter((item) =>
-    item.href.startsWith("/admin/"),
+  const adminNavigation = visibleNavigation.filter(
+    (item) =>
+      item.href.startsWith("/admin/") &&
+      !item.href.startsWith("/admin/master-data/"),
+  );
+  const masterDataNavigation = visibleNavigation.filter((item) =>
+    item.href.startsWith("/admin/master-data/"),
   );
   function renderNavigationItem(item: (typeof memberNavigation)[number]) {
     const active =
@@ -289,6 +294,19 @@ export default function MemberShell({
             </h2>
           )}
           {adminNavigation.map(renderNavigationItem)}
+        </section>
+      )}
+      {masterDataNavigation.length > 0 && (
+        <section
+          aria-label="Master data"
+          className={`${workspaceNavigation.length || adminNavigation.length ? "mt-5 border-t border-border pt-4" : ""} space-y-1`}
+        >
+          {(!collapsed || drawer) && (
+            <h2 className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-mute">
+              Master data
+            </h2>
+          )}
+          {masterDataNavigation.map(renderNavigationItem)}
         </section>
       )}
     </nav>
@@ -428,9 +446,7 @@ export default function MemberShell({
         id="main"
         className={`min-w-0 px-4 py-6 sm:px-6 md:px-8 ${collapsed ? "md:ml-[72px]" : "md:ml-[240px]"}`}
       >
-        <div
-          className={`mx-auto w-full ${isAdminPath ? "max-w-[1680px]" : "max-w-6xl"}`}
-        >
+        <div className="mx-auto w-full max-w-7xl">
           <MemberContext.Provider value={activeUser}>
             {children}
           </MemberContext.Provider>

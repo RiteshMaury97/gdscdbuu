@@ -2,25 +2,14 @@ import "server-only";
 import { cache } from "react";
 import { getAdminFirestore } from "@/lib/auth/server";
 import { MissingEnvError } from "@/lib/env";
-import {
-  fallbackTeamMembers,
-  toTeamMember,
-  type TeamGroup,
-  type TeamMember,
-} from "@/lib/team";
-
-const groupOrder: Record<TeamGroup, number> = {
-  lead: 0,
-  faculty: 1,
-  core: 2,
-  volunteer: 3,
-  alumni: 3,
-};
+import { fallbackTeamMembers, toTeamMember, type TeamMember } from "@/lib/team";
+const sessionYear = (session: string) =>
+  Number(session.match(/(?:19|20)\d{2}/)?.[0] ?? 0);
 
 export const getPublicTeamMembers = cache(async (): Promise<TeamMember[]> => {
   try {
     const snapshot = await getAdminFirestore()
-      .collection("teamMembers")
+      .collection("platforms/gdg/teamMembers")
       .where("visible", "==", true)
       .limit(100)
       .get();
@@ -66,7 +55,9 @@ export const getPublicTeamMembers = cache(async (): Promise<TeamMember[]> => {
       }))
       .sort(
         (a, b) =>
-          groupOrder[a.group] - groupOrder[b.group] || a.order - b.order,
+          sessionYear(b.session) - sessionYear(a.session) ||
+          b.session.localeCompare(a.session) ||
+          a.order - b.order,
       );
   } catch (error) {
     console.error(

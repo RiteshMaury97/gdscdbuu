@@ -827,7 +827,7 @@ export function TeamLanyardRail({
       const { width, carousel } = L.size;
       const dt = s.last ? Math.min(0.1, (now - s.last) / 1000) : 1 / 60;
       s.last = now;
-      // sub-steps of at most ~6 ms keep the springs accurate when frames arrive slowly (60 fps → 3)
+      // sub-steps of at most ~6 ms keep the springs accurate when frames arrive slowly (60 fps to 3)
       const sub = Math.max(3, Math.ceil(dt / 0.006));
       const h = dt / sub;
       let busy = false;

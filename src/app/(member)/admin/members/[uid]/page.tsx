@@ -3,6 +3,8 @@ import ImageKitImage from "@/components/ImageKitImage";
 import { notFound } from "next/navigation";
 import { getAdminFirestore, requireRole } from "@/lib/auth/server";
 import { addMemberNote } from "../actions";
+import { ArrowLeft } from "lucide-react";
+import { formatDateTime } from "@/lib/date";
 const show = (v: unknown) =>
   v == null || v === "" ? "—" : Array.isArray(v) ? v.join(", ") : String(v);
 export default async function MemberDetail({
@@ -14,23 +16,37 @@ export default async function MemberDetail({
   if (!actor) return null;
   const { uid } = await params,
     db = getAdminFirestore(),
-    ref = db.collection("users").doc(uid),
+    ref = db.collection("platforms/gdg/users").doc(uid),
     snap = await ref.get();
   if (!snap.exists) notFound();
   const p = snap.data()!;
-  const [notes, logs, subs] = await Promise.all([
+  const [notes, logs, subs, access] = await Promise.all([
     ref.collection("adminNotes").orderBy("createdAt", "desc").limit(50).get(),
     db
-      .collection("auditLog")
+      .collection("platforms/gdg/auditLog")
       .where("targetUid", "==", uid)
       .orderBy("createdAt", "desc")
       .limit(50)
       .get(),
-    db.collection("subscribers").where("uid", "==", uid).limit(1).get(),
+    db
+      .collection("platforms/gdg/subscribers")
+      .where("uid", "==", uid)
+      .limit(1)
+      .get(),
+    db.collection("platforms/gdg/userAccess").doc(uid).get(),
   ]);
+  const role = String(
+    access.data()?.organizations?.gdg?.role ?? p.role ?? "member",
+  );
+  const status = String(
+    access.data()?.organizations?.gdg?.status ??
+      access.data()?.status ??
+      p.status ??
+      "active",
+  );
   const iso = (v: unknown) =>
     v && typeof (v as { toDate?: unknown }).toDate === "function"
-      ? (v as { toDate: () => Date }).toDate().toLocaleString()
+      ? formatDateTime((v as { toDate: () => Date }).toDate())
       : "—";
   const events = Array.isArray(p.eventsAttended)
       ? (p.eventsAttended as string[])
@@ -41,7 +57,8 @@ export default async function MemberDetail({
   return (
     <main className="mx-auto max-w-5xl px-4 py-8 sm:px-7">
       <Link href="/admin/members" className="text-sm font-semibold text-gblue">
-        ← All members
+        <ArrowLeft aria-hidden="true" className="mr-1 inline size-4" />
+        All members
       </Link>
       <header className="mt-5 flex flex-wrap items-center gap-4 rounded-2xl border border-border bg-card p-5">
         <div className="flex size-16 items-center justify-center overflow-hidden rounded-full bg-gblue/10 text-xl font-bold text-gblue">
@@ -60,8 +77,7 @@ export default async function MemberDetail({
         <div className="min-w-48 flex-1">
           <h1 className="text-2xl font-bold text-ink">{show(p.displayName)}</h1>
           <p className="text-sm text-mute">
-            {show(p.email)} · {show(p.role ?? "member")} ·{" "}
-            {show(p.status ?? "active")}
+            {show(p.email)} · {show(role)} · {show(status)}
           </p>
           <p className="mt-1 text-xs text-mute">
             Joined {iso(p.createdAt)} · Last active {iso(p.lastActiveAt)}

@@ -109,7 +109,9 @@ export default function TemplateEditor({
   );
   useEffect(() => {
     if (!templateId) return;
-    void getDoc(doc(db, "certificateTemplates", templateId)).then((s) => {
+    void getDoc(
+      doc(db, "platforms/gdg/certificateTemplates", templateId),
+    ).then((s) => {
       if (!s.exists()) {
         setError("Template not found.");
         return;
@@ -336,7 +338,7 @@ export default function TemplateEditor({
     try {
       const id =
         copy || !templateId
-          ? doc(collection(db, "certificateTemplates")).id
+          ? doc(collection(db, "platforms/gdg/certificateTemplates")).id
           : templateId;
       const data = {
         name: name.trim(),
@@ -357,7 +359,7 @@ export default function TemplateEditor({
       if (defaultTemplate) {
         const defaults = await getDocs(
           query(
-            collection(db, "certificateTemplates"),
+            collection(db, "platforms/gdg/certificateTemplates"),
             where("isDefault", "==", true),
           ),
         );
@@ -370,12 +372,18 @@ export default function TemplateEditor({
               updatedAt: serverTimestamp(),
             }),
           );
-        batch.set(doc(db, "certificateTemplates", id), data, { merge: true });
-        await batch.commit();
-      } else {
-        await setDoc(doc(db, "certificateTemplates", id), data, {
+        batch.set(doc(db, "platforms/gdg/certificateTemplates", id), data, {
           merge: true,
         });
+        await batch.commit();
+      } else {
+        await setDoc(
+          doc(db, "platforms/gdg/certificateTemplates", id),
+          data,
+          {
+            merge: true,
+          },
+        );
       }
       setMessage("Template saved.");
       router.push(`/admin/certificates/templates/${id}`);

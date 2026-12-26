@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import EventCard, { EventCover } from "@/components/EventCard";
 import type { EventItem } from "@/lib/data";
+import { formatDate } from "@/lib/date";
 
 type When = "upcoming" | "past";
 
@@ -120,10 +121,7 @@ export default function EventsExplorer({
             </h2>
             <p className="mt-3 text-mute">{featured.desc}</p>
             <p className="mt-4 text-sm text-mute">
-              {new Date(featured.date).toLocaleDateString("en-IN", {
-                dateStyle: "long",
-                timeZone: "Asia/Kolkata",
-              })}
+              {formatDate(featured.date)}
               {featured.place ? ` · ${featured.place}` : ""}
             </p>
             <Link

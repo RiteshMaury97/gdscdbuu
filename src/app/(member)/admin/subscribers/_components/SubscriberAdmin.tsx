@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { formatDate } from "@/lib/date";
 import {
   addSubscriber,
   changeSubscriberStatus,
@@ -27,8 +28,7 @@ type Campaign = {
   failed: number;
 };
 const statuses = ["all", "active", "pending", "unsubscribed", "bounced"];
-const dateLabel = (date: string | null) =>
-  date ? new Date(date).toLocaleDateString() : "—";
+const dateLabel = (date: string | null) => formatDate(date);
 
 export function SubscriberAdmin({
   initialRows,

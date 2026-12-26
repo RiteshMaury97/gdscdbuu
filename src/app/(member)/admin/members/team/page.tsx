@@ -1,19 +1,22 @@
 import { getAdminFirestore, requireRole } from "@/lib/auth/server";
+import { getMasterData } from "@/lib/master-data.server";
 import TeamManager, { type TeamRow } from "../_components/TeamManager";
 export default async function ManageTeamPage() {
   const actor = await requireRole(["admin", "lead"]);
   if (!actor) return null;
-  const [team, members] = await Promise.all([
+  const [team, members, teamGroups, teamSessions] = await Promise.all([
     getAdminFirestore()
-      .collection("teamMembers")
+      .collection("platforms/gdg/teamMembers")
       .orderBy("order")
       .limit(100)
       .get(),
     getAdminFirestore()
-      .collection("users")
+      .collection("platforms/gdg/users")
       .orderBy("displayName")
       .limit(250)
       .get(),
+    getMasterData("team-groups"),
+    getMasterData("team-sessions"),
   ]);
   const entries: TeamRow[] = team.docs.map((d) => {
     const v = d.data();
@@ -22,7 +25,7 @@ export default async function ManageTeamPage() {
       uid: String(v.uid ?? ""),
       name: String(v.name ?? ""),
       titleRole: String(v.titleRole ?? ""),
-      group: String(v.group ?? "core"),
+      group: String(v.group ?? teamGroups[2]?.value ?? ""),
       bio: String(v.bio ?? ""),
       photo:
         v.photo && typeof v.photo === "object"
@@ -33,6 +36,7 @@ export default async function ManageTeamPage() {
           ? (v.links as Record<string, string>)
           : {},
       batch: String(v.batch ?? ""),
+      session: String(v.session ?? "Session not set"),
       order: Number(v.order ?? 0),
       visible: v.visible === true,
       slug: String(v.slug ?? ""),
@@ -53,20 +57,10 @@ export default async function ManageTeamPage() {
       showEmail: v.showEmail === true,
     };
   });
-  const options = members.docs.map((d) => {
-    const data = d.data();
-    const photo = data.photo;
-    return {
-      uid: d.id,
-      name: String(data.displayName ?? "Member"),
-      email: String(data.email ?? ""),
-      photoURL: String(data.photoURL ?? ""),
-      profilePhotoURL:
-        photo && typeof photo === "object" && "url" in photo &&
-        typeof photo.url === "string"
-          ? photo.url
-          : "",
-    };
-  });
+  const options = members.docs.map((d) => ({
+    uid: d.id,
+    name: String(d.data().displayName ?? "Member"),
+    email: String(d.data().email ?? ""),
+  }));
   return <TeamManager initialEntries={entries} members={options} />;
 }

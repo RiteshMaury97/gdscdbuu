@@ -1,5 +1,6 @@
 import type { StoredImage } from "@/lib/imagekit/types";
 import { team as sampleTeam } from "@/lib/data";
+import { masterDataCategories } from "@/lib/master-data";
 
 export const teamColors = [
   "blue",
@@ -21,7 +22,7 @@ export const teamLabelPositions = [
 
 export type TeamColor = string;
 export type TeamLabelPosition = (typeof teamLabelPositions)[number];
-export type TeamGroup = "lead" | "faculty" | "core" | "volunteer" | "alumni";
+export type TeamGroup = string;
 
 const teamColorHex: Record<(typeof teamColors)[number], string> = {
   blue: "#1a73e8",
@@ -54,6 +55,7 @@ export type TeamMember = {
   skills: string[];
   links: Record<string, string>;
   batch: string;
+  session: string;
   memberSince: string;
   email: string;
   showEmail: boolean;
@@ -99,6 +101,7 @@ function sampleMembers(): TeamMember[] {
       skills: ["Community", "Technology"],
       links: {},
       batch: "",
+      session: masterDataCategories["team-sessions"].defaults[0].value,
       memberSince: "",
       email: "",
       showEmail: false,
@@ -128,12 +131,7 @@ export function toTeamMember(
   const name = String(raw.name ?? "Team member").trim() || "Team member";
   const groupValue = String(raw.group ?? "core").toLowerCase();
   const group: TeamGroup =
-    groupValue === "lead" ||
-    groupValue === "faculty" ||
-    groupValue === "alumni" ||
-    groupValue === "volunteer"
-      ? groupValue
-      : "core";
+    groupValue || masterDataCategories["team-groups"].defaults[2]?.value || "";
   const colorValue = String(raw.color ?? "");
   const color =
     teamColors.includes(colorValue as (typeof teamColors)[number]) ||
@@ -196,6 +194,8 @@ export function toTeamMember(
       : [],
     links: safeLinks,
     batch: String(raw.batch ?? ""),
+    session:
+      String(raw.session ?? "Session not set").trim() || "Session not set",
     memberSince: String(raw.memberSince ?? ""),
     email: String(raw.email ?? ""),
     showEmail: raw.showEmail === true,

@@ -20,11 +20,15 @@ const socialLinks = [
 
 export default function TeamMemberDetail({
   member,
+  groupLabel,
+  sessionLabel,
   previousSlug,
   nextSlug,
   modal = false,
 }: {
   member: TeamMember;
+  groupLabel: string;
+  sessionLabel: string;
   previousSlug?: string;
   nextSlug?: string;
   modal?: boolean;
@@ -46,8 +50,11 @@ export default function TeamMemberDetail({
       </div>
       <div>
         <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded-full bg-wash px-3 py-1 text-xs font-medium text-mute">
+            {sessionLabel}
+          </span>
           <span className="rounded-full bg-wash px-3 py-1 text-xs font-medium capitalize text-mute">
-            {member.group}
+            {groupLabel}
           </span>
           {member.batch && (
             <span className="rounded-full bg-wash px-3 py-1 text-xs text-mute">

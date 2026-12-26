@@ -3,20 +3,21 @@ import Link from "next/link";
 import ImageKitImage from "@/components/ImageKitImage";
 import { getAdminFirestore, requireUser } from "@/lib/auth/server";
 import type { IssuedCertificate } from "@/lib/certificates/types";
+import { formatDate } from "@/lib/date";
 
 export const metadata: Metadata = { title: "My certificates" };
 
 function issuedDate(value: unknown, fallback: string) {
   const date = (value as { toDate?: () => Date } | undefined)?.toDate?.();
   return date
-    ? date.toLocaleDateString("en-IN", { dateStyle: "medium" })
+    ? formatDate(date)
     : fallback;
 }
 
 export default async function MyCertificatesPage() {
   const user = await requireUser();
   const snapshot = await getAdminFirestore()
-    .collection("certificates")
+    .collection("platforms/gdg/certificates")
     .where("recipientUid", "==", user.uid)
     .get();
   const certificates = snapshot.docs

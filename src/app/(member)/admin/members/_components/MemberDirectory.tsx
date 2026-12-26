@@ -2,6 +2,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import ImageKitImage from "@/components/ImageKitImage";
+import { formatDate } from "@/lib/date";
 import {
   addMemberNote,
   deleteMember,
@@ -26,8 +27,7 @@ export type AdminMember = {
   complete: boolean;
   newsletter: boolean;
 };
-const date = (value: string | null) =>
-  value ? new Date(value).toLocaleDateString() : "—";
+const date = (value: string | null) => formatDate(value);
 export function MemberDirectory({
   initialMembers,
   actor,

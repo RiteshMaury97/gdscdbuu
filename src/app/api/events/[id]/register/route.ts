@@ -14,14 +14,14 @@ export async function POST(
     );
   const { id } = await params;
   const db = getAdminFirestore();
-  const eventRef = db.collection("events").doc(id);
+  const eventRef = db.collection("platforms/gdg/events").doc(id);
   const registrationRef = eventRef.collection("registrations").doc(token.uid);
   try {
     const result = await db.runTransaction(async (tx) => {
       const [eventSnap, regSnap, userSnap] = await Promise.all([
         tx.get(eventRef),
         tx.get(registrationRef),
-        tx.get(db.collection("users").doc(token.uid)),
+        tx.get(db.collection("platforms/gdg/users").doc(token.uid)),
       ]);
       if (!eventSnap.exists) throw new Error("Event not found.");
       if (regSnap.exists)
@@ -77,6 +77,7 @@ export async function POST(
           ? "pending"
           : "registered";
       tx.create(registrationRef, {
+        organizationId: "gdg",
         uid: token.uid,
         name: profile.displayName ?? token.name ?? "Member",
         email: token.email ?? "",
@@ -113,40 +114,92 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const token = await verifyRequestUser(request);
-  if (!token) return NextResponse.json({ error: "Sign in to manage your registration." }, { status: 401 });
+  if (!token)
+    return NextResponse.json(
+      { error: "Sign in to manage your registration." },
+      { status: 401 },
+    );
   const { id } = await params;
   const db = getAdminFirestore();
-  const eventRef = db.collection("events").doc(id);
+  const eventRef = db.collection("platforms/gdg/events").doc(id);
   const ownRef = eventRef.collection("registrations").doc(token.uid);
   try {
     await db.runTransaction(async (tx) => {
-      const [eventSnap, ownSnap] = await Promise.all([tx.get(eventRef), tx.get(ownRef)]);
-      if (!eventSnap.exists || !ownSnap.exists) throw new Error("Registration not found.");
+      const [eventSnap, ownSnap] = await Promise.all([
+        tx.get(eventRef),
+        tx.get(ownRef),
+      ]);
+      if (!eventSnap.exists || !ownSnap.exists)
+        throw new Error("Registration not found.");
       const status = String(ownSnap.data()?.status ?? "");
-      if (["cancelled", "rejected"].includes(status)) throw new Error("This registration is already inactive.");
-      if (["attended", "no_show"].includes(status)) throw new Error("An attendance record cannot be cancelled.");
+      if (["cancelled", "rejected"].includes(status))
+        throw new Error("This registration is already inactive.");
+      if (["attended", "no_show"].includes(status))
+        throw new Error("An attendance record cannot be cancelled.");
       const event = eventSnap.data()!;
-      const counts = event.counts ?? { registered: 0, waitlisted: 0, attended: 0 };
+      const counts = event.counts ?? {
+        registered: 0,
+        waitlisted: 0,
+        attended: 0,
+      };
       const wasWaitlisted = status === "waitlisted";
       let next = {
-        registered: Math.max(0, Number(counts.registered ?? 0) - (wasWaitlisted ? 0 : 1)),
-        waitlisted: Math.max(0, Number(counts.waitlisted ?? 0) - (wasWaitlisted ? 1 : 0)),
+        registered: Math.max(
+          0,
+          Number(counts.registered ?? 0) - (wasWaitlisted ? 0 : 1),
+        ),
+        waitlisted: Math.max(
+          0,
+          Number(counts.waitlisted ?? 0) - (wasWaitlisted ? 1 : 0),
+        ),
         attended: Math.max(0, Number(counts.attended ?? 0)),
       };
       let promoted: { ref: typeof ownRef } | undefined;
-      if (!wasWaitlisted && event.registration?.waitlist && next.waitlisted > 0) {
-        const waiting = await tx.get(eventRef.collection("registrations").where("status", "==", "waitlisted").orderBy("registeredAt", "asc").limit(1));
+      if (
+        !wasWaitlisted &&
+        event.registration?.waitlist &&
+        next.waitlisted > 0
+      ) {
+        const waiting = await tx.get(
+          eventRef
+            .collection("registrations")
+            .where("status", "==", "waitlisted")
+            .orderBy("registeredAt", "asc")
+            .limit(1),
+        );
         if (!waiting.empty) {
           promoted = waiting.docs[0];
-          next = { ...next, registered: next.registered + 1, waitlisted: Math.max(0, next.waitlisted - 1) };
+          next = {
+            ...next,
+            registered: next.registered + 1,
+            waitlisted: Math.max(0, next.waitlisted - 1),
+          };
         }
       }
-      tx.update(ownRef, { status: "cancelled", updatedAt: FieldValue.serverTimestamp() });
-      if (promoted) tx.update(promoted.ref, { status: event.registration.requireApproval ? "pending" : "registered", promotedAt: FieldValue.serverTimestamp() });
-      tx.update(eventRef, { counts: next, updatedAt: FieldValue.serverTimestamp() });
+      tx.update(ownRef, {
+        status: "cancelled",
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+      if (promoted)
+        tx.update(promoted.ref, {
+          status: event.registration.requireApproval ? "pending" : "registered",
+          promotedAt: FieldValue.serverTimestamp(),
+        });
+      tx.update(eventRef, {
+        counts: next,
+        updatedAt: FieldValue.serverTimestamp(),
+      });
     });
     return NextResponse.json({ status: "cancelled" });
   } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : "Could not cancel registration." }, { status: 400 });
+    return NextResponse.json(
+      {
+        error:
+          error instanceof Error
+            ? error.message
+            : "Could not cancel registration.",
+      },
+      { status: 400 },
+    );
   }
 }

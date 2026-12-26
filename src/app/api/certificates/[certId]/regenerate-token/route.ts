@@ -17,10 +17,10 @@ export async function POST(
       { status: 401 },
     );
   const db = getAdminFirestore();
-  const roleDoc = await db.doc(`users/${user.uid}`).get();
+  const roleDoc = await db.doc(`platforms/gdg/userAccess/${user.uid}`).get();
   const role = isSuperadmin(user.uid)
     ? "admin"
-    : String(roleDoc.data()?.role ?? "member");
+    : String(roleDoc.data()?.organizations?.gdg?.role ?? "member");
   if (role !== "admin" && role !== "lead")
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   try {
@@ -52,7 +52,7 @@ export async function POST(
         { error: "Invalid certificate ID." },
         { status: 400 },
       );
-    const ref = db.doc(`certificates/${certId}`);
+    const ref = db.doc(`platforms/gdg/certificates/${certId}`);
     const snapshot = await ref.get();
     if (!snapshot.exists)
       return NextResponse.json(

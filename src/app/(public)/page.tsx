@@ -12,13 +12,20 @@ import {
 } from "lucide-react";
 import FeatureTile from "@/components/FeatureTile";
 import GdgLogo3D from "@/components/GdgLogo3D";
-import { dot, faqs, homeIdeas, homePillars, homeSteps, homeTeamAreas, homeTerminalCommands, homeTopics } from "@/lib/data";
+import {
+  dot,
+  faqs,
+  homeIdeas,
+  homePillars,
+  homeSteps,
+  homeTeamAreas,
+  homeTerminalCommands,
+  homeTopics,
+} from "@/lib/data";
 import { getAdminFirestore } from "@/lib/auth/server";
 import { MissingEnvError } from "@/lib/env";
-import {
-  HomeIdeaPicker,
-  HomeTerminal,
-} from "./_components/HomeInteractions";
+import { formatDate } from "@/lib/date";
+import { HomeIdeaPicker, HomeTerminal } from "./_components/HomeInteractions";
 
 export const metadata: Metadata = {
   title: "GDG on Campus DBUU",
@@ -57,24 +64,21 @@ export default async function Home() {
   let events: HomeEvent[] = [];
   try {
     const snapshot = await getAdminFirestore()
-      .collection("events")
+      .collection("platforms/gdg/events")
       .where("status", "==", "published")
       .get();
     events = snapshot.docs
       .map((eventDoc) => {
         const event = eventDoc.data();
         const startAt = event.startAt?.toDate?.() as Date | undefined;
-        const color = ["blue", "red", "yellow", "green"].includes(
-          event.color,
-        )
+        const color = ["blue", "red", "yellow", "green"].includes(event.color)
           ? (event.color as HomeEvent["color"])
           : "blue";
         return {
           id: eventDoc.id,
           slug: typeof event.slug === "string" ? event.slug : "",
           title: typeof event.title === "string" ? event.title : "",
-          place:
-            typeof event.venue?.name === "string" ? event.venue.name : "",
+          place: typeof event.venue?.name === "string" ? event.venue.name : "",
           date: startAt?.toISOString() ?? "",
           color,
         };
@@ -97,7 +101,9 @@ export default async function Home() {
   }
 
   const eventOutput = events.length
-    ? events.map((event) => `${event.title} · ${event.place || "Details online"}`).join("\n")
+    ? events
+        .map((event) => `${event.title} · ${event.place || "Details online"}`)
+        .join("\n")
     : "No upcoming events are listed yet. Check back soon.";
 
   return (
@@ -122,7 +128,8 @@ export default async function Home() {
               href="/register"
               className="inline-flex items-center gap-2 rounded-full bg-gblue px-6 py-3 font-medium text-on-blue transition-colors hover:bg-gblue/90"
             >
-              Join the community <ArrowRight aria-hidden="true" className="size-4" />
+              Join the community{" "}
+              <ArrowRight aria-hidden="true" className="size-4" />
             </Link>
             <Link
               href="/events"
@@ -240,7 +247,9 @@ export default async function Home() {
                     href={`/events/${event.slug}`}
                     className="group flex h-full min-h-44 flex-col rounded-2xl border border-line bg-card p-5 transition-colors hover:border-gblue/50 hover:bg-paper"
                   >
-                    <span className={`mb-5 size-2.5 rounded-full ${dot[event.color]}`} />
+                    <span
+                      className={`mb-5 size-2.5 rounded-full ${dot[event.color]}`}
+                    />
                     <h3 className="text-lg font-semibold group-hover:text-gblue">
                       {event.title}
                     </h3>
@@ -250,12 +259,7 @@ export default async function Home() {
                     <span className="mt-auto flex items-center gap-2 pt-5 text-sm text-mute">
                       <CalendarDays aria-hidden="true" className="size-4" />
                       <time dateTime={event.date}>
-                        {new Date(event.date).toLocaleDateString("en-IN", {
-                          day: "numeric",
-                          month: "short",
-                          year: "numeric",
-                          timeZone: "Asia/Kolkata",
-                        })}
+                        {formatDate(event.date)}
                       </time>
                       <ArrowUpRight
                         aria-hidden="true"
@@ -270,7 +274,8 @@ export default async function Home() {
             <div className="mt-6 rounded-2xl border border-dashed border-line bg-card px-6 py-10 text-center">
               <p className="font-medium">No upcoming events just yet.</p>
               <p className="mt-1 text-sm text-mute">
-                Check the events page soon for the next chance to build together.
+                Check the events page soon for the next chance to build
+                together.
               </p>
             </div>
           )}
@@ -306,7 +311,8 @@ export default async function Home() {
                   href={step.href}
                   className="inline-flex items-center gap-1 text-sm font-medium text-gblue hover:underline sm:justify-self-end"
                 >
-                  {step.action} <ArrowRight aria-hidden="true" className="size-4" />
+                  {step.action}{" "}
+                  <ArrowRight aria-hidden="true" className="size-4" />
                 </Link>
               </li>
             ))}
@@ -318,7 +324,9 @@ export default async function Home() {
         <div className="mx-auto max-w-6xl px-5 sm:px-6">
           <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
             <div>
-              <p className="text-sm font-medium text-gblue">Everyone has a part</p>
+              <p className="text-sm font-medium text-gblue">
+                Everyone has a part
+              </p>
               <h2 className="mt-2 text-3xl font-semibold tracking-tight">
                 Find your team
               </h2>
@@ -398,14 +406,19 @@ export default async function Home() {
 
       <section className="mx-auto max-w-6xl px-5 pb-14 sm:px-6 sm:pb-20">
         <div className="relative overflow-hidden rounded-[2rem] bg-ink px-6 py-10 text-on-ink sm:px-10 sm:py-12 md:px-14">
-          <div className="absolute inset-x-0 top-0 grid h-1 grid-cols-4" aria-hidden="true">
+          <div
+            className="absolute inset-x-0 top-0 grid h-1 grid-cols-4"
+            aria-hidden="true"
+          >
             <span className="bg-gblue" />
             <span className="bg-gred" />
             <span className="bg-gyellow" />
             <span className="bg-ggreen" />
           </div>
           <div className="relative max-w-2xl">
-            <p className="text-sm font-medium text-on-ink/70">Stay in the loop</p>
+            <p className="text-sm font-medium text-on-ink/70">
+              Stay in the loop
+            </p>
             <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
               One email a month. Plenty to build on.
             </h2>
