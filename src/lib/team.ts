@@ -48,10 +48,7 @@ export type TeamMember = {
   labelPosition: TeamLabelPosition;
   bio: string;
   photo: StoredImage | null;
-  profilePhotoUrl: string;
   photoFocus: { x: number; y: number };
-  photoScale: number;
-  photoOffsetY: number;
   skills: string[];
   links: Record<string, string>;
   batch: string;
@@ -94,10 +91,7 @@ function sampleMembers(): TeamMember[] {
       labelPosition: teamLabelPositions[index % teamLabelPositions.length],
       bio: "Building a welcoming community at DBUU through learning, collaboration and hands-on events.",
       photo: null,
-      profilePhotoUrl: "",
       photoFocus: { x: 50, y: 50 },
-      photoScale: 120,
-      photoOffsetY: 0,
       skills: ["Community", "Technology"],
       links: {},
       batch: "",
@@ -147,10 +141,7 @@ export function toTeamMember(
   const photoValue = asRecord(raw.photo);
   const photo =
     typeof photoValue.url === "string" && photoValue.url
-      ? ({
-          ...photoValue,
-          backgroundRemoved: photoValue.backgroundRemoved === true,
-        } as unknown as StoredImage)
+      ? (photoValue as unknown as StoredImage)
       : null;
   const focus = asRecord(raw.photoFocus);
   const safeLinks = Object.fromEntries(
@@ -177,16 +168,10 @@ export function toTeamMember(
     labelPosition,
     bio: String(raw.bio ?? "").slice(0, 400),
     photo,
-    profilePhotoUrl: "",
     photoFocus: {
       x: Math.max(0, Math.min(100, Number(focus.x ?? 50))),
       y: Math.max(0, Math.min(100, Number(focus.y ?? 50))),
     },
-    photoScale: Math.max(100, Math.min(170, Number(raw.photoScale ?? 120))),
-    photoOffsetY: Math.max(
-      -80,
-      Math.min(80, Number(raw.photoOffsetY ?? 0)),
-    ),
     skills: Array.isArray(raw.skills)
       ? raw.skills
           .filter((skill): skill is string => typeof skill === "string")

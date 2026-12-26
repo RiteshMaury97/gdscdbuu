@@ -5,7 +5,6 @@ export type StoredImage = {
   width: number;
   height: number;
   name: string;
-  backgroundRemoved?: boolean;
 };
 
 export const IMAGEKIT_FOLDERS = [
