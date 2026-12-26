@@ -108,38 +108,10 @@ export async function getUserProfile(user: User): Promise<UserProfile> {
   }
 
   const saved = snapshot.data();
-  const profile = { ...defaults(user), ...saved } as UserProfile;
-  const fields = [
-    "uid",
-    "role",
-    "phone",
-    "enrollmentNo",
-    "course",
-    "branch",
-    "year",
-    "section",
-    "bio",
-    "skills",
-    "interests",
-    "github",
-    "linkedin",
-    "portfolio",
-    "newsletter",
-    "eventsAttended",
-    "certificates",
-    "createdAt",
-    "updatedAt",
-  ];
-  if (fields.some((field) => !(field in saved))) {
-    await setDoc(reference, {
-      ...profile,
-      createdAt: profile.createdAt ?? serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-    const migrated = await getDoc(reference);
-    return { ...profile, ...migrated.data() } as UserProfile;
-  }
-  return profile;
+  // Older member documents can omit fields such as `role`. Firestore rules
+  // reserve those fields for trusted server code, so normalize missing values
+  // in memory instead of trying to migrate the document from the client.
+  return { ...defaults(user), ...saved } as UserProfile;
 }
 
 export async function saveUserProfile(

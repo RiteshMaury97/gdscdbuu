@@ -67,6 +67,12 @@ export const memberNavigation: readonly MemberNavItem[] = [
     roles: ["lead", "admin"],
   },
   {
+    label: "Manage public team",
+    href: "/admin/members/team",
+    icon: UsersRound,
+    roles: ["lead", "admin"],
+  },
+  {
     label: "Subscribers",
     href: "/admin/subscribers",
     icon: Mail,
