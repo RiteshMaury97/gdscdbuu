@@ -16,6 +16,8 @@ const groupOrder: Record<TeamGroup, number> = {
   volunteer: 3,
   alumni: 3,
 };
+const sessionYear = (session: string) =>
+  Number(session.match(/(?:19|20)\d{2}/)?.[0] ?? 0);
 
 export const getPublicTeamMembers = cache(async (): Promise<TeamMember[]> => {
   try {
@@ -29,7 +31,10 @@ export const getPublicTeamMembers = cache(async (): Promise<TeamMember[]> => {
       .map((doc, index) => toTeamMember(doc.id, doc.data(), index))
       .sort(
         (a, b) =>
-          groupOrder[a.group] - groupOrder[b.group] || a.order - b.order,
+          sessionYear(b.session) - sessionYear(a.session) ||
+          b.session.localeCompare(a.session) ||
+          groupOrder[a.group] - groupOrder[b.group] ||
+          a.order - b.order,
       );
   } catch (error) {
     console.error(

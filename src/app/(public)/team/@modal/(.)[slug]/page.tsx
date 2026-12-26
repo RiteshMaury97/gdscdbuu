@@ -15,7 +15,10 @@ export default async function TeamMemberModalPage({
     getPublicTeamMembers(),
   ]);
   if (!member) notFound();
-  const neighbors = teamNeighborSlugs(members, slug);
+  const sessionMembers = members.filter(
+    (candidate) => candidate.session === member.session,
+  );
+  const neighbors = teamNeighborSlugs(sessionMembers, slug);
   return (
     <TeamModal
       slug={slug}

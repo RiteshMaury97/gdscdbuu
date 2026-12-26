@@ -48,6 +48,9 @@ export default function TeamMemberDetail({
       </div>
       <div>
         <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded-full bg-wash px-3 py-1 text-xs font-medium text-mute">
+            {member.session}
+          </span>
           <span className="rounded-full bg-wash px-3 py-1 text-xs font-medium capitalize text-mute">
             {member.group}
           </span>

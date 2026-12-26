@@ -51,6 +51,7 @@ export type TeamMember = {
   skills: string[];
   links: Record<string, string>;
   batch: string;
+  session: string;
   memberSince: string;
   email: string;
   showEmail: boolean;
@@ -93,6 +94,7 @@ function sampleMembers(): TeamMember[] {
       skills: ["Community", "Technology"],
       links: {},
       batch: "",
+      session: "Current team",
       memberSince: "",
       email: "",
       showEmail: false,
@@ -181,6 +183,8 @@ export function toTeamMember(
       : [],
     links: safeLinks,
     batch: String(raw.batch ?? ""),
+    session:
+      String(raw.session ?? "Session not set").trim() || "Session not set",
     memberSince: String(raw.memberSince ?? ""),
     email: String(raw.email ?? ""),
     showEmail: raw.showEmail === true,

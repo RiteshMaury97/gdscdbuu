@@ -33,6 +33,7 @@ export default async function ManageTeamPage() {
           ? (v.links as Record<string, string>)
           : {},
       batch: String(v.batch ?? ""),
+      session: String(v.session ?? "Session not set"),
       order: Number(v.order ?? 0),
       visible: v.visible === true,
       slug: String(v.slug ?? ""),

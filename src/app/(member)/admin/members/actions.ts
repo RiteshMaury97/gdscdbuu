@@ -196,7 +196,10 @@ export async function deleteMember(uid: string, typedEmail: string) {
   const snapshot = await ref.get();
   if (!snapshot.exists) throw new Error("Member not found.");
   const member = snapshot.data()!;
-  const accessSnapshot = await db().collection("platforms/gdg/userAccess").doc(uid).get();
+  const accessSnapshot = await db()
+    .collection("platforms/gdg/userAccess")
+    .doc(uid)
+    .get();
   const memberRole = String(
     accessSnapshot.data()?.organizations?.gdg?.role ?? member.role ?? "member",
   );
@@ -284,6 +287,7 @@ type TeamSaveInput = {
   };
   links: Record<string, string>;
   batch: string;
+  session: string;
   order: number;
   visible: boolean;
   slug: string;
@@ -320,10 +324,16 @@ export async function saveTeamEntry(input: TeamSaveInput) {
   const name = input.name.trim().slice(0, 80);
   const titleRole = input.titleRole.trim().slice(0, 80);
   const bio = input.bio.trim().slice(0, 160);
+  const session = input.session.trim().slice(0, 40);
   if (!name || !titleRole)
     return {
       success: false as const,
       error: "Enter both a profile name and team title before saving.",
+    };
+  if (!session)
+    return {
+      success: false as const,
+      error: "Enter the academic session for this team entry.",
     };
   const baseSlug = slugifyTeamName(input.slug || name);
   if (!baseSlug)
@@ -407,6 +417,7 @@ export async function saveTeamEntry(input: TeamSaveInput) {
           .slice(0, 5),
       ),
       batch: input.batch.slice(0, 40),
+      session,
       order: Math.max(0, Math.floor(input.order)),
       visible: input.visible,
       ...(input.id ? {} : { createdAt: FieldValue.serverTimestamp() }),
@@ -432,6 +443,8 @@ export async function saveTeamEntry(input: TeamSaveInput) {
     { id: ref.id, visible: input.visible, group: input.group },
   );
   revalidatePath("/team");
+  if (oldSlug) revalidatePath(`/team/${oldSlug}`);
+  revalidatePath(`/team/${slug}`);
   revalidatePath("/admin/members/team");
   return { success: true as const, slug };
 }
@@ -440,7 +453,16 @@ export async function deleteTeamEntry(id: string) {
   const ref = db().collection("platforms/gdg/teamMembers").doc(id);
   const snap = await ref.get();
   if (!snap.exists) return;
+  const slug = String(snap.data()?.slug ?? "");
   await ref.delete();
+  if (slug) {
+    const indexRef = db().collection("platforms/gdg/teamSlugIndex").doc(slug);
+    await db().runTransaction(async (transaction) => {
+      const reservation = await transaction.get(indexRef);
+      if (reservation.data()?.teamMemberId === id) transaction.delete(indexRef);
+    });
+    revalidatePath(`/team/${slug}`);
+  }
   await record(
     "team_entry_deleted",
     actor,

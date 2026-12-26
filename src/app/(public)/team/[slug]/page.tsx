@@ -41,9 +41,15 @@ export default async function TeamMemberPage({
     getPublicTeamMembers(),
   ]);
   if (!member) notFound();
+  const sessionMembers = members.filter(
+    (candidate) => candidate.session === member.session,
+  );
   return (
     <main className="mx-auto my-10 max-w-5xl rounded-3xl border border-line bg-card shadow-sm">
-      <TeamMemberDetail member={member} {...teamNeighborSlugs(members, slug)} />
+      <TeamMemberDetail
+        member={member}
+        {...teamNeighborSlugs(sessionMembers, slug)}
+      />
     </main>
   );
 }
