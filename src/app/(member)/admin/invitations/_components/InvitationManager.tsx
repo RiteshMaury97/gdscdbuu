@@ -25,7 +25,7 @@ export type PublicInvitationCandidate = {
   email: string;
 };
 const date = (value: string | null) =>
-  value ? `${value.slice(0, 19).replace("T", " ")} UTC` : "â€”";
+  value ? `${value.slice(0, 19).replace("T", " ")} UTC` : "—";
 
 export default function InvitationManager({
   initialRows,
@@ -76,6 +76,10 @@ export default function InvitationManager({
         email: invitedEmail,
         role,
       });
+      if (!result.success) {
+        setNotice(result.error);
+        return;
+      }
       setNotice(
         result.delivery === "sent"
           ? "Invitation email sent to the public team member."

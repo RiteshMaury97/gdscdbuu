@@ -64,9 +64,11 @@ export async function createInvitedMember(input: {
 
   const authUser = await findAuthUserByEmail(email);
   if (authUser && isSuperadmin(authUser.uid))
-    throw new Error(
-      "The configured superadmin account cannot be invited as a member.",
-    );
+    return {
+      success: false as const,
+      error:
+        "This account already has superadmin access and cannot receive a member invitation.",
+    };
   if (await hasActiveInvitation(email))
     throw new Error(
       "An active invitation already exists for this email. Reissue it from Invitations.",

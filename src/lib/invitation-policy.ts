@@ -22,6 +22,22 @@ export function isInvitationUsable(
   );
 }
 
+export function isInvitationCodeUsable(
+  expiresAtMs: number,
+  attempts: number,
+  consumed: boolean,
+  now = Date.now(),
+) {
+  return (
+    Number.isFinite(expiresAtMs) &&
+    expiresAtMs > now &&
+    Number.isInteger(attempts) &&
+    attempts >= 0 &&
+    attempts < 5 &&
+    !consumed
+  );
+}
+
 export function canReissueInvitation(status: string) {
   return ["pending", "sent", "failed", "expired"].includes(status);
 }

@@ -151,7 +151,7 @@ guard does not protect an API route.
 | --------------- | ---------------------------------------------------------------------------------------------------------------- |
 | Authentication  | `/api/auth/session`, `/api/auth/logout`, `/api/auth/password-reset/request`, `/api/auth/password-reset/complete` |
 | Events          | `/api/events/[id]/register`                                                                                      |
-| Invitations     | `/api/invitations/validate`, `/api/invitations/redeem`                                                           |
+| Invitations     | `/api/invitations/validate`, `/api/invitations/send-code`, `/api/invitations/redeem`                             |
 | Profile         | `/api/profile/update`, `/api/profile/onboarding/complete`, `/api/profile/delete`                                 |
 | Certificates    | `/api/certificates/issue`, `/api/certificates/[certId]/regenerate-token`                                         |
 | Newsletter      | `/api/newsletter/subscribe`, `/api/newsletter/unsubscribe`, `/api/newsletter/member`                             |
@@ -316,12 +316,16 @@ checks email conflicts, then creates the invitation. A request cannot invite a
 hidden or nonexistent team record by submitting a forged ID.
 
 An invitation uses a high-entropy, single-use link. Only a hash of its token is
-stored. The invitee proves control of the invited email, activates a permanent
-Firebase password account or securely links a verified matching existing
-account, and completes profile onboarding. Until onboarding is complete, the
+stored. On the acceptance page, the invitee requests a six-digit email code,
+then enters that code and chooses a permanent password. Codes expire after ten
+minutes, are limited to five attempts, and are consumed during the server-side
+invitation redemption transaction. Firebase marks the email verified only
+after the code is accepted. Existing Google accounts can link a password during
+this flow; existing password accounts sign in with their current password. The
+invitee then completes profile onboarding. Until onboarding is complete, the
 member layout keeps the account in the onboarding flow. Invitations can be
-reissued or revoked; reissue invalidates the previous link. Invitation records
-and their email index are server-only.
+reissued or revoked; reissue invalidates the previous link and code. Invitation
+records and their email index are server-only.
 
 Invitation lifecycle, access policy, email delivery states, profile field
 validation, suspension policy, and activity record shape have automated tests.

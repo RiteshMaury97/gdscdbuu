@@ -1,6 +1,7 @@
 import {
   applyInvitationRateLimit,
   firestoreInvitationStore,
+  InvitationCodeInvalidError,
 } from "@/lib/invitations";
 import { verifyFirebaseIdToken } from "@/lib/auth/server";
 import { hasSameOrigin, requestIdentity } from "@/lib/request-security";
@@ -16,17 +17,25 @@ export async function POST(request: Request) {
     ?.match(/^Bearer (.+)$/i)?.[1];
   const body = (await request.json().catch(() => null)) as {
     token?: unknown;
+    code?: unknown;
   } | null;
-  if (!bearer || typeof body?.token !== "string")
+  if (
+    !bearer ||
+    typeof body?.token !== "string" ||
+    body.token.length < 32 ||
+    body.token.length > 100 ||
+    typeof body.code !== "string" ||
+    !/^\d{6}$/.test(body.code)
+  )
     return Response.json(
       { error: "Invitation is invalid or unavailable." },
       { status: 400 },
     );
   try {
     const identity = await verifyFirebaseIdToken(bearer);
-    if (identity.email_verified !== true || !identity.email)
+    if (!identity.email)
       return Response.json(
-        { error: "Verify the invited email address before continuing." },
+        { error: "Sign in with the invited email address before continuing." },
         { status: 403 },
       );
     if (
@@ -45,14 +54,20 @@ export async function POST(request: Request) {
       body.token,
       identity.uid,
       identity.email,
+      body.code,
     );
     return Response.json(
       { success: true },
       { headers: { "Cache-Control": "no-store" } },
     );
-  } catch {
+  } catch (error) {
     return Response.json(
-      { error: "Invitation is invalid or unavailable." },
+      {
+        error:
+          error instanceof InvitationCodeInvalidError
+            ? error.message
+            : "Invitation is invalid or unavailable.",
+      },
       { status: 400, headers: { "Cache-Control": "no-store" } },
     );
   }

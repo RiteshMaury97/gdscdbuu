@@ -6,6 +6,7 @@ import {
   canReissueInvitation,
   hasDuplicateMemberEmail,
   isInvitationRole,
+  isInvitationCodeUsable,
   isPublicInvitationCandidate,
   isInvitationUsable,
   isSuspendedAccount,
@@ -47,6 +48,13 @@ test("only live, unconsumed invitation states can be redeemed", () => {
     assert.equal(isInvitationUsable(state, 1_001, now), false);
   }
   assert.equal(isInvitationUsable("sent", 1_000, now), false);
+});
+
+test("invitation email codes expire, cap attempts, and cannot be reused", () => {
+  assert.equal(isInvitationCodeUsable(2_000, 0, false, 1_000), true);
+  assert.equal(isInvitationCodeUsable(1_000, 0, false, 1_000), false);
+  assert.equal(isInvitationCodeUsable(2_000, 5, false, 1_000), false);
+  assert.equal(isInvitationCodeUsable(2_000, 1, true, 1_000), false);
 });
 
 test("only current invitation states can be reissued", () => {

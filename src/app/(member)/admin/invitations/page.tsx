@@ -5,7 +5,7 @@ import { getAdminFirestore, requireUser } from "@/lib/auth/server";
 import { isSuperadmin } from "@/lib/admin-access";
 import { gdgPaths } from "@/lib/firestore-paths";
 import { FieldValue } from "firebase-admin/firestore";
-import { logInvitationActivity } from "@/lib/invitations";
+import { logInvitationActivity, normalizeEmail } from "@/lib/invitations";
 import InvitationManager, {
   type InvitationRow,
 } from "./_components/InvitationManager";
@@ -55,6 +55,14 @@ export default async function InvitationsPage({
     .limit(100)
     .get();
   const candidates: PublicInvitationCandidate[] = [...publicTeam.docs]
+    .filter((doc) => {
+      const member = doc.data();
+      return (
+        member.uid !== actor.uid &&
+        normalizeEmail(String(member.email ?? "")) !==
+          normalizeEmail(actor.email)
+      );
+    })
     .sort(
       (left, right) =>
         Number(left.data().order ?? 0) - Number(right.data().order ?? 0),
