@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import DashboardOverview from "@/components/DashboardOverview";
+import { formatDate } from "@/lib/date";
 import { getAdminFirestore, requireUser } from "@/lib/auth/server";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -70,14 +71,7 @@ export default async function DashboardPage() {
       const timeZone = next.event.timeZone || "Asia/Kolkata";
       nextEvent = {
         title: next.event.title || "Upcoming event",
-        month: new Intl.DateTimeFormat("en-IN", {
-          month: "short",
-          timeZone,
-        }).format(next.start),
-        day: new Intl.DateTimeFormat("en-IN", {
-          day: "2-digit",
-          timeZone,
-        }).format(next.start),
+        date: formatDate(next.start, timeZone),
         place:
           next.event.venue?.name || next.event.place || "Details coming soon",
         href: next.event.slug
@@ -92,12 +86,7 @@ export default async function DashboardPage() {
   const createdAt = (
     profile.createdAt as { toDate?: () => Date } | undefined
   )?.toDate?.();
-  const memberSince = createdAt
-    ? new Intl.DateTimeFormat("en-IN", {
-        month: "short",
-        year: "numeric",
-      }).format(createdAt)
-    : "—";
+  const memberSince = formatDate(createdAt);
 
   return (
     <DashboardOverview

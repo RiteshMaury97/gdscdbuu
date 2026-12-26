@@ -23,6 +23,7 @@ import type {
   CertificateTemplate,
   IssuedCertificate,
 } from "@/lib/certificates/types";
+import { formatDate, formatDateTime } from "@/lib/date";
 
 export default function CertificateAdminPage() {
   const [templates, setTemplates] = useState<CertificateTemplate[]>([]);
@@ -429,7 +430,7 @@ export default function CertificateAdminPage() {
                       typeof c.stats.lastScannedAt === "object" &&
                       "toDate" in c.stats.lastScannedAt &&
                       typeof c.stats.lastScannedAt.toDate === "function"
-                        ? c.stats.lastScannedAt.toDate().toLocaleDateString()
+                        ? formatDate(c.stats.lastScannedAt.toDate())
                         : "Never"}
                     </td>
                     <td className="space-x-3 px-4 py-3">
@@ -504,7 +505,7 @@ export default function CertificateAdminPage() {
                       {scanDetails.rows.map((row) => (
                         <tr key={row.id} className="border-t border-border">
                           <td className="p-2">
-                            {row.at?.toDate?.().toLocaleString() ?? "—"}
+                            {formatDateTime(row.at?.toDate?.() ?? null)}
                           </td>
                           <td className="p-2">{row.result}</td>
                           <td className="p-2">{row.source}</td>

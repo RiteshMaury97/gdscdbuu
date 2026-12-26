@@ -20,6 +20,7 @@ import {
   tokensMatch,
 } from "@/lib/certificates/verify.server";
 import { serverEnv } from "@/lib/env";
+import { formatDate } from "@/lib/date";
 import VerifyActions from "./_components/VerifyActions";
 import VerifyPreview from "./_components/VerifyPreview";
 
@@ -63,12 +64,7 @@ function issuedDate(value: unknown) {
       : value instanceof Date
         ? value
         : null;
-  return date
-    ? new Intl.DateTimeFormat("en", {
-        dateStyle: "medium",
-        timeZone: "UTC",
-      }).format(date)
-    : "Not available";
+  return date ? formatDate(date, "UTC") : "Not available";
 }
 
 export default async function VerifyPage({
@@ -347,10 +343,7 @@ export default async function VerifyPage({
         )}
         <p className="mt-5 text-xs text-mute">
           Verified on{" "}
-          {new Intl.DateTimeFormat("en", {
-            dateStyle: "medium",
-            timeZone: "UTC",
-          }).format(new Date())}
+          {formatDate(new Date(), "UTC")}
           . Issued by GDG on Campus DBUU.
         </p>
         <VerifyActions

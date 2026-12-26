@@ -1,6 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import { setRegistrationStatus } from "../actions";
+import { formatDateTime } from "@/lib/date";
 type Row = {
   uid: string;
   name?: string;
@@ -136,11 +137,7 @@ export default function RegistrationsTable({
                 </td>
                 <td className="px-4 py-3">{r.year}</td>
                 <td className="px-4 py-3">{r.status}</td>
-                <td className="px-4 py-3">
-                  {r.registeredAt
-                    ? new Date(r.registeredAt).toLocaleString("en-IN")
-                    : "—"}
-                </td>
+                <td className="px-4 py-3">{formatDateTime(r.registeredAt)}</td>
                 <td className="px-4 py-3">
                   <select
                     aria-label={`Update ${r.name} status`}

@@ -21,6 +21,7 @@ import {
 import { doc, getDoc } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
 import ProfileOverview from "@/components/ProfileOverview";
+import { formatDate } from "@/lib/date";
 import type { MasterDataItem } from "@/lib/master-data";
 import {
   getUserProfile,
@@ -91,10 +92,7 @@ function validate(profile: EditableProfile, studyYears: number[]): Errors {
 
 function dateLabel(value: UserProfile["createdAt"]) {
   if (!value) return "—";
-  return new Intl.DateTimeFormat("en", {
-    month: "short",
-    year: "numeric",
-  }).format(value.toDate());
+  return formatDate(value.toDate());
 }
 
 function Field({

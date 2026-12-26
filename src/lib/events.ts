@@ -1,4 +1,5 @@
 import type { StoredImage } from "@/lib/imagekit/types";
+import { formatDateTime } from "@/lib/date";
 
 export type EventStatus = "draft" | "published" | "cancelled" | "completed";
 export type EventColor = "blue" | "red" | "yellow" | "green";
@@ -54,9 +55,5 @@ export function slugify(value: string) {
 
 export function eventDate(value: string, timeZone = "Asia/Kolkata") {
   if (!value) return "Date to be announced";
-  return new Intl.DateTimeFormat("en-IN", {
-    dateStyle: "medium",
-    timeStyle: "short",
-    timeZone,
-  }).format(new Date(value));
+  return formatDateTime(value, timeZone);
 }

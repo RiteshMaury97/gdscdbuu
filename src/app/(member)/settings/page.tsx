@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { requireUser } from "@/lib/auth/server";
 import { getSettings } from "@/lib/settings";
 import SettingsForm from "./_components/SettingsForm";
+import { formatDate } from "@/lib/date";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -24,8 +25,7 @@ export default async function SettingsPage() {
           email: user.email,
           role: user.role,
           created:
-            createdAt?.toLocaleDateString("en-IN", { dateStyle: "medium" }) ??
-            "Member",
+            createdAt ? formatDate(createdAt) : "Member",
         }}
       />
     </main>

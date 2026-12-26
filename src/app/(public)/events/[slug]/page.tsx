@@ -14,6 +14,7 @@ import {
 } from "@/lib/auth/server";
 import type { EventRecord } from "@/lib/events";
 import { getMasterData } from "@/lib/master-data.server";
+import { formatDate, formatTime } from "@/lib/date";
 
 export const dynamic = "force-dynamic";
 
@@ -90,9 +91,9 @@ function dateTime(
   options: Intl.DateTimeFormatOptions,
 ) {
   if (!value) return "Time to be announced";
-  return new Intl.DateTimeFormat("en-IN", { ...options, timeZone }).format(
-    new Date(value),
-  );
+  return options.hour || options.minute
+    ? formatTime(value, timeZone)
+    : formatDate(value, timeZone);
 }
 
 export default async function EventDetailPage({
@@ -296,9 +297,8 @@ export default async function EventDetailPage({
               <div>
                 <p className="font-semibold">
                   {dateTime(event.startAt, timeZone, {
-                    weekday: "short",
-                    day: "numeric",
-                    month: "short",
+                    day: "2-digit",
+                    month: "2-digit",
                     year: "numeric",
                   })}
                 </p>

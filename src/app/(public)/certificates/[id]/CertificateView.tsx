@@ -6,6 +6,7 @@ import ImageKitImage from "@/components/ImageKitImage";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { jsPDF } from "jspdf";
+import { formatDate } from "@/lib/date";
 import type { IssuedCertificate } from "@/lib/certificates/types";
 import { imageKitMediaUrl } from "@/lib/imagekit/url";
 import { createQrField } from "@/lib/certificates/types";
@@ -146,7 +147,7 @@ export default function CertificateView({
                   typeof certificate.stats.lastScannedAt === "object" &&
                   "toDate" in certificate.stats.lastScannedAt &&
                   typeof certificate.stats.lastScannedAt.toDate === "function"
-                    ? ` · last checked ${certificate.stats.lastScannedAt.toDate().toLocaleDateString()}`
+                    ? ` · last checked ${formatDate(certificate.stats.lastScannedAt.toDate())}`
                     : ""}
                 </p>
               </section>

@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { getAdminFirestore, requireRole } from "@/lib/auth/server";
 import { addMemberNote } from "../actions";
 import { ArrowLeft } from "lucide-react";
+import { formatDateTime } from "@/lib/date";
 const show = (v: unknown) =>
   v == null || v === "" ? "—" : Array.isArray(v) ? v.join(", ") : String(v);
 export default async function MemberDetail({
@@ -45,7 +46,7 @@ export default async function MemberDetail({
   );
   const iso = (v: unknown) =>
     v && typeof (v as { toDate?: unknown }).toDate === "function"
-      ? (v as { toDate: () => Date }).toDate().toLocaleString()
+      ? formatDateTime((v as { toDate: () => Date }).toDate())
       : "—";
   const events = Array.isArray(p.eventsAttended)
       ? (p.eventsAttended as string[])

@@ -24,6 +24,7 @@ import {
 } from "@/lib/data";
 import { getAdminFirestore } from "@/lib/auth/server";
 import { MissingEnvError } from "@/lib/env";
+import { formatDate } from "@/lib/date";
 import { HomeIdeaPicker, HomeTerminal } from "./_components/HomeInteractions";
 
 export const metadata: Metadata = {
@@ -258,12 +259,7 @@ export default async function Home() {
                     <span className="mt-auto flex items-center gap-2 pt-5 text-sm text-mute">
                       <CalendarDays aria-hidden="true" className="size-4" />
                       <time dateTime={event.date}>
-                        {new Date(event.date).toLocaleDateString("en-IN", {
-                          day: "numeric",
-                          month: "short",
-                          year: "numeric",
-                          timeZone: "Asia/Kolkata",
-                        })}
+                        {formatDate(event.date)}
                       </time>
                       <ArrowUpRight
                         aria-hidden="true"

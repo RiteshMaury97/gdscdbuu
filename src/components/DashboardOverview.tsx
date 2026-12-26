@@ -21,8 +21,7 @@ export type DashboardOverviewProps = {
   certificates: number;
   nextEvent?: {
     title: string;
-    month: string;
-    day: string;
+    date: string;
     place: string;
     href: string;
   };
@@ -218,13 +217,10 @@ export default function DashboardOverview(props: DashboardOverviewProps) {
         <section className="rounded-2xl border border-border bg-card p-5">
           <p className="text-sm text-mute">Your next event</p>
           <div className="mt-2 flex items-center gap-4">
-            <div className="flex h-16 w-14 flex-none flex-col items-center justify-center rounded-xl border border-dashed border-border text-mute">
-              <span className="text-[11px] uppercase">
-                {props.nextEvent?.month ?? "—"}
+            <div className="flex h-16 min-w-28 flex-none items-center justify-center rounded-xl border border-dashed border-border px-3 text-sm font-semibold text-ink">
+              <span className="text-sm font-semibold">
+                {props.nextEvent?.date ?? "—"}
               </span>
-              <b className="text-xl font-semibold">
-                {props.nextEvent?.day ?? "--"}
-              </b>
             </div>
             <div>
               <h2 className="font-semibold">
