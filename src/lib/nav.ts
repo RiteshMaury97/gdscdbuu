@@ -1,9 +1,11 @@
 import type { LucideIcon } from "lucide-react";
 import {
   Award,
+  Activity,
   CalendarDays,
   LayoutDashboard,
   Mail,
+  MailPlus,
   Settings,
   UserRound,
   UsersRound,
@@ -65,6 +67,18 @@ export const memberNavigation: readonly MemberNavItem[] = [
     href: "/admin/members",
     icon: UsersRound,
     roles: ["lead", "admin"],
+  },
+  {
+    label: "Central activity",
+    href: "/admin/activity",
+    icon: Activity,
+    roles: ["admin"],
+  },
+  {
+    label: "Invitations",
+    href: "/admin/invitations",
+    icon: MailPlus,
+    roles: ["admin"],
   },
   {
     label: "Manage public team",

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import {
   useCallback,
@@ -15,7 +15,6 @@ import {
   onAuthStateChanged,
   reauthenticateWithPopup,
   signOut,
-  updateProfile,
   type User,
 } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
@@ -29,69 +28,48 @@ import {
   type EditableProfile,
   type UserProfile,
 } from "@/lib/profile";
+import FileDropzone from "@/components/FileDropzone";
+import type { StoredImage } from "@/lib/imagekit/types";
 
 type EventInfo = { id: string; title: string; date: string; tag: string };
 type Errors = Partial<Record<keyof EditableProfile, string>>;
 
 function editable(profile: UserProfile): EditableProfile {
   return {
-    displayName: profile.displayName,
-    phone: profile.phone,
-    enrollmentNo: profile.enrollmentNo,
-    course: profile.course,
-    branch: profile.branch,
-    year: profile.year,
-    section: profile.section,
     bio: profile.bio,
     skills: profile.skills,
-    interests: profile.interests,
-    github: profile.github,
     linkedin: profile.linkedin,
-    portfolio: profile.portfolio,
-    newsletter: profile.newsletter,
   };
 }
 
-function validate(profile: EditableProfile, studyYears: number[]): Errors {
+function validate(profile: EditableProfile): Errors {
   const errors: Errors = {};
-  const name = profile.displayName.trim();
-  if (name.length < 2 || name.length > 60)
-    errors.displayName = "Enter 2 to 60 characters.";
-  if (
-    profile.enrollmentNo.trim().length < 2 ||
-    profile.enrollmentNo.trim().length > 30
-  ) {
-    errors.enrollmentNo = "Enter your DBUU enrollment number.";
-  }
-  if (!profile.course.trim()) errors.course = "Enter your course.";
-  if (!profile.branch.trim()) errors.branch = "Enter your branch.";
-  if (!studyYears.includes(profile.year))
-    errors.year = "Choose a study year.";
-  if (
-    profile.phone &&
-    !/^[6-9]\d{9}$/.test(profile.phone.replace(/\s+/g, ""))
-  ) {
-    errors.phone = "Enter a valid 10-digit Indian mobile number.";
-  }
   if (profile.bio.length > 200)
     errors.bio = "Keep your bio under 200 characters.";
-  if (profile.skills.length > 10)
-    errors.skills = "You can add up to 10 skills.";
-
-  for (const field of ["github", "linkedin", "portfolio"] as const) {
-    if (!profile[field]) continue;
+  if (
+    profile.skills.length > 10 ||
+    profile.skills.some((skill) => skill.length > 40)
+  ) {
+    errors.skills = "Use up to 10 skills, with 40 characters or fewer each.";
+  }
+  if (profile.linkedin) {
     try {
-      const url = new URL(profile[field]);
-      if (!["https:", "http:"].includes(url.protocol)) throw new Error();
+      const url = new URL(profile.linkedin);
+      if (
+        url.protocol !== "https:" ||
+        !["linkedin.com", "www.linkedin.com"].includes(url.hostname)
+      )
+        throw new Error();
     } catch {
-      errors[field] = "Enter a complete link beginning with https://.";
+      errors.linkedin =
+        "Enter a LinkedIn URL beginning with https://www.linkedin.com/.";
     }
   }
   return errors;
 }
 
 function dateLabel(value: UserProfile["createdAt"]) {
-  if (!value) return "—";
+  if (!value) return "â€”";
   return formatDate(value.toDate());
 }
 
@@ -140,15 +118,14 @@ function Field({
 
 export default function ProfileDashboard({
   interestOptions,
-  studyYears,
 }: {
   interestOptions: MasterDataItem[];
-  studyYears: MasterDataItem[];
 }) {
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [draft, setDraft] = useState<EditableProfile | null>(null);
+  const [photo, setPhoto] = useState<StoredImage | null>(null);
   const [events, setEvents] = useState<EventInfo[]>([]);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
@@ -159,19 +136,17 @@ export default function ProfileDashboard({
   const [message, setMessage] = useState("");
   const [shareMessage, setShareMessage] = useState("");
   const [error, setError] = useState("");
-  const studyYearValues = studyYears.map((item) => Number(item.value));
 
   const loadProfile = useCallback(async (currentUser: User) => {
     try {
       const result = await getUserProfile(currentUser);
       setProfile(result);
+      setPhoto(result.photo ?? null);
       setError("");
       if (result.eventsAttended.length) {
         const eventResults = await Promise.all(
           result.eventsAttended.map(async (id) => {
-            const snapshot = await getDoc(
-              doc(db, "platforms/gdg/events", id),
-            );
+            const snapshot = await getDoc(doc(db, "platforms/gdg/events", id));
             if (!snapshot.exists()) return null;
             const data = snapshot.data();
             return {
@@ -190,7 +165,7 @@ export default function ProfileDashboard({
       }
     } catch {
       setError(
-        "We couldn’t load your profile. Check your connection and Firestore rules, then refresh.",
+        "We couldnâ€™t load your profile. Check your connection and Firestore rules, then refresh.",
       );
     } finally {
       setLoading(false);
@@ -214,9 +189,10 @@ export default function ProfileDashboard({
       Boolean(
         profile &&
         draft &&
-        JSON.stringify(draft) !== JSON.stringify(editable(profile)),
+        (JSON.stringify(draft) !== JSON.stringify(editable(profile)) ||
+          JSON.stringify(photo) !== JSON.stringify(profile.photo ?? null)),
       ),
-    [draft, profile],
+    [draft, photo, profile],
   );
 
   useEffect(() => {
@@ -260,6 +236,7 @@ export default function ProfileDashboard({
   function beginEdit() {
     if (!profile) return;
     setDraft(editable(profile));
+    setPhoto(profile.photo ?? null);
     setErrors({});
     setMessage("");
     setEditing(true);
@@ -269,6 +246,7 @@ export default function ProfileDashboard({
     if (dirty && !window.confirm("Discard your unsaved profile changes?"))
       return;
     setDraft(null);
+    setPhoto(profile?.photo ?? null);
     setErrors({});
     setEditing(false);
   }
@@ -284,7 +262,7 @@ export default function ProfileDashboard({
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!user || !profile || !draft) return;
-    const nextErrors = validate(draft, studyYearValues);
+    const nextErrors = validate(draft);
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length) return;
 
@@ -292,17 +270,21 @@ export default function ProfileDashboard({
     setError("");
     setMessage("");
     try {
-      await saveUserProfile(user, draft, profile);
-      if (draft.displayName !== user.displayName) {
-        await updateProfile(user, { displayName: draft.displayName });
-      }
-      setProfile({ ...profile, ...draft });
+      await saveUserProfile(draft, photo);
+      setProfile({
+        ...profile,
+        ...draft,
+        photo: photo ?? undefined,
+        photoURL: photo?.url ?? "",
+      });
       setEditing(false);
       setDraft(null);
       setMessage("Profile saved");
-    } catch {
+    } catch (cause) {
       setError(
-        "Your profile couldn’t be saved. Check your internet connection and Firestore rules, then try again.",
+        cause instanceof Error && cause.message
+          ? cause.message
+          : "Your profile couldnâ€™t be saved. Check your internet connection and Firestore rules, then try again.",
       );
     } finally {
       setSaving(false);
@@ -368,7 +350,7 @@ export default function ProfileDashboard({
       setError(
         code === "auth/requires-recent-login"
           ? "For your security, sign in again and retry account deletion."
-          : "We couldn’t delete the account. Check your connection and Firestore rules, then try again.",
+          : "We couldnâ€™t delete the account. Check your connection and Firestore rules, then try again.",
       );
       setDeleting(false);
     }
@@ -409,7 +391,7 @@ export default function ProfileDashboard({
           <div className="h-56 animate-pulse rounded-2xl bg-wash" />
           <div className="h-56 animate-pulse rounded-2xl bg-wash" />
         </div>
-        <span className="sr-only">Loading your profile…</span>
+        <span className="sr-only">Loading your profileâ€¦</span>
       </div>
     );
   }
@@ -419,7 +401,7 @@ export default function ProfileDashboard({
       <div className="mx-auto min-h-[55vh] max-w-3xl px-5 py-16 text-center">
         <h1 className="text-2xl font-semibold">Profile unavailable</h1>
         <p role="alert" className="mt-3 text-gred">
-          {error || "You’re being redirected to sign in."}
+          {error || "Youâ€™re being redirected to sign in."}
         </p>
         <Link
           href="/login"
@@ -499,123 +481,36 @@ export default function ProfileDashboard({
         >
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="text-xl font-semibold">Edit your details</h2>
+              <h2 className="text-xl font-semibold">Edit your profile</h2>
               <p className="mt-1 text-sm text-mute">
-                Fields marked with * are required.
+                You can edit your photo, bio, skills, and LinkedIn profile.
               </p>
             </div>
             <span className="text-sm text-mute">
-              Changes are private to your account
+              Account and academic details are managed by the GDG team.
             </span>
           </div>
 
-          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <Field
-              label="Full name *"
-              name="displayName"
-              value={draft.displayName}
-              maxLength={60}
-              error={errors.displayName}
-              onChange={(value) => update("displayName", value)}
-            />
+          <div className="mt-6 grid gap-4 sm:grid-cols-2">
             <label className="block space-y-1.5">
-              <span className="text-sm font-medium">Email</span>
-              <input
-                disabled
-                value={profile.email}
-                className="w-full rounded-xl border border-ink/10 bg-wash px-3.5 py-2.5 text-mute"
+              <span className="text-sm font-medium">Profile photo</span>
+              <FileDropzone
+                folder={`/gdg-dbuu/profiles/${user.uid}`}
+                fileName={`profile-${user.uid}`}
+                label="Upload profile photo"
+                value={photo}
+                onUploaded={setPhoto}
               />
-              <span className="block text-xs text-mute">
-                From your Google account
-              </span>
             </label>
-            <Field
-              label="Phone"
-              name="phone"
-              value={draft.phone}
-              maxLength={10}
-              error={errors.phone}
-              placeholder="10-digit mobile number"
-              onChange={(value) => update("phone", value.replace(/\D/g, ""))}
-            />
-            <Field
-              label="Enrollment number *"
-              name="enrollmentNo"
-              value={draft.enrollmentNo}
-              maxLength={30}
-              error={errors.enrollmentNo}
-              onChange={(value) => update("enrollmentNo", value)}
-            />
-            <Field
-              label="Course *"
-              name="course"
-              value={draft.course}
-              maxLength={80}
-              error={errors.course}
-              placeholder="e.g. B.Tech"
-              onChange={(value) => update("course", value)}
-            />
-            <Field
-              label="Branch *"
-              name="branch"
-              value={draft.branch}
-              maxLength={80}
-              error={errors.branch}
-              placeholder="e.g. Computer Science"
-              onChange={(value) => update("branch", value)}
-            />
-            <label className="block space-y-1.5">
-              <span className="text-sm font-medium">Year *</span>
-              <select
-                value={draft.year || ""}
-                aria-invalid={Boolean(errors.year)}
-                onChange={(event) => update("year", Number(event.target.value))}
-                className="w-full rounded-xl border border-ink/15 bg-card px-3.5 py-2.5 outline-none focus:border-gblue"
-              >
-                <option value="">Choose year</option>
-                {studyYears.map((item) => (
-                  <option key={item.value} value={item.value}>
-                    {item.label}
-                  </option>
-                ))}
-              </select>
-              {errors.year && (
-                <span className="block text-sm text-gred">{errors.year}</span>
-              )}
-            </label>
-            <Field
-              label="Section"
-              name="section"
-              value={draft.section}
-              maxLength={30}
-              onChange={(value) => update("section", value)}
-            />
-            <Field
-              label="GitHub"
-              name="github"
-              value={draft.github}
-              error={errors.github}
-              placeholder="https://github.com/…"
-              onChange={(value) => update("github", value)}
-            />
             <Field
               label="LinkedIn"
               name="linkedin"
               value={draft.linkedin}
               error={errors.linkedin}
-              placeholder="https://linkedin.com/in/…"
+              placeholder="https://www.linkedin.com/in/…"
               onChange={(value) => update("linkedin", value)}
             />
-            <Field
-              label="Portfolio"
-              name="portfolio"
-              value={draft.portfolio}
-              error={errors.portfolio}
-              placeholder="https://…"
-              onChange={(value) => update("portfolio", value)}
-            />
           </div>
-
           <label className="mt-5 block space-y-1.5">
             <span className="text-sm font-medium">Short bio</span>
             <textarea
@@ -664,60 +559,12 @@ export default function ProfileDashboard({
                     }
                     className="rounded-full bg-wash px-3 py-1 text-sm hover:bg-gred/10"
                   >
-                    {skill} ×
+                    {skill} Ã—
                   </button>
                 ))}
               </div>
             </div>
-            <fieldset>
-              <legend className="text-sm font-medium">Interests</legend>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {interestOptions.map((interest) => {
-                  const checked = draft.interests.includes(interest.value);
-                  return (
-                    <label
-                      key={interest.value}
-                      className={`cursor-pointer rounded-full border px-3 py-1.5 text-sm ${checked ? "border-gblue bg-gblue/10 text-gblue" : "border-ink/15 hover:bg-wash"}`}
-                    >
-                      <input
-                        type="checkbox"
-                        className="sr-only"
-                        checked={checked}
-                        onChange={() =>
-                          update(
-                            "interests",
-                            checked
-                              ? draft.interests.filter(
-                                  (item) => item !== interest.value,
-                                )
-                              : [...draft.interests, interest.value],
-                          )
-                        }
-                      />
-                      {interest.label}
-                    </label>
-                  );
-                })}
-              </div>
-            </fieldset>
           </div>
-
-          <label className="mt-6 flex cursor-pointer items-start gap-3 rounded-xl bg-wash p-4">
-            <input
-              type="checkbox"
-              checked={draft.newsletter}
-              onChange={(event) => update("newsletter", event.target.checked)}
-              className="mt-0.5 size-4 accent-gblue"
-            />
-            <span>
-              <span className="block text-sm font-medium">
-                GDG DBUU newsletter
-              </span>
-              <span className="mt-0.5 block text-xs text-mute">
-                Receive chapter updates and opportunities by email.
-              </span>
-            </span>
-          </label>
 
           <div className="mt-6 flex flex-wrap gap-3">
             <button
@@ -725,7 +572,7 @@ export default function ProfileDashboard({
               disabled={saving || !dirty}
               className="rounded-full bg-gblue px-6 py-2.5 font-medium text-on-blue hover:bg-gblue/90 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {saving ? "Saving…" : "Save changes"}
+              {saving ? "Savingâ€¦" : "Save changes"}
             </button>
             <button
               type="button"

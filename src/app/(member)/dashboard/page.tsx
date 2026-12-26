@@ -46,7 +46,7 @@ export default async function DashboardPage() {
     : [];
 
   let nextEvent:
-    | { title: string; month: string; day: string; place: string; href: string }
+    | { title: string; date: string; place: string; href: string }
     | undefined;
   try {
     const upcoming = await getAdminFirestore()

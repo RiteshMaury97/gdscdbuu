@@ -4,7 +4,6 @@ import {
   getDoc,
   serverTimestamp,
   setDoc,
-  writeBatch,
   type Timestamp,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
@@ -46,23 +45,7 @@ export type UserProfile = {
   updatedAt: Timestamp | null;
 };
 
-export type EditableProfile = Pick<
-  UserProfile,
-  | "displayName"
-  | "phone"
-  | "enrollmentNo"
-  | "course"
-  | "branch"
-  | "year"
-  | "section"
-  | "bio"
-  | "skills"
-  | "interests"
-  | "github"
-  | "linkedin"
-  | "portfolio"
-  | "newsletter"
->;
+export type EditableProfile = Pick<UserProfile, "bio" | "skills" | "linkedin">;
 
 function defaults(user: User): UserProfile {
   return {
@@ -115,52 +98,18 @@ export async function getUserProfile(user: User): Promise<UserProfile> {
 }
 
 export async function saveUserProfile(
-  user: User,
   profile: EditableProfile,
-  current: UserProfile,
+  photo: StoredImage | null,
 ) {
-  const reference = doc(db, "platforms/gdg/users", user.uid);
-  const batch = writeBatch(db);
-  batch.set(
-    reference,
-    {
-      uid: user.uid,
-      displayName: profile.displayName,
-      email: current.email,
-      photoURL: current.photoURL,
-      ...(current.photo ? { photo: current.photo } : {}),
-      phone: profile.phone,
-      enrollmentNo: profile.enrollmentNo,
-      course: profile.course,
-      branch: profile.branch,
-      year: profile.year,
-      section: profile.section,
-      bio: profile.bio,
-      skills: profile.skills,
-      interests: profile.interests,
-      github: profile.github,
-      linkedin: profile.linkedin,
-      portfolio: profile.portfolio,
-      role: current.role,
-      newsletter: profile.newsletter,
-      eventsAttended: current.eventsAttended,
-      certificates: current.certificates,
-      createdAt: current.createdAt ?? serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    },
-    { merge: true },
-  );
-  await batch.commit();
-  if (profile.newsletter !== current.newsletter) {
-    const response = await fetch("/api/newsletter/member", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ active: profile.newsletter }),
-    });
-    const result = (await response.json()) as { message?: string };
-    if (!response.ok)
-      throw new Error(
-        result.message || "Newsletter preference could not be updated.",
-      );
-  }
+  const response = await fetch("/api/profile/update", {
+    method: "PUT",
+    credentials: "same-origin",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ ...profile, photo }),
+  });
+  const result = (await response.json().catch(() => ({}))) as {
+    error?: string;
+  };
+  if (!response.ok)
+    throw new Error(result.error ?? "Profile could not be updated.");
 }

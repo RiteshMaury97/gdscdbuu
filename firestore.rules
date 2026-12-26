@@ -119,17 +119,8 @@ service cloud.firestore {
           && request.resource.data.status == 'active'
           && request.resource.data.eventsAttended.size() == 0
           && request.resource.data.certificates.size() == 0;
-        allow update: if platformId == 'gdg' && signedInAs(uid)
-          && validProfile()
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'displayName', 'photoURL', 'photo', 'phone', 'enrollmentNo', 'course', 'branch',
-            'year', 'section', 'bio', 'skills', 'interests', 'github', 'linkedin', 'portfolio',
-            'newsletter', 'settings', 'updatedAt'
-          ])
-          && request.resource.data.role == resource.data.role
-          && request.resource.data.status == resource.data.status
-          && request.resource.data.eventsAttended == resource.data.eventsAttended
-          && request.resource.data.certificates == resource.data.certificates;
+        // Member profile mutations are validated by server routes using Admin SDK.
+        allow update: if false;
         allow delete: if false;
 
         match /adminNotes/{noteId} {
@@ -202,6 +193,10 @@ service cloud.firestore {
       }
       match /auditLog/{id} { allow read: if platformId == 'gdg' && gdgStaff(); allow write: if false; }
       match /memberImports/{id} { allow read, write: if platformId == 'gdg' && gdgStaff(); }
+      // Invitation secrets and rate-limit state are accessed only by Admin SDK code.
+      match /invitations/{id} { allow read, write: if false; }
+      match /invitationRateLimits/{id} { allow read, write: if false; }
+      match /invitationEmailIndex/{id} { allow read, write: if false; }
       match /counters/{id} { allow read, write: if platformId == 'gdg' && gdgStaff() && id == 'certificates'; }
 
       match /certificateVerifyLimits/{id} { allow read, write: if false; }

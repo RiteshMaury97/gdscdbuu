@@ -1,7 +1,8 @@
 export const PLATFORM_IDS = ["gdg", "awsSbgl"] as const;
 export type PlatformId = (typeof PLATFORM_IDS)[number];
 
-export const globalIdentityPath = (uid: string) => `globalUsers/${uid}` as const;
+export const globalIdentityPath = (uid: string) =>
+  `globalUsers/${uid}` as const;
 export const globalActivityPath = () => "platforms/global/auditLog" as const;
 
 export const platformPath = (platformId: PlatformId) =>
@@ -48,4 +49,8 @@ export const gdgPaths = {
     platformDocumentPath("gdg", "passwordResetRate", id),
   passwordResetToken: (id: string) =>
     platformDocumentPath("gdg", "passwordResetTokens", id),
+  invitations: () => platformCollectionPath("gdg", "invitations"),
+  invitation: (id: string) => platformDocumentPath("gdg", "invitations", id),
+  invitationRateLimit: (id: string) =>
+    platformDocumentPath("gdg", "invitationRateLimits", id),
 };

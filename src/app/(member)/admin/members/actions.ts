@@ -13,6 +13,7 @@ import {
   type TeamLabelPosition,
 } from "@/lib/team";
 import { getMasterData } from "@/lib/master-data.server";
+import { recordCentralActivity } from "@/lib/identity.server";
 
 async function staff() {
   const actor = await requireRole(["admin", "lead"]);
@@ -37,6 +38,31 @@ async function record(
     after,
     createdAt: FieldValue.serverTimestamp(),
   });
+  const type =
+    action === "role_changed"
+      ? "MEMBER_ROLE_UPDATED"
+      : action === "member_suspended"
+        ? "MEMBER_SUSPENDED"
+        : action === "member_reactivated"
+          ? "MEMBER_REACTIVATED"
+          : action === "note_added"
+            ? "MEMBER_NOTE_ADDED"
+            : null;
+  if (type) {
+    await recordCentralActivity({
+      uid: actor.uid,
+      memberName: "GDG administrator",
+      platform: "gdg",
+      website: new URL(
+        serverEnv("NEXT_PUBLIC_SITE_URL") ?? "http://localhost:3000",
+      ).host,
+      type,
+      description: action.replaceAll("_", " "),
+      targetType: "member",
+      targetId: targetUid,
+      success: true,
+    });
+  }
 }
 export async function updateMemberRole(uid: string, nextRole: string) {
   const actor = await staff();

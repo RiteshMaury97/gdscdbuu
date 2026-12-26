@@ -1,11 +1,11 @@
 import "server-only";
 import { FieldValue } from "firebase-admin/firestore";
 import { getAdminFirestore } from "@/lib/auth/server";
+import { globalActivityPath, globalIdentityPath } from "@/lib/firestore-paths";
 import {
-  globalActivityPath,
-  globalIdentityPath,
-  type PlatformId,
-} from "@/lib/firestore-paths";
+  buildCentralActivityRecord,
+  type CentralActivityValue,
+} from "@/lib/activity-record";
 
 export type ActivityType =
   | "LOGIN"
@@ -14,20 +14,22 @@ export type ActivityType =
   | "MEMBER_ROLE_UPDATED"
   | "MEMBER_SUSPENDED"
   | "MEMBER_REACTIVATED"
-  | "MEMBER_NOTE_ADDED";
+  | "MEMBER_NOTE_ADDED"
+  | "TEAM_MEMBER_CREATED"
+  | "TEAM_MEMBER_UPDATED"
+  | "INVITATION_CREATED"
+  | "INVITATION_SENT"
+  | "INVITATION_FAILED"
+  | "INVITATION_RESENT"
+  | "INVITATION_REISSUED"
+  | "INVITATION_REVOKED"
+  | "INVITATION_EXPIRED"
+  | "INVITATION_ACCEPTED"
+  | "ACCOUNT_ACTIVATED"
+  | "PROFILE_COMPLETED";
 
-export type ActivityInput = {
-  uid: string;
-  memberName?: string;
-  memberEmail?: string;
-  platform: PlatformId;
-  website: string;
+export type ActivityInput = Omit<CentralActivityValue, "type"> & {
   type: ActivityType;
-  description: string;
-  targetType?: string;
-  targetId?: string;
-  correlationId?: string;
-  success: boolean;
 };
 
 export async function syncGlobalIdentity(input: {
@@ -61,20 +63,13 @@ export async function syncGlobalIdentity(input: {
 export async function recordCentralActivity(input: ActivityInput) {
   const collection = getAdminFirestore().collection(globalActivityPath());
   const ref = collection.doc();
-  await ref.create({
-    eventId: ref.id,
-    uid: input.uid,
-    memberName: input.memberName ?? "",
-    memberEmail: input.memberEmail ?? "",
-    platform: input.platform,
-    website: input.website,
-    activityType: input.type,
-    description: input.description,
-    ...(input.targetType ? { targetType: input.targetType } : {}),
-    ...(input.targetId ? { targetId: input.targetId } : {}),
-    correlationId: input.correlationId ?? crypto.randomUUID(),
-    success: input.success,
-    createdAt: FieldValue.serverTimestamp(),
-  });
+  await ref.create(
+    buildCentralActivityRecord(
+      input,
+      ref.id,
+      FieldValue.serverTimestamp(),
+      crypto.randomUUID(),
+    ),
+  );
   return ref.id;
 }

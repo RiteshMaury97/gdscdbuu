@@ -1,146 +1,575 @@
 # GDG on Campus DBUU
 
-Next.js (App Router) + Tailwind CSS v4 + Firebase Authentication/Firestore + ImageKit media.
+The official community website for the Google Developer Group on Campus chapter
+at Dev Bhoomi Uttarakhand University. The site includes public chapter pages,
+member accounts, event registration, member and team administration, invitations,
+newsletter operations, and certificates.
 
-## Run locally
+## Table of contents
 
-1. Run `npm install`.
-2. Copy `.env.example` to `.env.local` and set the Firebase web app keys, Firebase Admin service-account values, and ImageKit credentials.
-3. In Firebase console enable **Firestore** and **Authentication > Google**.
-4. Run `npm run dev` and open http://localhost:3000.
+- [Overview](#overview)
+- [Technology](#technology)
+- [Features](#features)
+- [Routes](#routes)
+- [Roles and access](#roles-and-access)
+- [Local development](#local-development)
+- [Environment variables](#environment-variables)
+- [Architecture and folders](#architecture-and-folders)
+- [Authentication and member onboarding](#authentication-and-member-onboarding)
+- [Invitations](#invitations)
+- [Events and registration](#events-and-registration)
+- [Team directory and member administration](#team-directory-and-member-administration)
+- [Certificates](#certificates)
+- [Newsletter and email](#newsletter-and-email)
+- [Profiles, settings, and appearance](#profiles-settings-and-appearance)
+- [Media uploads](#media-uploads)
+- [Firestore data model](#firestore-data-model)
+- [Security rules and operational commands](#security-rules-and-operational-commands)
+- [Deployment](#deployment)
+- [Troubleshooting](#troubleshooting)
+- [Known boundaries](#known-boundaries)
 
-Keep `IMAGEKIT_PRIVATE_KEY` server-only. Do not commit `.env`, `.env.local`, or other environment files.
+## Overview
 
-## Deploy on Vercel
+The public site helps students discover the chapter, its team, events, and
+newsletter. Signed-in members get a private dashboard, profile, event history,
+certificates, and account settings. Authorized staff get tools to manage the
+public team, members, events, invitations, certificates, newsletter, and site
+reference data.
 
-Import the repository in Vercel and keep the Next.js framework preset and default output directory. Add these variables under **Project Settings > Environment Variables** for Production and Preview (and Development if using `vercel dev`):
+The project uses the Next.js App Router. Public and member pages have separate
+layouts, and sensitive page and API operations verify the Firebase session on
+the server. Firestore is accessed from the browser only where its rules allow;
+administrative and security-sensitive writes use server operations with the
+Firebase Admin SDK.
 
-- `NEXT_PUBLIC_FIREBASE_API_KEY`
-- `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`
-- `NEXT_PUBLIC_FIREBASE_PROJECT_ID`
-- `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`
-- `NEXT_PUBLIC_FIREBASE_APP_ID`
-- `NEXT_PUBLIC_SITE_URL` (canonical HTTPS URL used for certificate verification QR links)
-- `FIREBASE_ADMIN_PROJECT_ID`
-- `FIREBASE_ADMIN_CLIENT_EMAIL`
-- `FIREBASE_ADMIN_PRIVATE_KEY` (server-only; paste the private key with `\\n` line breaks)
-- `NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT` (for example, `https://ik.imagekit.io/<imagekit_id>`)
-- `NEXT_PUBLIC_IMAGEKIT_PUBLIC_KEY`
-- `IMAGEKIT_PRIVATE_KEY` (server-only)
+## Technology
 
-After deployment, add the Vercel production and preview domains to Firebase Authentication's authorized domains. Certificate PDF/image exports fetch ImageKit files through the same-origin `/api/imagekit-media` route, avoiding browser canvas CORS restrictions. Deploy Firestore rules with `firebase deploy --only firestore:rules`.
+| Area               | Technology                                                                  |
+| ------------------ | --------------------------------------------------------------------------- |
+| Application        | Next.js 15 App Router, React 19, TypeScript                                 |
+| Styling            | Tailwind CSS v4 and semantic theme tokens                                   |
+| Authentication     | Firebase Authentication (Google and password accounts)                      |
+| Database           | Cloud Firestore, accessed with Firebase Web and Admin SDKs                  |
+| Media              | ImageKit browser uploads with server-signed authorization                   |
+| Email              | Nodemailer with Gmail SMTP, configured through server environment variables |
+| Certificate output | Shared canvas renderer, QR codes, PNG and PDF export                        |
+| Hosting            | Vercel or another compatible Next.js host                                   |
 
-## Member area and access
+## Features
 
-Public pages use the `(public)` route group and keep the public Navbar and Footer. Signed-in pages live in `(member)` and use a separate header and sidebar. The member routes are `/dashboard`, `/profile`, `/my-events`, `/my-certificates` and `/settings`; admin routes are under `/admin/**`. A Firebase ID token is exchanged at `/api/auth/session` for a five-day `httpOnly`, `sameSite=lax` cookie. Middleware checks for cookie presence; the server layout verifies the cookie and loads the member role. The server service account is required locally and on Vercel for cookie verification and role checks. Logout clears the cookie at `/api/auth/logout`.
+- Responsive public home, about, contact, FAQ, event, newsletter, and team pages.
+- Google sign-in and password-based registration, invitation acceptance, and
+  password reset.
+- Private member dashboard, profile, event history, certificates, and settings.
+- Staff event authoring, publication, registration search, check-in, and CSV
+  export.
+- Public team directory with profile pages and modal navigation.
+- Staff member directory, role and suspension management, private notes, and
+  central activity history.
+- Invitation links restricted to existing visible public team records.
+- Newsletter signup, email confirmation, unsubscribe, campaigns, and subscriber
+  administration.
+- Certificate templates, issuance, member downloads, QR verification, and
+  privacy-aware public results.
+- ImageKit uploads for approved media types and folders.
+- Light, Dark, and System themes.
 
-GDG data is stored under `platforms/gdg/{collection}/{documentId}`. GDG profiles live in `platforms/gdg/users/{uid}` and access records in `platforms/gdg/userAccess/{uid}`. To grant admin access, update `platforms/gdg/userAccess/{uid}.organizations.gdg.role` to `admin` or `lead` with Firebase Admin or the protected admin UI. The UID `XvgBA2ImIDVf8444VvAhucvdFro1` remains the configured superadmin. The future shared identity location is `platforms/globalUsers/{uid}`; this migration does not create or populate it. AWS SBGL remains separate at a future `platforms/awsSbgl/` namespace. Deploy rules manually with `firebase deploy --only firestore:rules` after reviewing the change.
+## Routes
 
-### Firestore platform migration
+Route groups in parentheses are filesystem organization and are not part of the
+URL.
 
-The migration copies existing records into organization paths and keeps source
-collections intact. It preserves document IDs, nested collections, timestamps,
-and references. A differing destination is reported and left untouched.
-Configure the Firebase Admin values in `.env.local`, then run:
+### Public pages
+
+| URL                       | Purpose                                                         |
+| ------------------------- | --------------------------------------------------------------- |
+| `/`                       | Chapter landing page                                            |
+| `/about`                  | Chapter information                                             |
+| `/contact`                | Contact form                                                    |
+| `/events`                 | Published event directory                                       |
+| `/events/[slug]`          | Public event details and registration entry point               |
+| `/faq`                    | Frequently asked questions                                      |
+| `/team`                   | Visible public team directory                                   |
+| `/team/[slug]`            | Public team member profile; opens as a modal from the directory |
+| `/newsletter`             | Newsletter signup                                               |
+| `/newsletter/confirm`     | Subscription confirmation result                                |
+| `/newsletter/unsubscribe` | Unsubscribe flow                                                |
+| `/login`                  | Sign in                                                         |
+| `/register`               | Account registration                                            |
+| `/forgot-password`        | Request a password reset                                        |
+| `/reset-password`         | Complete a password reset                                       |
+| `/invite/accept`          | Validate and accept an invitation link                          |
+| `/verify`                 | Certificate lookup                                              |
+| `/verify/[certId]`        | Certificate verification and optional QR-token details          |
+| `/certificates/[id]`      | Certificate view route                                          |
+
+### Member pages
+
+All member pages require a valid server-verified session. Profile onboarding
+must be completed before a newly invited member receives normal member access.
+
+| URL                         | Purpose                                                |
+| --------------------------- | ------------------------------------------------------ |
+| `/dashboard`                | Member home and shortcuts                              |
+| `/profile`                  | Profile details and allowed personal profile edits     |
+| `/my-events`                | The member's event registrations                       |
+| `/my-certificates`          | The member's certificates                              |
+| `/my-certificates/[certId]` | Owned certificate detail and downloads                 |
+| `/settings`                 | Member preferences, privacy, and notification settings |
+
+### Staff pages
+
+Staff pages are under `/admin/**`. Role checks happen on the server; hiding a
+navigation link is not an authorization control.
+
+| URL                                  | Purpose                                              | Access                |
+| ------------------------------------ | ---------------------------------------------------- | --------------------- |
+| `/admin/activity`                    | Central audit activity                               | Admin                 |
+| `/admin/contact`                     | Staff contact inbox                                  | Lead or admin         |
+| `/admin/certificates`                | Certificate list and template management             | Lead or admin         |
+| `/admin/certificates/templates/new`  | Create a certificate template                        | Lead or admin         |
+| `/admin/certificates/templates/[id]` | Edit a certificate template                          | Lead or admin         |
+| `/admin/certificates/issue`          | Issue certificates                                   | Lead or admin         |
+| `/admin/events`                      | Event list and status management                     | Lead or admin         |
+| `/admin/events/new`                  | Create an event                                      | Lead or admin         |
+| `/admin/events/[id]`                 | Edit an event                                        | Lead or admin         |
+| `/admin/events/[id]/registrations`   | Search, check in, and export registrations           | Lead or admin         |
+| `/admin/invitations`                 | Invite eligible public team members and manage links | Configured superadmin |
+| `/admin/members`                     | Member directory and member administration           | Lead or admin         |
+| `/admin/members/[uid]`               | Member detail, status, role, and private notes       | Lead or admin         |
+| `/admin/members/team`                | Manage public team entries                           | Lead or admin         |
+| `/admin/master-data`                 | Manage shared form choices                           | Lead or admin         |
+| `/admin/subscribers`                 | Subscriber and campaign operations                   | Lead or admin         |
+
+### API routes
+
+API route handlers perform their own authentication and authorization. A page
+guard does not protect an API route.
+
+| Area            | Routes                                                                                                           |
+| --------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Authentication  | `/api/auth/session`, `/api/auth/logout`, `/api/auth/password-reset/request`, `/api/auth/password-reset/complete` |
+| Events          | `/api/events/[id]/register`                                                                                      |
+| Invitations     | `/api/invitations/validate`, `/api/invitations/send-code`, `/api/invitations/redeem`                             |
+| Profile         | `/api/profile/update`, `/api/profile/onboarding/complete`, `/api/profile/delete`                                 |
+| Certificates    | `/api/certificates/issue`, `/api/certificates/[certId]/regenerate-token`                                         |
+| Newsletter      | `/api/newsletter/subscribe`, `/api/newsletter/unsubscribe`, `/api/newsletter/member`                             |
+| Media and fonts | `/api/imagekit-auth`, `/api/imagekit-delete`, `/api/imagekit-media`, `/api/fonts`                                |
+| Other           | `/api/contact`, `/api/health`                                                                                    |
+
+## Roles and access
+
+Roles are stored in Firestore under `platforms/gdg/userAccess/{uid}` and
+evaluated on each protected request. The current role set is `member`, `core`,
+`lead`, and `admin`.
+
+| Role                  | General access                                                                                    |
+| --------------------- | ------------------------------------------------------------------------------------------------- |
+| Member                | Member pages and own records                                                                      |
+| Core                  | Member pages and own records; role-specific capabilities may be added by staff policy             |
+| Lead                  | Member pages and staff tools for events, members, certificates, team, master data, and newsletter |
+| Admin                 | Lead tools plus central activity and admin-only operations                                        |
+| Configured superadmin | Invitation management and initial access owner                                                    |
+
+Admin and lead roles are not granted by client-side profile edits. Staff role
+changes use protected server actions. The configured superadmin UID is currently
+declared in `src/lib/admin-access.ts`; keep that account restricted to the
+chapter owner.
+
+## Local development
+
+### Prerequisites
+
+- Node.js supported by the installed Next.js version.
+- npm.
+- Firebase project with Authentication and Firestore enabled.
+- ImageKit account for uploads.
+- Gmail SMTP credentials if mail delivery is needed locally.
+
+### Setup
+
+1. Install packages:
+
+   ```bash
+   npm install
+   ```
+
+2. Copy `.env.example` to `.env.local` and fill in the values required by the
+   features you intend to use. Never commit `.env.local`.
+
+3. In Firebase Console, enable Firestore and the Google sign-in provider. Add
+   local and deployed domains to Authentication's authorized domains.
+
+4. Start the development server:
+
+   ```bash
+   npm run dev
+   ```
+
+5. Open [http://localhost:3000](http://localhost:3000).
+
+### Project commands
+
+| Command                                            | Purpose                                 |
+| -------------------------------------------------- | --------------------------------------- |
+| `npm run dev`                                      | Start the development server            |
+| `npm run lint`                                     | Run ESLint                              |
+| `npm test`                                         | Run invitation and profile policy tests |
+| `npx tsc --noEmit`                                 | Check TypeScript types                  |
+| `npm run build`                                    | Create a production build               |
+| `npm run start`                                    | Serve a completed production build      |
+| `npm run migrate:firestore-platforms -- --dry-run` | Preview platform data migration         |
+| `npm run migrate:firestore-platforms -- --execute` | Execute platform data migration         |
+| `npm run migrate:firestore-platforms -- --verify`  | Verify platform migration results       |
+| `npm run migrate:storage-to-imagekit -- --dry-run` | Preview legacy media migration          |
+| `npm run migrate:storage-to-imagekit -- --execute` | Execute legacy media migration          |
+
+Migration scripts require local Firebase Admin credentials. Review their output
+before executing a migration. They do not run as part of normal development.
+
+## Environment variables
+
+Values are read through `src/lib/env.ts`. Public Firebase and ImageKit browser
+values are expected to be visible in client bundles. Keep every server-only
+credential private.
+
+| Variable                                   | Required for                               | Notes                                                      |
+| ------------------------------------------ | ------------------------------------------ | ---------------------------------------------------------- |
+| `NEXT_PUBLIC_FIREBASE_API_KEY`             | Firebase web client                        | Public Firebase web configuration                          |
+| `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`         | Firebase web client                        | Usually `<project>.firebaseapp.com`                        |
+| `NEXT_PUBLIC_FIREBASE_PROJECT_ID`          | Firebase web client                        | Firebase project ID                                        |
+| `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID` | Firebase web client                        | Firebase web app configuration                             |
+| `NEXT_PUBLIC_FIREBASE_APP_ID`              | Firebase web client                        | Firebase web app configuration                             |
+| `FIREBASE_ADMIN_PROJECT_ID`                | Server auth, roles, and protected data     | Firebase Admin project ID                                  |
+| `FIREBASE_ADMIN_CLIENT_EMAIL`              | Firebase Admin SDK                         | Service account email                                      |
+| `FIREBASE_ADMIN_PRIVATE_KEY`               | Firebase Admin SDK                         | Server only; preserve newlines or use escaped `\\n` values |
+| `NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT`        | ImageKit display and uploads               | For example `https://ik.imagekit.io/<imagekit_id>`         |
+| `NEXT_PUBLIC_IMAGEKIT_PUBLIC_KEY`          | ImageKit upload authorization              | Public key only                                            |
+| `IMAGEKIT_PRIVATE_KEY`                     | ImageKit server authorization and deletion | Server only; never expose to browser code                  |
+| `NEXT_PUBLIC_SITE_URL`                     | Email links and certificate verification   | Canonical site origin; production must use HTTPS           |
+| `GMAIL_USER`                               | Server email                               | Dedicated chapter Gmail/Workspace account recommended      |
+| `GMAIL_APP_PASSWORD`                       | Server email                               | Gmail App Password; server only                            |
+| `MAIL_FROM_NAME`                           | Email sender display                       | Defaults to the chapter name                               |
+| `MAIL_REPLY_TO`                            | Email sender reply address                 | Optional                                                   |
+| `NEWSLETTER_SECRET`                        | Signed newsletter tokens                   | Random secret of at least 32 characters                    |
+| `GOOGLE_FONTS_API_KEY`                     | Admin font picker                          | Optional; used to query Google Fonts                       |
+| `CRON_SECRET`                              | Protected newsletter campaign cron         | Required only when using the campaign processor            |
+
+Firebase web keys are public by design. Firestore rules, server-side session
+verification, and role checks protect data. Do not put service account keys,
+ImageKit private keys, SMTP credentials, or signing secrets in client code.
+
+## Architecture and folders
+
+```text
+src/
+├── app/
+│   ├── (public)/       Public pages and public layout
+│   ├── (member)/       Authenticated member and admin pages
+│   ├── api/            Route handlers; each private handler checks auth
+│   ├── layout.tsx      Root document, fonts, and metadata
+│   └── globals.css     Tailwind import, theme tokens, focus and motion rules
+├── components/         Shared UI components
+└── lib/                Firebase, auth, data, feature and server helpers
+```
+
+- Server Components are the default. Client Components are used for interactive
+  forms, browser APIs, and stateful controls.
+- `src/app/layout.tsx` owns the root document, font, and metadata.
+- `(public)/layout.tsx` owns the public navigation, main region, and footer.
+- `(member)/layout.tsx` calls `requireUser()` and renders the member shell.
+- `src/lib/auth/server.ts` contains Admin SDK initialization and session/role
+  helpers. Use `requireUser()` and `requireRole()` for server authorization.
+- `src/lib/firebase.ts` initializes the Firebase Web SDK.
+- `src/lib/env.ts` is the supported environment variable access point.
+- `src/lib/data.ts` contains shared copy and safe sample fallback data.
+- `src/lib/events.ts`, `team.ts`, and `settings.ts` define core feature models.
+- Components should use `@/` imports and the semantic color tokens from
+  `src/app/globals.css`.
+
+## Authentication and member onboarding
+
+The web app uses Firebase Authentication. Google is enabled for standard sign
+in; password accounts are also used for registration, password reset, and
+invitation activation. After a client obtains a Firebase ID token,
+`/api/auth/session` verifies it and creates a five-day `httpOnly` session cookie.
+`/api/auth/logout` clears the cookie. The member layout verifies the cookie and
+loads the user's current role and status from Firestore.
+
+Middleware can check whether a session cookie is present, but the server session
+verification is the authority. Every private API handler must independently
+verify a session or ID token and enforce the appropriate role.
+
+Suspended accounts are blocked in server authorization and relevant API flows.
+The member's Firestore profile is not the source of truth for role, suspension,
+attendance, or certificates.
+
+## Invitations
+
+`/admin/invitations` is reserved for the configured superadmin. Invitation
+creation is limited to records that already exist in `teamMembers` and have
+`visible: true`, matching the public team directory. The page offers those
+entries in a selector; it does not create team members or accept a free-form
+name/title. The server checks the selected record's ID and visibility again,
+checks email conflicts, then creates the invitation. A request cannot invite a
+hidden or nonexistent team record by submitting a forged ID.
+
+An invitation uses a high-entropy, single-use link. Only a hash of its token is
+stored. On the acceptance page, the invitee requests a six-digit email code,
+then enters that code and chooses a permanent password. Codes expire after ten
+minutes, are limited to five attempts, and are consumed during the server-side
+invitation redemption transaction. Firebase marks the email verified only
+after the code is accepted. Existing Google accounts can link a password during
+this flow; existing password accounts sign in with their current password. The
+invitee then completes profile onboarding. Until onboarding is complete, the
+member layout keeps the account in the onboarding flow. Invitations can be
+reissued or revoked; reissue invalidates the previous link and code. Invitation
+records and their email index are server-only.
+
+Invitation lifecycle, access policy, email delivery states, profile field
+validation, suspension policy, and activity record shape have automated tests.
+`npm test` runs the isolated policy suite. A full Firebase Auth/Firestore and
+SMTP integration test needs a configured emulator or dedicated test services.
+
+## Events and registration
+
+Staff create and edit events under `/admin/events`. Events can be drafts,
+published, cancelled, or completed. Public event details are available at
+`/events/[slug]`. Signed-in members register through the registration API and
+review their history at `/my-events`.
+
+The registration handler performs capacity, status, and waitlist changes in a
+Firestore transaction. Registration documents are keyed by UID to prevent
+duplicate registrations. When a registered member cancels and capacity opens,
+the oldest waitlisted member is promoted. Staff can search registrations, check
+members in, and export a CSV from the event registrations page.
+
+Event documents live in `platforms/gdg/events`. Registrations and event audit
+activity live in each event's `registrations` and `activity` subcollections.
+New event records use fields such as `slug`, `summary`, `description`, `type`,
+`tags`, `startAt`, `endAt`, `mode`, `cover`, `registration`, and `counts`.
+Older records may use the legacy `date`, `place`, `desc`, `tag`, and `color`
+shape.
+
+## Team directory and member administration
+
+The public team directory is `/team`; direct profile pages use `/team/[slug]`.
+Only visible `teamMembers` documents are returned for the public directory.
+Sample team data is used when Firestore has no team records or is unavailable.
+Manage the team at `/admin/members/team`. Public entries include a unique slug,
+display name, title, group, session, image, bio, skills, links, visibility, and
+ordering information.
+
+Staff manage member records at `/admin/members` and `/admin/members/[uid]`.
+Roles and suspended status are authoritative in `users/{uid}` under the GDG
+platform namespace and access records. Private staff notes are stored under the
+member document's `adminNotes` subcollection. Central audit entries are
+append-only under `auditLog`.
+
+Members can update only the allowed personal fields through validated server
+operations: photo, bio, skills, and LinkedIn URL. Protected identity, academic,
+role, status, attendance, and certificate fields are not writable through the
+member profile editor.
+
+## Certificates
+
+Staff manage templates and issuance from `/admin/certificates`. Templates can
+use uploaded backgrounds and positioned text fields. Issuance records snapshot
+recipient, event, issuer, and template data so historical certificates remain
+stable if a template later changes. CSV imports accept:
+
+```text
+name,email,enrollmentNo,course,branch,year,role,achievement
+```
+
+Member certificates appear under `/my-certificates`. Rendering, QR drawing,
+PNG output, and PDF output use the shared renderer in
+`src/lib/certificates/render.ts`. QR codes contain a random token. Verification
+uses `/verify/[certId]?k=<token>` and compares the token in constant time.
+Looking up an ID without the valid token returns only minimal validity details.
+
+Public detail fields are allowlisted, and email/enrollment values are masked.
+The recipient may turn off certificate detail visibility in Settings. QR
+tokens and scan records are not publicly readable. Scan logs do not store raw
+IP addresses, full user agents, or QR tokens. Staff can revoke a certificate or
+regenerate its QR token; old links stop working after token regeneration.
+
+Certificate issuance and QR links require `NEXT_PUBLIC_SITE_URL`. Existing
+certificate documents without a token need reissue or a controlled migration
+before token-based detail verification can work.
+
+## Newsletter and email
+
+The public newsletter page collects an address and sends a confirmation link.
+Confirmation and unsubscribe links use signed tokens. Member newsletter
+preference changes use a session-verified API route. Staff manage subscribers,
+campaigns, quota, and mail settings at `/admin/subscribers`.
+
+All email is sent through `src/lib/mail/send.ts`; the mail transport uses
+Nodemailer and Gmail SMTP. Configure a dedicated chapter account with an App
+Password. Do not send unsolicited mail. `NEWSLETTER_SECRET` must be a random
+server-only secret of at least 32 characters. Subscriber status changes and
+consent-aware manual/CSV additions are available in the staff UI. The
+Campaigns tab currently displays campaign records and quota status; campaign
+composition, scheduling, and batch delivery are not enabled in this workspace.
+`CRON_SECRET` is reserved for a future protected scheduled processor and is
+not required by the current site.
+
+Mail collections are accessed through staff-only server code. Public signup,
+confirmation, and unsubscribe routes do not grant clients direct access to
+subscriber or campaign documents.
+
+## Profiles, settings, and appearance
+
+Member settings live at `platforms/gdg/users/{uid}.settings` and use the typed
+shape in `src/lib/settings.ts`. The page supports notification preferences,
+privacy options, theme, start page, timezone, date format, and sidebar
+preference. Each server write rechecks the session and validates known keys.
+
+The site theme supports Light, Dark, and System, with System as the default.
+Theme colors are semantic variables in `src/app/globals.css`; components use
+tokens such as `bg-paper`, `bg-card`, `text-ink`, `text-mute`, and `border-line`.
+Certificate previews and QR codes stay white and high contrast regardless of
+site theme. Reduced-motion and visible keyboard focus styles are part of the
+global accessibility baseline.
+
+## Media uploads
+
+ImageKit is the media store. Browser uploads use `FileDropzone` and
+`uploadToImageKit` from `src/lib/imagekit/upload.ts`. The browser requests a
+short-lived signature from `/api/imagekit-auth`; that endpoint validates the
+Firebase ID token and staff role before signing. Deletion uses the staff-only
+`/api/imagekit-delete` endpoint. Keep `IMAGEKIT_PRIVATE_KEY` server-only.
+
+Approved media folders include `/gdg-dbuu/profiles`, `/gdg-dbuu/team`,
+`/gdg-dbuu/events`, `/gdg-dbuu/certificate-templates`,
+`/gdg-dbuu/certificate-assets`, and `/gdg-dbuu/fonts`. Render images through
+`ImageKitImage` and the shared URL helpers. Do not add Firebase Storage imports
+or bucket configuration.
+
+Legacy Firebase Storage references can be migrated with
+`npm run migrate:storage-to-imagekit -- --dry-run` followed by a reviewed
+`--execute`. The migration requires Firebase Admin and ImageKit credentials and
+does not delete original storage objects.
+
+## Firestore data model
+
+Application data is namespaced under `platforms/gdg`. This keeps the GDG
+organization's records separate from other platform data.
+
+| Collection/path                                        | Purpose                                                     |
+| ------------------------------------------------------ | ----------------------------------------------------------- |
+| `platforms/gdg/users/{uid}`                            | Member profile, settings, onboarding and personal records   |
+| `platforms/gdg/userAccess/{uid}`                       | Current organization role and access state                  |
+| `platforms/gdg/events/{eventId}`                       | Event details and status                                    |
+| `platforms/gdg/events/{eventId}/registrations/{uid}`   | Registration, waitlist, check-in, and member snapshot       |
+| `platforms/gdg/events/{eventId}/activity/{activityId}` | Event changes and staff actions                             |
+| `platforms/gdg/teamMembers/{memberId}`                 | Public or hidden team directory records and profile links   |
+| `platforms/gdg/invitations/{invitationId}`             | Private invitation lifecycle records; server only           |
+| `platforms/gdg/invitationEmailIndex/{hash}`            | Private duplicate-email guard; server only                  |
+| `platforms/gdg/certificates/{certId}`                  | Issued certificates, immutable snapshots, status, and token |
+| `platforms/gdg/certificates/{certId}/scans/{scanId}`   | Private certificate verification scan metadata              |
+| `platforms/gdg/subscribers/{id}`                       | Newsletter subscriber records                               |
+| `platforms/gdg/campaigns/{id}`                         | Newsletter campaign records                                 |
+| `platforms/gdg/mailQuota/{id}` and `mailSettings/{id}` | Server-managed mail quota and settings                      |
+| `platforms/gdg/auditLog/{id}`                          | Append-only staff and security activity                     |
+| `platforms/gdg/masterData/{category}`                  | Shared choices used by administrative forms                 |
+
+Firestore rules are defined in `firestore.rules`, with indexes in
+`firestore.indexes.json`. Admin SDK operations bypass client rules, so every
+server action and API route must enforce identity, role, input validation, and
+ownership itself.
+
+## Security rules and operational commands
+
+Review rule changes before deploying. Deploy rules and indexes with:
 
 ```bash
-npm run migrate:firestore-platforms -- --dry-run
-npm run migrate:firestore-platforms -- --execute
-npm run migrate:firestore-platforms -- --verify
+firebase deploy --only firestore:rules,firestore:indexes
 ```
 
-Dry-run is read-only. Execute is a separate explicit command. Verification
-reports source and destination counts, IDs, values, nested collections, and
-conflicts. Reports are written under the ignored `reports/` directory. Resolve
-all conflicts and coordinate a quiet write window before deploying the new app
-and rules. The script never deletes source records. To roll back, redeploy the
-previous app and rules; old collections remain available. Reconcile writes
-made after cutover before attempting a later forward migration.
+Deploy rules alone with:
 
-Members can use `/settings` to manage notification, privacy and member-area preferences. These values are stored under `platforms/gdg/users/{uid}.settings`; newsletter changes also synchronize with the newsletter subscription record. Account deletion and personal data export are not currently available from Settings. Certificates remain separate event records and are not deleted with a member profile.
-
-## Certificate admin
-
-Open `/admin/certificates`, create a template, upload a PNG, JPG or WebP background (maximum 5 MB), then add and style token fields. The issuer adds a verification QR to every newly issued certificate; CSV imports accept `name,email,enrollmentNo,course,branch,year,role,achievement`. A scanned QR opens `/verify/{certId}?k={token}`. Typing an ID at `/verify` shows validity, event, role, date and recipient initials only.
-
-When the recipient's `settings.privacy.certificatesViewableByLink` is enabled (the default), a valid QR link may show their name, college, course, branch, event title/type/date/venue, role, achievement, issuer, certificate ID, issue date/status, and masked email/enrollment number. Full email, phone, enrollment number and year are never shown publicly. Members can turn link visibility off in Settings; this leaves only initials and the minimal validity details. Certificate verification reads data through Firebase Admin server code; Firestore client reads are limited to the owner and certificate staff. QR tokens are random, URL-safe secrets stored on the certificate record and compared in constant time. Revoke a certificate from `/admin/certificates`; use **Regenerate QR** to invalidate prior QR codes and download a replacement QR image.
-
-Certificate issue/verification needs `NEXT_PUBLIC_SITE_URL` set to the canonical HTTPS site URL (localhost is allowed in development). Firebase Admin service-account values must be configured in local `.env.local` and Vercel. New certificates store a complete recipient/event/issuer record, template snapshot, public-field allowlist, token, status, scan stats and version. Existing certificate documents without tokens cannot use QR detail verification; use **Reissue** in the admin list to create a replacement with a new ID/token, or migrate them with new tokens and replace their printed QR images. Scans are stored in `platforms/gdg/certificates/{certId}/scans/{scanId}` and include only a browser family, optional country and daily HMAC-hashed IP. No composite Firestore indexes are required. The rate-limit collection `platforms/gdg/certificateVerifyLimits` writes an `expiresAt` timestamp; enabling Firestore TTL on that field lets Firebase clean up expired rate-limit documents.
-
-Uploads are authorized by `/api/imagekit-auth`; the Firebase ID token and Firestore role are checked before admin upload credentials are issued. Deletion uses the admin-only `/api/imagekit-delete` route. Media uses the `/gdg-dbuu/certificate-templates`, `/gdg-dbuu/certificate-assets`, `/gdg-dbuu/fonts`, `/gdg-dbuu/profiles`, and `/gdg-dbuu/events` folders. Add browser uploads through `FileDropzone` and `uploadToImageKit`; render with `ImageKitImage`. See the [official ImageKit Next.js guide](https://imagekit.io/docs/integration/nextjs).
-
-### Migrate existing Firebase Storage media
-
-The migration script scans `certificateTemplates`, `certificates`, `users`, and `events`. Set the Firebase Admin and ImageKit variables in local `.env.local`.
-
-Run `npm run migrate:storage-to-imagekit -- --dry-run` first. Dry run is also the default when no flag is passed. Review its counts, then run `npm run migrate:storage-to-imagekit -- --execute` to upload files and update Firestore references. The script is idempotent and leaves original Firebase Storage objects in place; remove them from the Firebase console after verifying the migrated references. Keep the Firebase Admin values configured locally for server-side session and role verification.
-
-Email delivery requires a trusted server mail integration; it is not configured in this client-only setup.
-
-### Member certificates
-
-Members can open **My certificates** from the signed-in member area at `/my-certificates`. The page lists certificates attached to their account and links to their full certificate and verification page. Certificate images and their QR tokens are available to the owner and staff; public verification is through the token-aware `/verify` route. Certificates issued before account signup must be linked by an administrator by attaching the member UID to the certificate record; automatic email matching is not yet enabled.
-
-## Firestore collections
-
-- `platforms/gdg/events`: new records use `title`, unique `slug`, `summary`, `description`, `type`, `tags`, `startAt`, `endAt`, `timeZone`, `mode`, optional `venue`/`online`, ImageKit `cover`, `registration`, `counts`, `status` and `featured`. Older records may still use `date`, `place`, `desc`, `tag`, `color`.
-- `platforms/gdg/events/{eventId}/registrations/{uid}`: member registration, status, profile snapshot, answers and check-in fields. A UID document key prevents duplicate registrations.
-- `platforms/gdg/events/{eventId}/activity/{activityId}`: admin create, edit, publish and status actions.
-- `platforms/gdg/subscribers`: newsletter signups.
-
-## Event administration and registration
-
-Admins and leads manage events at `/admin/events`. Create a draft, upload a cover to the `/gdg-dbuu/events` ImageKit folder, then publish. Public event pages use `/events/[slug]`; members can register from there and see their registrations at `/my-events`. Registration checks authentication, event dates, eligibility, capacity and waitlist availability inside a Firestore transaction. Cancelling a registration promotes the oldest waitlisted member when a place opens. Admin check-in is available in the event's Registrations page and records attendance in `platforms/gdg/users/{uid}.eventsAttended`.
-
-The `dbuu_only` eligibility option currently checks `@dbuu.ac.in`; change the domain in `src/app/api/events/[id]/register/route.ts` if DBUU uses a different student email domain. A composite Firestore index is needed for waitlist promotion: collection `registrations`, fields `status` ascending and `registeredAt` ascending. Member registrations also use a collection-group equality query on `uid` (single-field index).
-
-Event rules now allow public reads only for published, completed or cancelled event documents; admins/leads can manage event documents, and users can only read/create/cancel their own registration. Capacity and waitlist are enforced by the server transaction because Firestore client rules cannot safely maintain aggregate counts.
-
-This initial event feature does not yet include gallery/reordering, speaker and agenda editing, custom registration questions, certificate auto-issuance, QR check-in, or registration email delivery. Certificate issuance remains available through the existing certificate admin flow.
-
-## Newsletter mail setup
-
-All newsletter mail is sent server-side through Nodemailer and Gmail SMTP. Copy the mail variables from `.env.example` into `.env.local` and Vercel's Project Settings ? Environment Variables. Set `NEWSLETTER_SECRET` to a random secret of at least 32 characters and `NEXT_PUBLIC_SITE_URL` to the canonical site URL. Gmail SMTP uses the Gmail address as the visible sender; use a dedicated club account, ideally Google Workspace on the college domain, rather than a personal account.
-
-To create `GMAIL_APP_PASSWORD`, enable 2-Step Verification on the dedicated Google account, then create an App Password in Google Account security. Put its 16-character value in `GMAIL_APP_PASSWORD`; never commit credentials. Gmail limits vary by account: Google's current published figures are generally 500 messages/day for personal Gmail and 2,000/day for most Workspace accounts, with lower limits possible for new or restricted accounts. This app defaults to a 400-message daily cap and reserves quota for confirmation and welcome mail too. Gmail can throttle or suspend senders for high volume or poor recipient quality. Send only to people who opted in, ramp volume gradually, and remove hard bounces. Gmail SMTP keeps the Gmail address visible as sender.
-
-Vercel Cron may call the protected campaign processor at `/api/cron/send-campaigns`; configure `CRON_SECRET` in Vercel and use this entry in `vercel.json` when campaign batching is enabled:
-
-```json
-{
-  "crons": [{ "path": "/api/cron/send-campaigns", "schedule": "*/15 * * * *" }]
-}
+```bash
+firebase deploy --only firestore:rules
 ```
 
-Deploy Firestore security updates with `firebase deploy --only firestore:rules`. Subscriber, campaign, mail quota and mail settings data must be accessed through staff-only server code. Newsletter signup, confirmation and unsubscribe are handled by server routes and signed links.
+Firestore client rules deny public reads of invitations, private invitation
+indexes, certificate QR tokens, and scan records. Member self-edits cannot
+change protected role/status or attendance/certificate data. Do not weaken
+these rules to make a UI feature work; use a validated server operation.
 
-## Member administration
+The `/api/health` endpoint returns only `{ "ok": true }`. It is not an
+environment or Firebase configuration diagnostic.
 
-The first admin is bootstrapped from `src/lib/admin-access.ts` (`SUPERADMIN_UID`); keep that UID restricted to the chapter owner. Firebase Admin actions require the service account fields in `.env.local` and Vercel (`FIREBASE_ADMIN_PROJECT_ID`, `FIREBASE_ADMIN_CLIENT_EMAIL`, `FIREBASE_ADMIN_PRIVATE_KEY`) and the service account needs the Firebase Authentication and Firestore permissions used by Admin SDK. Admin and lead roles can manage members; only admins can grant or remove lead/admin roles. Roles are read from Firestore on each member request, so role changes take effect on the next request without waiting for an old session to expire. Suspended users are disabled in Firebase Auth and blocked in member page/API authorization.
+## Deployment
 
-Manage the public team from `/admin/members/team`. Visible `teamMembers` records replace the sample team on `/team`; when the collection is empty or Firestore is unavailable, the sample fallback remains. Team cards link to `/team/[slug]` and open in a modal from the team grid. Use a unique lowercase slug; the editor checks it before save. Choose one of six circle colors and one of six curved-label positions to vary the grid. Upload a square ImageKit portrait with the face centered, at least 600 × 600 px and no larger than 2 MB; adjust the focal point if needed. Add skills, member-since date, social links and an email only when public contact is permitted. The editor previews the card. Existing team documents receive safe display defaults for missing `slug` and `color`; saving an entry writes the new fields. No rules change is needed because public server reads are filtered to visible records and client reads remain staff/visible-only. After changing rules or indexes, deploy with `firebase deploy --only firestore:rules,firestore:indexes`.
+1. Import the repository into Vercel (or a compatible Next.js host).
+2. Set the required environment variables for the deployment environment.
+3. Enable Google sign-in in Firebase Authentication and add deployment domains
+   to the authorized domains list.
+4. Confirm Firebase Admin and ImageKit credentials are present as server-only
+   variables.
+5. Set `NEXT_PUBLIC_SITE_URL` to the canonical HTTPS production URL.
+6. Review and deploy Firestore rules and indexes.
+7. Deploy the application and check the public routes, sign-in, member page,
+   event registration, and health endpoint.
+8. Configure Gmail SMTP if invitation, password reset, or newsletter email
+   delivery is required.
 
-## Site appearance
+Vercel builds the app during deployment. Before deploying a change locally, use
+`npm run lint`, `npm test`, and `npx tsc --noEmit`. Run `npm run build` when a
+production-build verification is explicitly needed.
 
-The public site and signed-in member area support Light, Dark and System themes.
-System is the default. The theme is applied before first paint, saved in
-`localStorage` for visitors, and synchronized to
-`platforms/gdg/users/{uid}.settings.preferences.theme` for signed-in members. Change colors in
-the semantic CSS variables at the top of `src/app/globals.css`; component styles
-should use utilities such as `bg-paper`, `bg-card`, `text-ink`, `text-mute`,
-`border-line` and the Google brand tokens. Certificate artwork and QR codes
-remain unchanged, and email templates keep their own colors.
+## Troubleshooting
 
-## Troubleshooting a 500 on Vercel
+### A protected page redirects or returns forbidden
 
-Open **Project**, then **Logs**, then **Runtime Logs**; filter to errors and inspect the first
-failing request and stack trace. Check the error code and dependency path before
-changing application code. Confirm the deployment reached **Ready**, then test
-`/`, `/about`, `/events`, `/login` and `/api/health`. The health endpoint reports
-only `{ ok: true }` and does not reveal environment configuration.
+- Confirm the Firebase session cookie is being created at `/api/auth/session`.
+- Confirm the Firebase Admin environment values are valid.
+- Check the user's current `platforms/gdg/userAccess/{uid}` role and status.
+- For invitation acceptance, verify the link is current and the Firebase email
+  is verified and matches the invited address.
 
-Environment variables are read through `src/lib/env.ts`. Confirm the variables
-needed by the affected feature are configured for the Vercel Production
-environment, then redeploy so public `NEXT_PUBLIC_*` values are included in the
-build. Check Runtime Logs again after redeploy. Firebase sign-in also requires
-the production domain in Firebase Authentication's authorized domains.
+### Email is not delivered
+
+- Check `GMAIL_USER`, `GMAIL_APP_PASSWORD`, and server logs.
+- Use an App Password for the dedicated Gmail account; a normal account
+  password is not supported for Gmail SMTP.
+- Check delivery state on the invitation or newsletter admin page.
+- Verify `NEWSLETTER_SECRET` is set for signed newsletter links.
+
+### Image uploads fail
+
+- Check the ImageKit endpoint and public key.
+- Confirm the user is signed in and has the required staff role for the upload
+  folder.
+- Confirm `IMAGEKIT_PRIVATE_KEY` is set on the server only.
+
+### Certificate links do not show details
+
+- Confirm the QR URL includes the token and the certificate has a current token.
+- Check `NEXT_PUBLIC_SITE_URL` and the recipient's certificate visibility
+  preference.
+- ID-only lookups intentionally show limited information.
+
+### Vercel reports a 500
+
+Inspect the first failing request in Vercel Runtime Logs. Check that the
+deployment is ready and that the feature's environment values are configured
+for the correct Vercel environment, then redeploy. The health endpoint does not
+reveal configuration details.
+
+## Known boundaries
+
+- Full integration tests against Firebase Authentication, Firestore, and SMTP
+  require emulator or dedicated test-service configuration; the current test
+  suite covers isolated policy and validation behavior.
+- Email delivery depends on configured Gmail SMTP credentials and account
+  limits.
+- Firebase client-side access is constrained by Firestore rules; privileged
+  server routes still require their own checks because the Admin SDK bypasses
+  those rules.
+- Feature availability depends on Firebase, ImageKit, and mail services being
+  configured for the relevant environment.
