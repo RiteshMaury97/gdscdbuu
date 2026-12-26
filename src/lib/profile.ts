@@ -38,6 +38,7 @@ export type UserProfile = {
   linkedin: string;
   portfolio: string;
   role: MemberRole;
+  status: "active" | "suspended";
   newsletter: boolean;
   eventsAttended: string[];
   certificates: Certificate[];
@@ -82,6 +83,7 @@ function defaults(user: User): UserProfile {
     linkedin: "",
     portfolio: "",
     role: "member",
+    status: "active",
     newsletter: false,
     eventsAttended: [],
     certificates: [],
@@ -91,7 +93,7 @@ function defaults(user: User): UserProfile {
 }
 
 export async function getUserProfile(user: User): Promise<UserProfile> {
-  const reference = doc(db, "users", user.uid);
+  const reference = doc(db, "platforms/gdg/users", user.uid);
   const snapshot = await getDoc(reference);
 
   if (!snapshot.exists()) {
@@ -106,38 +108,10 @@ export async function getUserProfile(user: User): Promise<UserProfile> {
   }
 
   const saved = snapshot.data();
-  const profile = { ...defaults(user), ...saved } as UserProfile;
-  const fields = [
-    "uid",
-    "role",
-    "phone",
-    "enrollmentNo",
-    "course",
-    "branch",
-    "year",
-    "section",
-    "bio",
-    "skills",
-    "interests",
-    "github",
-    "linkedin",
-    "portfolio",
-    "newsletter",
-    "eventsAttended",
-    "certificates",
-    "createdAt",
-    "updatedAt",
-  ];
-  if (fields.some((field) => !(field in saved))) {
-    await setDoc(reference, {
-      ...profile,
-      createdAt: profile.createdAt ?? serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-    const migrated = await getDoc(reference);
-    return { ...profile, ...migrated.data() } as UserProfile;
-  }
-  return profile;
+  // Older member documents can omit fields such as `role`. Firestore rules
+  // reserve those fields for trusted server code, so normalize missing values
+  // in memory instead of trying to migrate the document from the client.
+  return { ...defaults(user), ...saved } as UserProfile;
 }
 
 export async function saveUserProfile(
@@ -145,7 +119,7 @@ export async function saveUserProfile(
   profile: EditableProfile,
   current: UserProfile,
 ) {
-  const reference = doc(db, "users", user.uid);
+  const reference = doc(db, "platforms/gdg/users", user.uid);
   const batch = writeBatch(db);
   batch.set(
     reference,
@@ -176,7 +150,6 @@ export async function saveUserProfile(
     },
     { merge: true },
   );
-
   await batch.commit();
   if (profile.newsletter !== current.newsletter) {
     const response = await fetch("/api/newsletter/member", {
@@ -185,6 +158,9 @@ export async function saveUserProfile(
       body: JSON.stringify({ active: profile.newsletter }),
     });
     const result = (await response.json()) as { message?: string };
-    if (!response.ok) throw new Error(result.message || "Newsletter preference could not be updated.");
+    if (!response.ok)
+      throw new Error(
+        result.message || "Newsletter preference could not be updated.",
+      );
   }
 }

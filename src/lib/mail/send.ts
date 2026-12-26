@@ -85,7 +85,9 @@ function utcDate() {
   return new Date().toISOString().slice(0, 10);
 }
 export async function getMailSettings() {
-  const snap = await getAdminFirestore().doc("mailSettings/default").get();
+  const snap = await getAdminFirestore()
+    .doc("platforms/gdg/mailSettings/default")
+    .get();
   return {
     fromName: String(
       snap.data()?.fromName ??
@@ -105,7 +107,7 @@ export async function getMailSettings() {
 async function reserveQuota() {
   const db = getAdminFirestore();
   const date = utcDate();
-  const ref = db.collection("mailQuota").doc(date);
+  const ref = db.collection("platforms/gdg/mailQuota").doc(date);
   const settings = await getMailSettings();
   return db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);

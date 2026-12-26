@@ -5,12 +5,12 @@ export default async function ManageTeamPage() {
   if (!actor) return null;
   const [team, members] = await Promise.all([
     getAdminFirestore()
-      .collection("teamMembers")
+      .collection("platforms/gdg/teamMembers")
       .orderBy("order")
       .limit(100)
       .get(),
     getAdminFirestore()
-      .collection("users")
+      .collection("platforms/gdg/users")
       .orderBy("displayName")
       .limit(250)
       .get(),

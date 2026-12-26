@@ -18,7 +18,7 @@ export async function changeSubscriberStatus(
   await staff();
   const db = getAdminFirestore();
   await db
-    .collection("subscribers")
+    .collection("platforms/gdg/subscribers")
     .doc(id)
     .update({
       status,
@@ -31,7 +31,10 @@ export async function changeSubscriberStatus(
 
 export async function deleteSubscriber(id: string) {
   await staff();
-  await getAdminFirestore().collection("subscribers").doc(id).delete();
+  await getAdminFirestore()
+    .collection("platforms/gdg/subscribers")
+    .doc(id)
+    .delete();
 }
 
 export async function addSubscriber(
@@ -44,7 +47,7 @@ export async function addSubscriber(
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 320)
     throw new Error("Enter a valid email address.");
   const ref = getAdminFirestore()
-    .collection("subscribers")
+    .collection("platforms/gdg/subscribers")
     .doc(hashEmail(email));
   if ((await ref.get()).exists) return { status: "duplicate" as const };
   if (consent) {

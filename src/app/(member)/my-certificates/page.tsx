@@ -16,7 +16,7 @@ function issuedDate(value: unknown, fallback: string) {
 export default async function MyCertificatesPage() {
   const user = await requireUser();
   const snapshot = await getAdminFirestore()
-    .collection("certificates")
+    .collection("platforms/gdg/certificates")
     .where("recipientUid", "==", user.uid)
     .get();
   const certificates = snapshot.docs

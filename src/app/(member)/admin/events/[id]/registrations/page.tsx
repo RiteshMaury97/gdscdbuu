@@ -10,7 +10,7 @@ export default async function RegistrationsPage({
 }) {
   const { id } = await params;
   const db = getAdminFirestore();
-  const event = await db.collection("events").doc(id).get();
+  const event = await db.collection("platforms/gdg/events").doc(id).get();
   if (!event.exists) notFound();
   const rows = (await event.ref.collection("registrations").get()).docs.map(
     (doc) => ({

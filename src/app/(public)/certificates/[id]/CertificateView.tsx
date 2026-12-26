@@ -43,7 +43,7 @@ export default function CertificateView({
       setCertificate(initialCertificate);
       return;
     }
-    void getDoc(doc(db, "certificates", id))
+    void getDoc(doc(db, "platforms/gdg/certificates", id))
       .then((s) =>
         s.exists()
           ? setCertificate({ certId: s.id, ...s.data() } as IssuedCertificate)
@@ -54,7 +54,11 @@ export default function CertificateView({
   useEffect(() => {
     if (!certificate?.token) return;
     const url = `${window.location.origin}/verify/${encodeURIComponent(certificate.certId)}?k=${encodeURIComponent(certificate.token)}`;
-    try { setQrImage(renderCertificateQrPreview(url, createQrField(), 512)); } catch { setQrImage(""); }
+    try {
+      setQrImage(renderCertificateQrPreview(url, createQrField(), 512));
+    } catch {
+      setQrImage("");
+    }
   }, [certificate]);
   function download(format: "png" | "jpg" | "pdf") {
     if (!certificate?.imageUrl) return;
@@ -118,7 +122,35 @@ export default function CertificateView({
                 This certificate has been revoked.
               </p>
             )}
-            {qrImage && <section className="mx-auto mt-5 max-w-xs rounded-2xl border border-border bg-card p-4 text-center"><p className="font-medium">Your verification QR code</p><NextImage unoptimized width={320} height={320} src={qrImage} alt="Scannable certificate verification QR code" className="mx-auto mt-2 h-auto w-48" /><a href={qrImage} download={`${certificate.certId}-qr.png`} className="mt-2 inline-block text-sm text-gblue underline">Download QR</a><p className="mt-3 text-xs text-mute">Verified {Number(certificate.stats?.scans ?? 0)} times{certificate.stats?.lastScannedAt && typeof certificate.stats.lastScannedAt === "object" && "toDate" in certificate.stats.lastScannedAt && typeof certificate.stats.lastScannedAt.toDate === "function" ? ` · last checked ${certificate.stats.lastScannedAt.toDate().toLocaleDateString()}` : ""}</p></section>}
+            {qrImage && (
+              <section className="mx-auto mt-5 max-w-xs rounded-2xl border border-border bg-card p-4 text-center">
+                <p className="font-medium">Your verification QR code</p>
+                <NextImage
+                  unoptimized
+                  width={320}
+                  height={320}
+                  src={qrImage}
+                  alt="Scannable certificate verification QR code"
+                  className="mx-auto mt-2 h-auto w-48"
+                />
+                <a
+                  href={qrImage}
+                  download={`${certificate.certId}-qr.png`}
+                  className="mt-2 inline-block text-sm text-gblue underline"
+                >
+                  Download QR
+                </a>
+                <p className="mt-3 text-xs text-mute">
+                  Verified {Number(certificate.stats?.scans ?? 0)} times
+                  {certificate.stats?.lastScannedAt &&
+                  typeof certificate.stats.lastScannedAt === "object" &&
+                  "toDate" in certificate.stats.lastScannedAt &&
+                  typeof certificate.stats.lastScannedAt.toDate === "function"
+                    ? ` · last checked ${certificate.stats.lastScannedAt.toDate().toLocaleDateString()}`
+                    : ""}
+                </p>
+              </section>
+            )}
             <div className="mt-7 overflow-hidden rounded-2xl border border-border bg-certificate shadow-sm">
               {certificate.imageUrl ? (
                 <ImageKitImage

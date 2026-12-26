@@ -129,7 +129,9 @@ async function convert(
 }
 
 for (const collectionName of collections) {
-  const snapshot = await db.collection(collectionName).get();
+  const snapshot = await db
+    .collection(`platforms/gdg/${collectionName}`)
+    .get();
   for (const document of snapshot.docs) {
     const before = changed;
     const next = (await convert(

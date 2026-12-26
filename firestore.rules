@@ -5,14 +5,18 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid == uid;
     }
 
-    function certificateStaff() {
-      return request.auth != null
-        && (request.auth.uid == 'XvgBA2ImIDVf8444VvAhucvdFro1'
-          || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['admin', 'lead']);
+    function superadmin() {
+      return request.auth != null && request.auth.uid == 'XvgBA2ImIDVf8444VvAhucvdFro1';
     }
 
-    function validPhone(phone) {
-      return phone == '' || phone.matches('^[6-9][0-9]{9}$');
+    function gdgRole() {
+      return request.auth != null
+        ? get(/databases/$(database)/documents/platforms/gdg/userAccess/$(request.auth.uid)).data.organizations.gdg.role
+        : '';
+    }
+
+    function gdgStaff() {
+      return superadmin() || gdgRole() in ['admin', 'lead'];
     }
 
     function validLink(url) {
@@ -50,7 +54,8 @@ service cloud.firestore {
           'uid', 'displayName', 'email', 'photoURL', 'photo', 'phone', 'enrollmentNo',
           'course', 'branch', 'year', 'section', 'bio', 'skills', 'interests',
           'github', 'linkedin', 'portfolio', 'role', 'newsletter', 'settings',
-          'eventsAttended', 'certificates', 'createdAt', 'updatedAt', 'status', 'suspendedReason', 'suspendedAt', 'suspendedBy', 'lastActiveAt', 'source'
+          'eventsAttended', 'certificates', 'createdAt', 'updatedAt', 'status',
+          'suspendedReason', 'suspendedAt', 'suspendedBy', 'lastActiveAt', 'source'
         ])
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.displayName is string
@@ -68,7 +73,7 @@ service cloud.firestore {
             && request.resource.data.photo.height is number
             && request.resource.data.photo.name is string))
         && request.resource.data.phone is string
-        && validPhone(request.resource.data.phone)
+        && (request.resource.data.phone == '' || request.resource.data.phone.matches('^[6-9][0-9]{9}$'))
         && request.resource.data.enrollmentNo is string
         && request.resource.data.enrollmentNo.size() <= 30
         && request.resource.data.course is string
@@ -76,8 +81,7 @@ service cloud.firestore {
         && request.resource.data.branch is string
         && request.resource.data.branch.size() <= 80
         && request.resource.data.year is int
-        && request.resource.data.year >= 0
-        && request.resource.data.year <= 4
+        && request.resource.data.year >= 0 && request.resource.data.year <= 4
         && request.resource.data.section is string
         && request.resource.data.section.size() <= 30
         && request.resource.data.bio is string
@@ -100,132 +104,106 @@ service cloud.firestore {
         && request.resource.data.updatedAt is timestamp;
     }
 
-    match /users/{uid} {
-      allow read: if signedInAs(uid) || certificateStaff();
-      allow create: if signedInAs(uid)
-        && validProfile()
-        && request.resource.data.role == 'member'
-        && (!('status' in request.resource.data) || request.resource.data.status == 'active')
-        && !request.resource.data.keys().hasAny(['suspendedReason', 'suspendedAt', 'suspendedBy'])
-        && request.resource.data.eventsAttended.size() == 0
-        && request.resource.data.certificates.size() == 0;
-      allow update: if (certificateStaff()
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['certificates']))
-        || (signedInAs(uid)
-        && validProfile()
-        && ((!('role' in resource.data))
-          || (request.resource.data.displayName.size() >= 2
-            && request.resource.data.enrollmentNo.size() >= 2
-            && request.resource.data.course.size() > 0
-            && request.resource.data.branch.size() > 0
-            && request.resource.data.year >= 1))
-        && ((!('role' in resource.data) && request.resource.data.role == 'member')
-          || request.resource.data.role == resource.data.role)
-        && ((!('eventsAttended' in resource.data) && request.resource.data.eventsAttended.size() == 0)
-          || request.resource.data.eventsAttended == resource.data.eventsAttended)
-        && ((!('certificates' in resource.data) && request.resource.data.certificates.size() == 0)
-          || request.resource.data.certificates == resource.data.certificates)
-        && (!('createdAt' in resource.data)
-          || request.resource.data.createdAt == resource.data.createdAt)
-        && (!('email' in resource.data)
-          || request.resource.data.email == resource.data.email)
-        && (!('photoURL' in resource.data)
-          || request.resource.data.photoURL == resource.data.photoURL)
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'status', 'suspendedReason', 'suspendedAt', 'suspendedBy', 'eventsAttended', 'certificates', 'lastActiveAt', 'source']));
-      allow delete: if signedInAs(uid);
-    }
-
-    match /events/{id} {
-      allow read: if certificateStaff()
-        || resource.data.status in ['published', 'completed', 'cancelled'];
-      allow create, update, delete: if certificateStaff();
-
-      match /registrations/{uid} {
-        allow read: if certificateStaff() || signedInAs(uid);
-        allow create: if signedInAs(uid)
-          && request.resource.data.uid == uid
-          && request.resource.data.status in ['registered', 'waitlisted', 'pending']
-          && request.resource.data.registeredAt is timestamp;
-        allow update: if certificateStaff()
-          || (signedInAs(uid)
-            && resource.data.uid == uid
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
-            && request.resource.data.status == 'cancelled');
-        allow delete: if certificateStaff();
-      }
-
-      match /activity/{activityId} {
-        allow read: if certificateStaff();
-        allow write: if false;
-      }
-    }
-
-    match /subscribers/{id} {
-      allow read, write: if certificateStaff();
-    }
-
-    match /campaigns/{id} {
-      allow read, write: if certificateStaff();
-      match /recipients/{emailHash} {
-        allow read, write: if certificateStaff();
-      }
-    }
-
-    match /mailQuota/{date} {
-      allow read, write: if certificateStaff();
-    }
-
-    match /mailSettings/{id} {
-      allow read, write: if certificateStaff();
-    }
-
-    match /newsletterRateLimits/{id} {
+    match /platforms/{platformId} {
       allow read, write: if false;
-    }
 
-    match /users/{uid}/adminNotes/{noteId} {
-      allow read: if certificateStaff();
-      allow write: if false;
-    }
+      match /users/{uid} {
+        allow read: if platformId == 'gdg' && (signedInAs(uid) || gdgStaff());
+        allow create: if platformId == 'gdg' && signedInAs(uid)
+          && validProfile()
+          && (!('role' in request.resource.data) || request.resource.data.role == 'member')
+          && request.resource.data.status == 'active'
+          && request.resource.data.eventsAttended.size() == 0
+          && request.resource.data.certificates.size() == 0;
+        allow update: if platformId == 'gdg' && signedInAs(uid)
+          && validProfile()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'displayName', 'photoURL', 'photo', 'phone', 'enrollmentNo', 'course', 'branch',
+            'year', 'section', 'bio', 'skills', 'interests', 'github', 'linkedin', 'portfolio',
+            'newsletter', 'settings', 'updatedAt'
+          ])
+          && request.resource.data.role == resource.data.role
+          && request.resource.data.status == resource.data.status
+          && request.resource.data.eventsAttended == resource.data.eventsAttended
+          && request.resource.data.certificates == resource.data.certificates;
+        allow delete: if false;
 
-    match /auditLog/{id} {
-      allow read: if certificateStaff();
-      allow write: if false;
-    }
+        match /adminNotes/{noteId} {
+          allow read: if platformId == 'gdg' && gdgStaff();
+          allow write: if false;
+        }
+      }
 
-    match /memberImports/{id} {
-      allow read, write: if certificateStaff();
-    }
-
-    match /teamMembers/{id} {
-      allow read: if resource.data.visible == true || certificateStaff();
-      allow create, update, delete: if certificateStaff();
-    }
-
-    match /certificateTemplates/{templateId} {
-      allow read, write: if certificateStaff();
-    }
-
-    match /certificates/{certId} {
-      allow get: if certificateStaff()
-        || (resource.data.keys().hasAny(['recipientUid']) && signedInAs(resource.data.recipientUid))
-        || (resource.data.keys().hasAny(['recipient']) && signedInAs(resource.data.recipient.uid));
-      allow list: if certificateStaff()
-        || (resource.data.keys().hasAny(['recipientUid']) && signedInAs(resource.data.recipientUid));
-      // Issuance and scan-stat mutations go through server code with Admin SDK.
-      allow create: if false;
-      allow update: if certificateStaff()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'imageUrl', 'image', 'revokedAt', 'revokedBy', 'revokeReason', 'token', 'replacedBy'])
-        && (request.resource.data.status == resource.data.status || request.resource.data.status == 'revoked');
-      allow delete: if false;
-      match /scans/{scanId} {
-        allow read: if certificateStaff();
+      match /userAccess/{uid} {
+        allow read: if platformId == 'gdg' && signedInAs(uid);
         allow write: if false;
       }
-    }
 
-    match /counters/{counterId} {
-      allow read, write: if certificateStaff() && counterId == 'certificates';
+      match /applications/{applicationId} {
+        allow read: if platformId == 'gdg' && gdgStaff();
+        allow write: if false;
+      }
+
+      match /events/{eventId} {
+        allow read: if platformId == 'gdg'
+          && (gdgStaff() || resource.data.status in ['published', 'completed', 'cancelled']);
+        allow create, update, delete: if platformId == 'gdg' && gdgStaff();
+
+        match /registrations/{uid} {
+          allow read: if platformId == 'gdg' && (gdgStaff() || signedInAs(uid));
+          allow create: if platformId == 'gdg' && signedInAs(uid)
+            && request.resource.data.uid == uid
+            && request.resource.data.organizationId == 'gdg'
+            && request.resource.data.status in ['registered', 'waitlisted', 'pending']
+            && request.resource.data.registeredAt is timestamp;
+          allow update: if platformId == 'gdg' && (gdgStaff()
+            || (signedInAs(uid) && resource.data.uid == uid
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+              && request.resource.data.status == 'cancelled'));
+          allow delete: if platformId == 'gdg' && gdgStaff();
+        }
+
+        match /activity/{activityId} {
+          allow read: if platformId == 'gdg' && gdgStaff();
+          allow write: if false;
+        }
+      }
+
+      match /subscribers/{id} { allow read, write: if platformId == 'gdg' && gdgStaff(); }
+      match /campaigns/{id} {
+        allow read, write: if platformId == 'gdg' && gdgStaff();
+        match /recipients/{recipientId} { allow read, write: if platformId == 'gdg' && gdgStaff(); }
+      }
+      match /mailQuota/{id} { allow read, write: if platformId == 'gdg' && gdgStaff(); }
+      match /mailSettings/{id} { allow read, write: if platformId == 'gdg' && gdgStaff(); }
+      match /newsletterRateLimits/{id} { allow read, write: if false; }
+      match /teamMembers/{id} {
+        allow read: if platformId == 'gdg' && (resource.data.visible == true || gdgStaff());
+        allow create, update, delete: if platformId == 'gdg' && gdgStaff();
+      }
+      match /teamSlugIndex/{id} { allow read, write: if platformId == 'gdg' && gdgStaff(); }
+      match /certificateTemplates/{templateId} { allow read, write: if platformId == 'gdg' && gdgStaff(); }
+      match /certificates/{certId} {
+        allow get: if platformId == 'gdg' && (gdgStaff()
+          || (resource.data.keys().hasAny(['recipientUid']) && signedInAs(resource.data.recipientUid))
+          || (resource.data.keys().hasAny(['recipient']) && signedInAs(resource.data.recipient.uid)));
+        allow list: if platformId == 'gdg' && (gdgStaff()
+          || (resource.data.keys().hasAny(['recipientUid']) && signedInAs(resource.data.recipientUid)));
+        allow create: if false;
+        allow update: if platformId == 'gdg' && gdgStaff()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'imageUrl', 'image', 'revokedAt', 'revokedBy', 'revokeReason', 'token', 'replacedBy'])
+          && (request.resource.data.status == resource.data.status || request.resource.data.status == 'revoked');
+        allow delete: if false;
+        match /scans/{scanId} { allow read: if platformId == 'gdg' && gdgStaff(); allow write: if false; }
+      }
+      match /auditLog/{id} { allow read: if platformId == 'gdg' && gdgStaff(); allow write: if false; }
+      match /memberImports/{id} { allow read, write: if platformId == 'gdg' && gdgStaff(); }
+      match /counters/{id} { allow read, write: if platformId == 'gdg' && gdgStaff() && id == 'certificates'; }
+
+      match /certificateVerifyLimits/{id} { allow read, write: if false; }
+      match /passwordResetRate/{id} { allow read, write: if false; }
+      match /passwordResetTokens/{id} { allow read, write: if false; }
+      match /organizations/{organizationId} { allow read, write: if false; }
     }
   }
 }

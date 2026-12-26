@@ -40,7 +40,7 @@ export async function saveEvent(form: FormData) {
     throw new Error("Upload a cover image before publishing.");
   const db = getAdminFirestore();
   const collisions = await db
-    .collection("events")
+    .collection("platforms/gdg/events")
     .where("slug", "==", slug)
     .get();
   if (collisions.docs.some((doc) => doc.id !== id))
@@ -57,7 +57,9 @@ export async function saveEvent(form: FormData) {
   if (capacity !== null && (!Number.isSafeInteger(capacity) || capacity < 1)) {
     throw new Error("Capacity must be a positive whole number.");
   }
-  const existing = id ? await db.collection("events").doc(id).get() : null;
+  const existing = id
+    ? await db.collection("platforms/gdg/events").doc(id).get()
+    : null;
   const data = {
     title,
     slug,
@@ -104,11 +106,11 @@ export async function saveEvent(form: FormData) {
     updatedAt: FieldValue.serverTimestamp(),
   };
   const ref = id
-    ? db.collection("events").doc(id)
-    : db.collection("events").doc();
+    ? db.collection("platforms/gdg/events").doc(id)
+    : db.collection("platforms/gdg/events").doc();
   await ref.set(data, { merge: true });
   await db
-    .collection("events")
+    .collection("platforms/gdg/events")
     .doc(ref.id)
     .collection("activity")
     .add({
@@ -133,7 +135,7 @@ export async function changeEventStatus(
   const user = await requireRole(["admin", "lead"]);
   if (!user) throw new Error("Forbidden");
   const db = getAdminFirestore();
-  const ref = db.collection("events").doc(id);
+  const ref = db.collection("platforms/gdg/events").doc(id);
   const snap = await ref.get();
   if (!snap.exists) throw new Error("Event not found");
   if (status === "published" && !snap.data()?.cover)
@@ -151,10 +153,10 @@ export async function duplicateEvent(id: string) {
   const user = await requireRole(["admin", "lead"]);
   if (!user) throw new Error("Forbidden");
   const db = getAdminFirestore();
-  const snap = await db.collection("events").doc(id).get();
+  const snap = await db.collection("platforms/gdg/events").doc(id).get();
   if (!snap.exists) throw new Error("Event not found");
   const value = snap.data()!;
-  const ref = db.collection("events").doc();
+  const ref = db.collection("platforms/gdg/events").doc();
   const copy = {
     ...value,
     title: `${value.title} (copy)`,
@@ -177,7 +179,7 @@ export async function deleteEvent(id: string) {
   const user = await requireRole(["admin", "lead"]);
   if (!user) throw new Error("Forbidden");
   const db = getAdminFirestore();
-  const ref = db.collection("events").doc(id);
+  const ref = db.collection("platforms/gdg/events").doc(id);
   const registrations = await ref.collection("registrations").limit(1).get();
   if (!registrations.empty)
     throw new Error(

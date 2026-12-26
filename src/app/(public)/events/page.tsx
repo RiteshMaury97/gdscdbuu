@@ -13,7 +13,7 @@ export const revalidate = 60;
 async function getEvents(): Promise<EventItem[]> {
   try {
     const snapshot = await getAdminFirestore()
-      .collection("events")
+      .collection("platforms/gdg/events")
       .where("status", "in", ["published", "completed"])
       .get();
 
@@ -51,7 +51,10 @@ async function getEvents(): Promise<EventItem[]> {
                 },
               }
             : {}),
-          status: data.status === "completed" ? "completed" : "published",
+          status:
+            data.status === "completed"
+              ? ("completed" as const)
+              : ("published" as const),
         };
       })
       .sort((first, second) => first.date.localeCompare(second.date));

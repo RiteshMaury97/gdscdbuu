@@ -11,7 +11,6 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  deleteUser,
   GoogleAuthProvider,
   onAuthStateChanged,
   reauthenticateWithPopup,
@@ -19,7 +18,7 @@ import {
   updateProfile,
   type User,
 } from "firebase/auth";
-import { deleteDoc, doc, getDoc } from "firebase/firestore";
+import { doc, getDoc } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
 import ProfileOverview from "@/components/ProfileOverview";
 import {
@@ -176,7 +175,9 @@ export default function ProfileDashboard() {
       if (result.eventsAttended.length) {
         const eventResults = await Promise.all(
           result.eventsAttended.map(async (id) => {
-            const snapshot = await getDoc(doc(db, "events", id));
+            const snapshot = await getDoc(
+              doc(db, "platforms/gdg/events", id),
+            );
             if (!snapshot.exists()) return null;
             const data = snapshot.data();
             return {
@@ -346,7 +347,9 @@ export default function ProfileDashboard() {
     if (
       !user ||
       !profile ||
-      !window.confirm("Delete your account and profile? This cannot be undone.")
+      !window.confirm(
+        "Remove your GDG profile? Your shared sign-in stays available if you use another organization.",
+      )
     )
       return;
     setDeleting(true);
@@ -358,8 +361,12 @@ export default function ProfileDashboard() {
       });
       if (!subscriptionResponse.ok)
         throw new Error("Could not remove newsletter preferences.");
-      await deleteDoc(doc(db, "users", user.uid));
-      await deleteUser(user);
+      const idToken = await user.getIdToken(true);
+      const response = await fetch("/api/profile/delete", {
+        method: "POST",
+        headers: { authorization: `Bearer ${idToken}` },
+      });
+      if (!response.ok) throw new Error("Could not remove your GDG profile.");
       await fetch("/api/auth/logout", { method: "POST" });
       router.replace("/");
     } catch (cause) {

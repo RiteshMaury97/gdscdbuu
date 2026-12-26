@@ -121,7 +121,7 @@ export default function MemberShell({
   }, [drawer]);
   useEffect(() => {
     let cancelled = false;
-    void getDoc(doc(db, "users", user.uid))
+    void getDoc(doc(db, "platforms/gdg/users", user.uid))
       .then((snapshot) => {
         if (cancelled || !snapshot.exists()) return;
         const profile = snapshot.data();
@@ -428,9 +428,7 @@ export default function MemberShell({
         id="main"
         className={`min-w-0 px-4 py-6 sm:px-6 md:px-8 ${collapsed ? "md:ml-[72px]" : "md:ml-[240px]"}`}
       >
-        <div
-          className={`mx-auto w-full ${isAdminPath ? "max-w-[1680px]" : "max-w-6xl"}`}
-        >
+        <div className="mx-auto w-full max-w-7xl">
           <MemberContext.Provider value={activeUser}>
             {children}
           </MemberContext.Provider>

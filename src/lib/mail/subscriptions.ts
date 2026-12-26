@@ -24,7 +24,7 @@ export async function checkPublicRateLimit(
 ) {
   const db = getAdminFirestore();
   const key = hashEmail(`${action}:${ip || "unknown"}`);
-  const ref = db.collection("newsletterRateLimits").doc(key);
+  const ref = db.collection("platforms/gdg/newsletterRateLimits").doc(key);
   const now = Date.now();
   await db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
@@ -65,7 +65,7 @@ export async function requestSubscription(
   if (!validEmail(email)) throw new Error("Enter a valid email address.");
   const db = getAdminFirestore();
   const emailHash = hashEmail(email);
-  const ref = db.collection("subscribers").doc(emailHash);
+  const ref = db.collection("platforms/gdg/subscribers").doc(emailHash);
   const token = createMailToken(
     "confirm",
     emailHash,
@@ -136,7 +136,9 @@ export async function confirmSubscription(token: string) {
       message: "This confirmation link is invalid or expired.",
     };
   const db = getAdminFirestore();
-  const ref = db.collection("subscribers").doc(payload.emailHash);
+  const ref = db
+    .collection("platforms/gdg/subscribers")
+    .doc(payload.emailHash);
   let subscriber: FirebaseFirestore.DocumentData | undefined;
   const confirmed = await db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
@@ -160,7 +162,7 @@ export async function confirmSubscription(token: string) {
     });
     if (data.uid)
       tx.set(
-        db.collection("users").doc(String(data.uid)),
+        db.collection("platforms/gdg/users").doc(String(data.uid)),
         { newsletter: true, updatedAt: FieldValue.serverTimestamp() },
         { merge: true },
       );
@@ -200,7 +202,9 @@ export async function unsubscribeWithToken(token: string, reason = "") {
       message: "This unsubscribe link is invalid or expired.",
     };
   const db = getAdminFirestore();
-  const ref = db.collection("subscribers").doc(payload.emailHash);
+  const ref = db
+    .collection("platforms/gdg/subscribers")
+    .doc(payload.emailHash);
   let uid = "";
   const changed = await db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
@@ -217,7 +221,7 @@ export async function unsubscribeWithToken(token: string, reason = "") {
     });
     if (uid)
       tx.set(
-        db.collection("users").doc(uid),
+        db.collection("platforms/gdg/users").doc(uid),
         { newsletter: false, updatedAt: FieldValue.serverTimestamp() },
         { merge: true },
       );
@@ -237,7 +241,7 @@ export async function setMemberSubscription(
   const normalized = normalizeEmail(email);
   const emailHash = hashEmail(normalized);
   const db = getAdminFirestore();
-  const ref = db.collection("subscribers").doc(emailHash);
+  const ref = db.collection("platforms/gdg/subscribers").doc(emailHash);
   if (!active) {
     await db.runTransaction(async (tx) => {
       const snap = await tx.get(ref);
@@ -248,7 +252,7 @@ export async function setMemberSubscription(
           updatedAt: FieldValue.serverTimestamp(),
         });
       tx.set(
-        db.collection("users").doc(uid),
+        db.collection("platforms/gdg/users").doc(uid),
         { newsletter: false, updatedAt: FieldValue.serverTimestamp() },
         { merge: true },
       );
@@ -260,7 +264,9 @@ export async function setMemberSubscription(
 
 export async function removeMemberSubscriber(email: string, uid: string) {
   const db = getAdminFirestore();
-  const ref = db.collection("subscribers").doc(hashEmail(email));
+  const ref = db
+    .collection("platforms/gdg/subscribers")
+    .doc(hashEmail(email));
   await db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     if (snap.exists && snap.data()?.uid === uid) tx.delete(ref);

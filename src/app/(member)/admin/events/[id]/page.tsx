@@ -26,7 +26,10 @@ export default async function EditEventPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const snap = await getAdminFirestore().collection("events").doc(id).get();
+  const snap = await getAdminFirestore()
+    .collection("platforms/gdg/events")
+    .doc(id)
+    .get();
   if (!snap.exists) notFound();
   const data = snap.data()!;
   const registration =
