@@ -7,6 +7,7 @@ import {
   SESSION_MAX_AGE,
 } from "@/lib/auth/server";
 import { isSuperadmin } from "@/lib/admin-access";
+import { recordCentralActivity, syncGlobalIdentity } from "@/lib/identity.server";
 
 export const runtime = "nodejs";
 export async function POST(request: Request) {
@@ -66,6 +67,36 @@ export async function POST(request: Request) {
       await profile.ref.update({ photoURL: decoded.picture });
     }
     const cookie = await createSessionCookie(token);
+    const name = String(
+      profileData?.displayName ?? decoded.name ?? "Member",
+    ).slice(0, 100);
+    const email = String(profileData?.email ?? decoded.email ?? "").slice(0, 254);
+    const photoURL = String(profileData?.photo?.url ?? profileData?.photoURL ?? decoded.picture ?? "").slice(0, 2048);
+    try {
+      await syncGlobalIdentity({
+        uid: decoded.uid,
+        email,
+        displayName: name,
+        photoURL,
+        emailVerified: decoded.email_verified === true,
+      });
+      await recordCentralActivity({
+        uid: decoded.uid,
+        memberName: name,
+        memberEmail: email,
+        platform: "gdg",
+        website: new URL(request.url).host,
+        type: "LOGIN",
+        description: "Signed in to the GDG on Campus DBUU portal.",
+        correlationId: request.headers.get("x-request-id")?.slice(0, 128),
+        success: true,
+      });
+    } catch {
+      return NextResponse.json(
+        { error: "Could not finish preparing your account session." },
+        { status: 503 },
+      );
+    }
     const response = NextResponse.json({ ok: true });
     response.cookies.set(SESSION_COOKIE, cookie, {
       httpOnly: true,
