@@ -1,16 +1,20 @@
 "use client";
 import { useState } from "react";
-import { ArrowDown, ArrowUp } from "lucide-react";
+import { ArrowDown, ArrowUp, Search } from "lucide-react";
 import ImageKitImage from "@/components/ImageKitImage";
-import { uploadToImageKit } from "@/lib/imagekit/upload";
+import { deleteFromImageKit } from "@/lib/imagekit/upload";
+import FileDropzone from "@/components/FileDropzone";
+import { removePhotoBackground } from "@/lib/imagekit/removePhotoBackground";
 import type { StoredImage } from "@/lib/imagekit/types";
+import PopOutProfilePhoto from "@/components/PopOutProfilePhoto";
 import {
   deleteTeamEntry,
+  removeTeamPhoto,
   reorderTeamEntries,
+  saveTeamPhoto,
   saveTeamEntry,
   checkTeamSlug,
 } from "../actions";
-import TeamCard from "@/components/TeamCard";
 import {
   teamLabelPositions,
   slugifyTeamName,
@@ -36,12 +40,20 @@ export type TeamRow = {
   color: TeamColor;
   labelPosition: TeamLabelPosition;
   photoFocus: { x: number; y: number };
+  photoScale: number;
+  photoOffsetY: number;
   skills: string[];
   memberSince: string;
   email: string;
   showEmail: boolean;
 };
-type MemberOption = { uid: string; name: string; email: string };
+type MemberOption = {
+  uid: string;
+  name: string;
+  email: string;
+  photoURL: string;
+  profilePhotoURL: string;
+};
 const empty = (): Omit<TeamRow, "id"> => ({
   uid: "",
   name: "",
@@ -58,6 +70,8 @@ const empty = (): Omit<TeamRow, "id"> => ({
   color: "blue",
   labelPosition: "top-left",
   photoFocus: { x: 50, y: 50 },
+  photoScale: 120,
+  photoOffsetY: 0,
   skills: [],
   memberSince: "",
   email: "",
@@ -75,31 +89,9 @@ export default function TeamManager({
   teamSessions: MasterDataItem[];
 }) {
   const [entries, setEntries] = useState(initialEntries);
-  const [selectedSession, setSelectedSession] = useState(
-    () => teamSessions[0]?.value ?? initialEntries[0]?.session ?? "",
-  );
   const [form, setForm] = useState<TeamRow | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const knownSessionValues = new Set(teamSessions.map((item) => item.value));
-  const knownGroupValues = new Set(teamGroups.map((item) => item.value));
-  const sessions = [
-    ...teamSessions,
-    ...[
-      ...new Set(entries.map((entry) => entry.session).filter(Boolean)),
-    ]
-      .filter((value) => !knownSessionValues.has(value))
-      .map((value) => ({ value, label: `${value} · not in master data` })),
-  ];
-  const groups = [
-    ...teamGroups,
-    ...[...new Set(entries.map((entry) => entry.group).filter(Boolean))]
-      .filter((value) => !knownGroupValues.has(value))
-      .map((value) => ({ value, label: `${value} · not in master data` })),
-  ];
-  const sessionEntries = entries.filter(
-    (entry) => (entry.session || "Session not set") === selectedSession,
-  ).sort((a, b) => a.order - b.order);
   async function save() {
     if (!form) return;
     if (!form.name.trim() || !form.titleRole.trim()) {
@@ -125,47 +117,71 @@ export default function TeamManager({
       setBusy(false);
     }
   }
-  async function photo(file?: File) {
-    if (!file || !form) return;
-    if (file.size > 2 * 1024 * 1024) {
-      setMessage("Choose an image up to 2 MB.");
-      return;
-    }
-    try {
-      const image = await createImageBitmap(file);
-      if (
-        image.width < 600 ||
-        image.height < 600 ||
-        image.width !== image.height
-      ) {
-        image.close();
-        setMessage(
-          "Use a square image at least 600 × 600 px, with the face centered.",
-        );
-        return;
-      }
-      image.close();
-    } catch {
-      setMessage("Could not read that image file.");
-      return;
-    }
-    setBusy(true);
-    try {
-      const uploaded = await uploadToImageKit(
-        file,
-        "/gdg-dbuu/team",
-        `${
-          form.name
-            .trim()
-            .replace(/[^\w-]+/g, "-")
-            .toLowerCase() || "team-member"
-        }-${Date.now()}`,
+  async function onTeamPhotoUploaded(image: StoredImage) {
+    const backgroundRemoved = removeBackgroundOnUpload;
+    const uploaded: StoredImage = {
+      ...image,
+      backgroundRemoved,
+    };
+    setForm((current) => (current ? { ...current, photo: uploaded } : current));
+    if (form?.id) {
+      await saveTeamPhoto(form.id, uploaded);
+      setEntries((current) =>
+        current.map((entry) =>
+          entry.id === form.id ? { ...entry, photo: uploaded } : entry,
+        ),
       );
-      setForm({ ...form, photo: uploaded });
-    } catch (e) {
-      setMessage(e instanceof Error ? e.message : "Image upload failed.");
+      setMessage(
+        backgroundRemoved
+          ? "Background removed. Transparent photo uploaded and saved."
+          : "Original photo uploaded and saved.",
+      );
+    } else {
+      setMessage(
+        backgroundRemoved
+          ? "Background removed. Transparent photo uploaded; save the entry to publish it."
+          : "Original photo uploaded; save the entry to publish it.",
+      );
+    }
+    setRemoveBackgroundOnUpload(false);
+  }
+  async function removePhoto() {
+    if (!form?.photo || photoBusy) return;
+    setPhotoBusy(true);
+    setPhotoRemoving(true);
+    setMessage("");
+    try {
+      const fileId = form.id
+        ? (await removeTeamPhoto(form.id)).fileId
+        : form.photo.fileId;
+
+      setForm((current) => (current ? { ...current, photo: null } : current));
+      if (form.id) {
+        setEntries((current) =>
+          current.map((entry) =>
+            entry.id === form.id ? { ...entry, photo: null } : entry,
+          ),
+        );
+      }
+
+      if (fileId) {
+        try {
+          await deleteFromImageKit(fileId);
+        } catch {
+          setMessage(
+            "Photo removed from the team page, but its ImageKit file could not be deleted.",
+          );
+          return;
+        }
+      }
+      setMessage("Team photo removed.");
+    } catch (error) {
+      setMessage(
+        error instanceof Error ? error.message : "Could not remove team photo.",
+      );
     } finally {
-      setBusy(false);
+      setPhotoBusy(false);
+      setPhotoRemoving(false);
     }
   }
   async function reorder(index: number, delta: number) {
@@ -248,13 +264,13 @@ export default function TeamManager({
         </p>
       )}
       <div className="mt-6 grid gap-3">
-        {sessionEntries.map((e, i) => (
+        {entries.map((e, i) => (
           <article
             key={e.id}
             className="flex flex-wrap items-center gap-4 rounded-2xl border border-border bg-card p-4"
           >
             <div className="flex size-14 items-center justify-center overflow-hidden rounded-full bg-gblue/10 font-semibold text-gblue">
-              {e.photo ? (
+              {e.photo?.url ? (
                 <ImageKitImage
                   src={e.photo.url}
                   alt=""
@@ -294,7 +310,13 @@ export default function TeamManager({
               <ArrowDown aria-hidden="true" className="size-4" />
             </button>
             <button
-              onClick={() => setForm(e)}
+              onClick={() =>
+                setForm({
+                  ...e,
+                  photoScale: e.photoScale ?? 120,
+                  photoOffsetY: e.photoOffsetY ?? 0,
+                })
+              }
               className="rounded-full border border-border px-3 py-2 text-sm"
             >
               Edit
@@ -319,6 +341,11 @@ export default function TeamManager({
             session’s public team.
           </p>
         )}
+        {entries.length > 0 && filteredEntries.length === 0 && (
+          <p role="status" className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-mute">
+            No team members match “{searchQuery.trim()}”.
+          </p>
+        )}
       </div>
       {form && (
         <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-overlay/50 p-4">
@@ -332,6 +359,7 @@ export default function TeamManager({
                 {form.id ? "Edit team entry" : "Add team entry"}
               </h2>
               <button
+                disabled={photoBusy}
                 onClick={() => setForm(null)}
                 className="rounded-full border border-border px-3 py-1"
               >
@@ -342,15 +370,21 @@ export default function TeamManager({
               <div className="rounded-2xl bg-wash p-4 sm:col-span-2">
                 <p className="mb-2 text-sm font-medium">Live card preview</p>
                 <div className="mx-auto max-w-[336px]">
-                  <TeamCard
-                    name={form.name || "Team member"}
-                    role={form.titleRole || "Team role"}
-                    color={form.color}
-                    labelPosition={form.labelPosition}
-                    photoUrl={form.photo?.url}
-                    photoFocus={form.photoFocus}
-                    showSrOnly={false}
-                  />
+                  {photoBusy ? (
+                    <p role="status" className="py-8 text-center text-sm text-mute">
+                      {removeBackgroundOnUpload
+                        ? "Removing the background and uploading the transparent photo."
+                        : "Uploading the original photo."}
+                    </p>
+                  ) : (
+                    <PopOutProfilePhoto
+                      imageSrc={form.photo?.url}
+                      name={form.name || "Team member"}
+                      size={300}
+                      photoScale={form.photoScale}
+                      photoOffsetY={form.photoOffsetY}
+                    />
+                  )}
                 </div>
               </div>
               <label className="text-sm">
@@ -514,24 +548,76 @@ export default function TeamManager({
                   className="mt-1 block w-full rounded-lg border border-border px-3 py-2"
                 />
               </label>
-              <label className="text-sm">
-                Photo
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  onChange={(e) => void photo(e.target.files?.[0])}
-                  className="mt-1 block w-full text-sm"
+              <div className="sm:col-span-2">
+                <FileDropzone
+                  folder="/gdg-dbuu/team"
+                  fileName={() => {
+                    const memberName = form.name
+                      .normalize("NFKD")
+                      .replace(/[\u0300-\u036f]/g, "")
+                      .toLowerCase()
+                      .trim()
+                      .replace(/[^a-z0-9_-]+/g, "-")
+                      .replace(/^-+|-+$/g, "")
+                      .slice(0, 60) || "team-member";
+                    return `${memberName}-${Date.now()}`;
+                  }}
+                  label="Choose team photo"
+                  value={form.photo}
+                  maxSize={5 * 1024 * 1024}
+                  uploadingDescription={
+                    removeBackgroundOnUpload ? "transparent photo" : "original photo"
+                  }
+                  transformFile={
+                    removeBackgroundOnUpload ? removePhotoBackground : undefined
+                  }
+                  onBusyChange={setPhotoBusy}
+                  onUploaded={onTeamPhotoUploaded}
                 />
-              </label>
-              <p className="text-xs text-mute sm:col-span-2">
-                Use a square image, face centered, at least 600 × 600 px and no
-                larger than 2 MB.
-              </p>
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-xs text-mute">
+                    Choose a PNG, JPG or WebP up to 5 MB. Photos stay original
+                    unless background removal is enabled.
+                  </p>
+                  <button
+                    type="button"
+                    aria-pressed={removeBackgroundOnUpload}
+                    disabled={photoBusy}
+                    onClick={() =>
+                      setRemoveBackgroundOnUpload((enabled) => !enabled)
+                    }
+                    className={`rounded-full border px-3 py-1.5 text-sm disabled:opacity-50 ${
+                      removeBackgroundOnUpload
+                        ? "border-gblue text-gblue"
+                        : "border-border text-ink"
+                    }`}
+                  >
+                    {removeBackgroundOnUpload
+                      ? "Background removal enabled"
+                      : "Remove background for next upload"}
+                  </button>
+                  {form.photo && (
+                    <button
+                      type="button"
+                      disabled={photoBusy}
+                      onClick={() => void removePhoto()}
+                      className="rounded-full border border-gred px-3 py-1.5 text-sm text-gred disabled:opacity-50"
+                    >
+                      {photoRemoving ? "Removing photo…" : "Remove photo"}
+                    </button>
+                  )}
+                </div>
+                {photoRemoving && (
+                  <p className="mt-2 text-sm text-mute" role="status">
+                    Removing the photo from the team profile and ImageKit…
+                  </p>
+                )}
+              </div>
               <div className="sm:col-span-2">
                 <p className="text-sm">Photo focal point</p>
                 <div className="mt-2 flex items-center gap-4">
                   <div className="size-28 overflow-hidden rounded-full bg-wash">
-                    {form.photo && (
+                    {!photoBusy && form.photo?.url && (
                       <ImageKitImage
                         src={form.photo.url}
                         alt=""
@@ -586,6 +672,41 @@ export default function TeamManager({
                       />
                     </label>
                   </div>
+                </div>
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  <label className="text-xs">
+                    Photo size {form.photoScale ?? 120}%
+                    <input
+                      aria-label="Pop-out photo size"
+                      type="range"
+                      min="100"
+                      max="170"
+                      step="1"
+                      value={form.photoScale ?? 120}
+                      onChange={(e) =>
+                        setForm({ ...form, photoScale: Number(e.target.value) })
+                      }
+                      className="block w-full"
+                    />
+                  </label>
+                  <label className="text-xs">
+                    Vertical position {form.photoOffsetY ?? 0}px
+                    <input
+                      aria-label="Pop-out photo vertical position"
+                      type="range"
+                      min="-80"
+                      max="80"
+                      step="1"
+                      value={form.photoOffsetY ?? 0}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          photoOffsetY: Number(e.target.value),
+                        })
+                      }
+                      className="block w-full"
+                    />
+                  </label>
                 </div>
               </div>
               <label className="text-sm">
@@ -668,7 +789,7 @@ export default function TeamManager({
                 Cancel
               </button>
               <button
-                disabled={busy}
+                disabled={busy || photoBusy}
                 onClick={() => void save()}
                 className="rounded-full bg-gblue px-5 py-2 font-semibold text-on-blue disabled:opacity-50"
               >

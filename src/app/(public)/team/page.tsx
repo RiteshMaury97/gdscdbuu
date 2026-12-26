@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import PageHead from "@/components/PageHead";
-import TeamDirectory from "./_components/TeamDirectory";
+import TeamCard from "@/components/TeamCard";
 import { getPublicTeamMembers } from "@/lib/team.server";
-import { getMasterData } from "@/lib/master-data.server";
+import type { TeamGroup } from "@/lib/team";
 
 export const metadata: Metadata = { title: "Team" };
 
@@ -18,7 +18,48 @@ export default async function TeamPage() {
         title="Meet the team"
         sub="Students who run the chapter, led by our GDG on Campus Lead."
       />
-      <TeamDirectory members={members} groups={groups} sessions={sessions} />
+      <div className="mx-auto max-w-6xl px-4 pb-16 sm:px-7">
+        {groups.map(({ id, members: groupIds, label }) => {
+          const group = members.filter((member) =>
+            groupIds.includes(member.group),
+          );
+          if (!group.length) return null;
+          return (
+            <section key={id} aria-labelledby={`team-${id}`} className="mb-14">
+              <h2
+                id={`team-${id}`}
+                className="mb-8 text-center text-xl font-semibold text-ink"
+              >
+                {label}
+              </h2>
+              <ul className="grid grid-cols-2 items-start justify-items-center gap-x-3 gap-y-10 sm:gap-x-6 sm:gap-y-14 lg:grid-cols-3 lg:gap-x-5">
+                {group.map((member, index) => (
+                  <li
+                    key={member.id}
+                    className="w-full max-w-[336px] text-center"
+                  >
+                    <TeamCard
+                      name={member.name}
+                      role={member.titleRole}
+                      color={member.color}
+                      labelPosition={member.labelPosition}
+                      labelIndex={index}
+                      photoUrl={member.photo?.url}
+                      photoFocus={member.photoFocus}
+                      href={`/team/${member.slug}`}
+                      lead={member.group === "lead"}
+                      priority={index < 3}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          );
+        })}
+        {!members.length && (
+          <p className="text-center text-mute">The team will be here soon.</p>
+        )}
+      </div>
     </>
   );
 }

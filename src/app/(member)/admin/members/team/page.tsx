@@ -47,6 +47,8 @@ export default async function ManageTeamPage() {
         v.photoFocus && typeof v.photoFocus === "object"
           ? (v.photoFocus as TeamRow["photoFocus"])
           : { x: 50, y: 50 },
+      photoScale: Math.max(100, Math.min(170, Number(v.photoScale ?? 120))),
+      photoOffsetY: Math.max(-80, Math.min(80, Number(v.photoOffsetY ?? 0))),
       skills: Array.isArray(v.skills)
         ? v.skills.filter((x): x is string => typeof x === "string")
         : [],
@@ -60,12 +62,5 @@ export default async function ManageTeamPage() {
     name: String(d.data().displayName ?? "Member"),
     email: String(d.data().email ?? ""),
   }));
-  return (
-    <TeamManager
-      initialEntries={entries}
-      members={options}
-      teamGroups={teamGroups}
-      teamSessions={teamSessions}
-    />
-  );
+  return <TeamManager initialEntries={entries} members={options} />;
 }

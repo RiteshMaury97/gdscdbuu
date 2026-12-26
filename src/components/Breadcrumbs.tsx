@@ -17,6 +17,7 @@ const labels: Record<string, string> = {
   events: "Events",
   members: "Members",
   subscribers: "Subscribers",
+  contact: "Contact inbox",
   team: "Team",
   new: "New event",
   registrations: "Registrations",

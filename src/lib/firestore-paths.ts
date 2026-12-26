@@ -1,6 +1,9 @@
 export const PLATFORM_IDS = ["gdg", "awsSbgl"] as const;
 export type PlatformId = (typeof PLATFORM_IDS)[number];
 
+export const globalIdentityPath = (uid: string) => `globalUsers/${uid}` as const;
+export const globalActivityPath = () => "platforms/global/auditLog" as const;
+
 export const platformPath = (platformId: PlatformId) =>
   `platforms/${platformId}` as const;
 

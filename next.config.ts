@@ -5,7 +5,10 @@ const imageKitHost = clientEnv.imageKitUrlEndpoint
   : "ik.imagekit.io";
 const nextConfig: NextConfig = {
   images: {
-    remotePatterns: [{ protocol: "https", hostname: imageKitHost }],
+    remotePatterns: [
+      { protocol: "https", hostname: imageKitHost },
+      { protocol: "https", hostname: "lh3.googleusercontent.com" },
+    ],
   },
 };
 export default nextConfig;

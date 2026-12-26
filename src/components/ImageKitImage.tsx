@@ -8,7 +8,11 @@ type Props = Omit<React.ComponentProps<typeof Image>, "urlEndpoint" | "alt"> & {
 export default function ImageKitImage(props: Props) {
   const endpoint = clientEnv.imageKitUrlEndpoint;
   if (!endpoint) return <NextImage {...props} alt={props.alt} unoptimized />;
-  if (typeof props.src !== "string" || !props.src.startsWith(endpoint))
+  if (typeof props.src !== "string")
+    return <NextImage {...props} alt={props.alt} unoptimized />;
+  if (props.src.startsWith("https://lh3.googleusercontent.com/"))
+    return <NextImage {...props} alt={props.alt} />;
+  if (!props.src.startsWith(endpoint))
     return <NextImage {...props} alt={props.alt} unoptimized />;
   return (
     <Image

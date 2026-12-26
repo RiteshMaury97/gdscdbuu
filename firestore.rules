@@ -5,6 +5,10 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid == uid;
     }
 
+    match /globalUsers/{uid} {
+      allow read, write: if false;
+    }
+
     function superadmin() {
       return request.auth != null && request.auth.uid == 'XvgBA2ImIDVf8444VvAhucvdFro1';
     }
