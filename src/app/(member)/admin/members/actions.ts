@@ -2,6 +2,7 @@
 import { FieldValue } from "firebase-admin/firestore";
 import { serverEnv } from "@/lib/env";
 import { getAuth } from "firebase-admin/auth";
+import { isSuperadmin } from "@/lib/admin-access";
 import { getAdminFirestore, requireRole } from "@/lib/auth/server";
 import { revalidatePath } from "next/cache";
 import {
@@ -27,7 +28,7 @@ async function record(
   before: unknown,
   after: unknown,
 ) {
-  await db().collection("auditLog").add({
+  await db().collection("platforms/gdg/auditLog").add({
     action,
     actorUid: actor.uid,
     targetUid,
@@ -38,29 +39,45 @@ async function record(
 }
 export async function updateMemberRole(uid: string, nextRole: string) {
   const actor = await staff();
+  if (isSuperadmin(uid))
+    throw new Error("The configured superadmin role cannot be changed.");
   if (uid === actor.uid) throw new Error("You cannot change your own role.");
   if (!(["member", "core", "lead", "admin"] as string[]).includes(nextRole))
     throw new Error("Choose a valid role.");
   const adminActor = actor.role === "admin";
   if (!adminActor && (nextRole === "lead" || nextRole === "admin"))
     throw new Error("Only an admin can grant or remove lead/admin roles.");
-  const ref = db().collection("users").doc(uid);
+  const ref = db().collection("platforms/gdg/users").doc(uid);
+  const accessRef = db().collection("platforms/gdg/userAccess").doc(uid);
   const before = await ref.get();
+  const accessBefore = await accessRef.get();
   if (!before.exists) throw new Error("Member not found.");
-  const oldRole = String(before.data()?.role ?? "member");
+  const oldRole = String(
+    accessBefore.data()?.organizations?.gdg?.role ??
+      before.data()?.role ??
+      "member",
+  );
   if (!adminActor && ["admin", "lead"].includes(oldRole))
     throw new Error("Only an admin can change a lead or admin role.");
   if (oldRole === "admin" && nextRole !== "admin") {
     const admins = await db()
-      .collection("users")
-      .where("role", "==", "admin")
+      .collection("platforms/gdg/userAccess")
+      .where("organizations.gdg.role", "==", "admin")
       .get();
     if (
-      admins.docs.filter((doc) => doc.data().status !== "suspended").length <= 1
+      admins.docs.filter(
+        (doc) => doc.data().organizations?.gdg?.status !== "suspended",
+      ).length <= 1
     )
       throw new Error("You cannot remove the last active admin.");
   }
-  await ref.update({ role: nextRole, updatedAt: FieldValue.serverTimestamp() });
+  await accessRef.set(
+    {
+      organizations: { gdg: { role: nextRole } },
+      updatedAt: FieldValue.serverTimestamp(),
+    },
+    { merge: true },
+  );
   await record(
     "role_changed",
     actor,
@@ -77,28 +94,52 @@ export async function updateMemberStatus(
   reason = "",
 ) {
   const actor = await staff();
+  if (isSuperadmin(uid))
+    throw new Error("The configured superadmin account cannot be suspended.");
   if (uid === actor.uid && status === "suspended")
     throw new Error("You cannot suspend your own account.");
   const auth = getAuth();
-  const ref = db().collection("users").doc(uid);
+  const ref = db().collection("platforms/gdg/users").doc(uid);
   const snapshot = await ref.get();
   if (!snapshot.exists) throw new Error("Member not found.");
-  const oldStatus = String(snapshot.data()?.status ?? "active");
-  const role = String(snapshot.data()?.role ?? "member");
+  const accessRef = db().collection("platforms/gdg/userAccess").doc(uid);
+  const access = await accessRef.get();
+  const oldStatus = String(
+    access.data()?.organizations?.gdg?.status ??
+      snapshot.data()?.status ??
+      "active",
+  );
+  const role = String(
+    access.data()?.organizations?.gdg?.role ??
+      snapshot.data()?.role ??
+      "member",
+  );
   if (actor.role !== "admin" && ["admin", "lead"].includes(role))
     throw new Error("Only an admin can change a lead or admin account status.");
   if (status === "suspended" && role === "admin") {
     const admins = await db()
-      .collection("users")
-      .where("role", "==", "admin")
+      .collection("platforms/gdg/userAccess")
+      .where("organizations.gdg.role", "==", "admin")
       .get();
     if (
-      admins.docs.filter((doc) => doc.data().status !== "suspended").length <= 1
+      admins.docs.filter(
+        (doc) => doc.data().organizations?.gdg?.status !== "suspended",
+      ).length <= 1
     )
       throw new Error("You cannot suspend the last active admin.");
   }
   await auth.updateUser(uid, { disabled: status === "suspended" });
-  await ref.update({
+  const batch = db().batch();
+  batch.set(
+    accessRef,
+    {
+      status: status === "suspended" ? "suspended" : "active",
+      organizations: { gdg: { status } },
+      updatedAt: FieldValue.serverTimestamp(),
+    },
+    { merge: true },
+  );
+  batch.update(ref, {
     status,
     ...(status === "suspended"
       ? {
@@ -113,6 +154,15 @@ export async function updateMemberStatus(
         }),
     updatedAt: FieldValue.serverTimestamp(),
   });
+  batch.set(
+    db().collection("platforms/gdg/users").doc(uid),
+    {
+      status: status === "suspended" ? "suspended" : "active",
+      updatedAt: FieldValue.serverTimestamp(),
+    },
+    { merge: true },
+  );
+  await batch.commit();
   await record(
     status === "suspended" ? "member_suspended" : "member_reactivated",
     actor,
@@ -127,7 +177,7 @@ export async function addMemberNote(uid: string, text: string) {
   const clean = text.trim();
   if (!clean || clean.length > 2000)
     throw new Error("Notes must contain 1–2,000 characters.");
-  const ref = db().collection("users").doc(uid);
+  const ref = db().collection("platforms/gdg/users").doc(uid);
   await ref.collection("adminNotes").add({
     text: clean,
     authorUid: actor.uid,
@@ -139,24 +189,32 @@ export async function addMemberNote(uid: string, text: string) {
 
 export async function deleteMember(uid: string, typedEmail: string) {
   const actor = await staff();
+  if (isSuperadmin(uid))
+    throw new Error("The configured superadmin account cannot be deleted.");
   if (uid === actor.uid) throw new Error("You cannot delete your own account.");
-  const ref = db().collection("users").doc(uid);
+  const ref = db().collection("platforms/gdg/users").doc(uid);
   const snapshot = await ref.get();
   if (!snapshot.exists) throw new Error("Member not found.");
   const member = snapshot.data()!;
-  if (actor.role !== "admin" && ["lead", "admin"].includes(String(member.role)))
+  const accessSnapshot = await db().collection("platforms/gdg/userAccess").doc(uid).get();
+  const memberRole = String(
+    accessSnapshot.data()?.organizations?.gdg?.role ?? member.role ?? "member",
+  );
+  if (actor.role !== "admin" && ["lead", "admin"].includes(memberRole))
     throw new Error("Only an admin can delete a lead or admin account.");
   if (
     typedEmail.trim().toLowerCase() !== String(member.email ?? "").toLowerCase()
   )
     throw new Error("The email does not match this member.");
-  if (member.role === "admin") {
+  if (memberRole === "admin") {
     const admins = await db()
-      .collection("users")
-      .where("role", "==", "admin")
+      .collection("platforms/gdg/userAccess")
+      .where("organizations.gdg.role", "==", "admin")
       .get();
     if (
-      admins.docs.filter((doc) => doc.data().status !== "suspended").length <= 1
+      admins.docs.filter(
+        (doc) => doc.data().organizations?.gdg?.status !== "suspended",
+      ).length <= 1
     )
       throw new Error("You cannot delete the last active admin.");
   }
@@ -176,7 +234,7 @@ export async function deleteMember(uid: string, typedEmail: string) {
     );
   }
   const linked = await db()
-    .collection("subscribers")
+    .collection("platforms/gdg/subscribers")
     .where("uid", "==", uid)
     .get();
   for (const subscriber of linked.docs)
@@ -190,14 +248,21 @@ export async function deleteMember(uid: string, typedEmail: string) {
     "member_deleted",
     actor,
     uid,
-    { email: member.email, role: member.role },
+    { email: member.email, role: memberRole },
     { deleted: true, certificatesRetained: true },
   );
-  await getAuth().deleteUser(uid);
   const notes = await ref.collection("adminNotes").get();
   const batch = db().batch();
   notes.docs.forEach((note) => batch.delete(note.ref));
   batch.delete(ref);
+  batch.set(
+    db().collection("platforms/gdg/userAccess").doc(uid),
+    {
+      organizations: { gdg: FieldValue.delete() },
+      updatedAt: FieldValue.serverTimestamp(),
+    },
+    { merge: true },
+  );
   await batch.commit();
   revalidatePath("/admin/members");
 }
@@ -237,11 +302,11 @@ export async function checkTeamSlug(slug: string, id?: string) {
   const firestore = db();
   const [matches, reservation] = await Promise.all([
     firestore
-      .collection("teamMembers")
+      .collection("platforms/gdg/teamMembers")
       .where("slug", "==", clean)
       .limit(2)
       .get(),
-    firestore.collection("teamSlugIndex").doc(clean).get(),
+    firestore.collection("platforms/gdg/teamSlugIndex").doc(clean).get(),
   ]);
   const reservedBy = reservation.data()?.teamMemberId;
   return {
@@ -275,8 +340,8 @@ export async function saveTeamEntry(input: TeamSaveInput) {
       error: "Choose a valid card color and label position.",
     };
   const ref = input.id
-    ? db().collection("teamMembers").doc(input.id)
-    : db().collection("teamMembers").doc();
+    ? db().collection("platforms/gdg/teamMembers").doc(input.id)
+    : db().collection("platforms/gdg/teamMembers").doc();
   const before = input.id ? await ref.get() : null;
   const oldSlug = String(before?.data()?.slug ?? "");
   const firestore = db();
@@ -285,13 +350,15 @@ export async function saveTeamEntry(input: TeamSaveInput) {
     const candidate =
       suffix === 1 ? baseSlug : `${baseSlug.slice(0, 64)}-${suffix}`;
     const matches = await firestore
-      .collection("teamMembers")
+      .collection("platforms/gdg/teamMembers")
       .where("slug", "==", candidate)
       .limit(2)
       .get();
     if (matches.docs.some((doc) => doc.id !== ref.id)) continue;
 
-    const indexRef = firestore.collection("teamSlugIndex").doc(candidate);
+    const indexRef = firestore
+      .collection("platforms/gdg/teamSlugIndex")
+      .doc(candidate);
     const reserved = await firestore.runTransaction(async (transaction) => {
       const reservation = await transaction.get(indexRef);
       const ownerId = reservation.data()?.teamMemberId;
@@ -348,7 +415,9 @@ export async function saveTeamEntry(input: TeamSaveInput) {
     { merge: true },
   );
   if (oldSlug && oldSlug !== slug) {
-    const oldIndex = firestore.collection("teamSlugIndex").doc(oldSlug);
+    const oldIndex = firestore
+      .collection("platforms/gdg/teamSlugIndex")
+      .doc(oldSlug);
     await firestore.runTransaction(async (transaction) => {
       const reservation = await transaction.get(oldIndex);
       if (reservation.data()?.teamMemberId === ref.id)
@@ -368,7 +437,7 @@ export async function saveTeamEntry(input: TeamSaveInput) {
 }
 export async function deleteTeamEntry(id: string) {
   const actor = await staff();
-  const ref = db().collection("teamMembers").doc(id);
+  const ref = db().collection("platforms/gdg/teamMembers").doc(id);
   const snap = await ref.get();
   if (!snap.exists) return;
   await ref.delete();
@@ -386,7 +455,7 @@ export async function reorderTeamEntries(ids: string[]) {
   const actor = await staff();
   const batch = db().batch();
   ids.slice(0, 100).forEach((id, index) =>
-    batch.update(db().collection("teamMembers").doc(id), {
+    batch.update(db().collection("platforms/gdg/teamMembers").doc(id), {
       order: index,
       updatedAt: FieldValue.serverTimestamp(),
     }),

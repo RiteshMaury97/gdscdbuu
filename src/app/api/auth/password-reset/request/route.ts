@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getAuth } from "firebase-admin/auth";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { getAdminFirestore } from "@/lib/auth/server";
+import { gdgPaths } from "@/lib/firestore-paths";
 import { clientEnv } from "@/lib/env";
 import {
   createMailToken,
@@ -42,7 +43,8 @@ export async function POST(request: Request) {
     );
 
   const generic = {
-    message: "If an account uses this email, we will email a link to set or reset its password.",
+    message:
+      "If an account uses this email, we will email a link to set or reset its password.",
   };
   try {
     const db = getAdminFirestore();
@@ -51,10 +53,17 @@ export async function POST(request: Request) {
       .catch(() => null);
     // Email ownership is proved by consuming the one-time link. This also lets
     // Google-only members set an email/password credential for the first time.
-    if (!user) return NextResponse.json({ error: "No account was found for this email. Please create an account first." }, { status: 404 });
+    if (!user)
+      return NextResponse.json(
+        {
+          error:
+            "No account was found for this email. Please create an account first.",
+        },
+        { status: 404 },
+      );
 
     const emailHash = hashEmail(email);
-    const rateRef = db.collection("passwordResetRate").doc(emailHash);
+    const rateRef = db.doc(gdgPaths.passwordResetRate(emailHash));
     const allowed = await db.runTransaction(async (tx) => {
       const snap = await tx.get(rateRef);
       const previous = snap.data()?.lastRequestedAt?.toMillis?.() ?? 0;
@@ -65,7 +74,14 @@ export async function POST(request: Request) {
       });
       return true;
     });
-    if (!allowed) return NextResponse.json({ error: "A reset link was requested recently. Please wait a minute before trying again." }, { status: 429 });
+    if (!allowed)
+      return NextResponse.json(
+        {
+          error:
+            "A reset link was requested recently. Please wait a minute before trying again.",
+        },
+        { status: 429 },
+      );
 
     const { token, payload } = createMailToken(
       "password-reset",
@@ -73,16 +89,13 @@ export async function POST(request: Request) {
       lifetimeMs,
     );
     const tokenHash = hashToken(token);
-    await db
-      .collection("passwordResetTokens")
-      .doc(tokenHash)
-      .set({
-        uid: user.uid,
-        emailHash,
-        expiresAt: Timestamp.fromMillis(payload.exp),
-        used: false,
-        createdAt: FieldValue.serverTimestamp(),
-      });
+    await db.doc(gdgPaths.passwordResetToken(tokenHash)).set({
+      uid: user.uid,
+      emailHash,
+      expiresAt: Timestamp.fromMillis(payload.exp),
+      used: false,
+      createdAt: FieldValue.serverTimestamp(),
+    });
     const url = `${clientEnv.siteUrl.replace(/\/$/, "")}/reset-password?token=${encodeURIComponent(token)}`;
     const safeUrl = escapeHtml(url);
     await sendMail({

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getAuth } from "firebase-admin/auth";
 import { Timestamp } from "firebase-admin/firestore";
 import { getAdminFirestore } from "@/lib/auth/server";
+import { gdgPaths } from "@/lib/firestore-paths";
 import { hashToken, verifyMailToken } from "@/lib/mail/tokens";
 
 export const runtime = "nodejs";
@@ -33,7 +34,7 @@ export async function POST(request: Request) {
 
   try {
     const db = getAdminFirestore();
-    const tokenRef = db.collection("passwordResetTokens").doc(hashToken(token));
+    const tokenRef = db.doc(gdgPaths.passwordResetToken(hashToken(token)));
     const result = await db.runTransaction(async (tx) => {
       const snap = await tx.get(tokenRef);
       const record = snap.data();

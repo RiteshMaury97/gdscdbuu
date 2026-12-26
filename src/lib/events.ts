@@ -17,6 +17,8 @@ export type EventRecord = {
   mode: "offline" | "online" | "hybrid";
   venue?: { name: string; address: string; mapUrl?: string };
   online?: { platform: string; url: string };
+  agenda?: Array<{ time: string; title: string; description?: string }>;
+  speakers?: Array<{ name: string; role: string }>;
   cover?: StoredImage;
   status: EventStatus;
   featured: boolean;

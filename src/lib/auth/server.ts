@@ -5,6 +5,7 @@ import { getFirestore } from "firebase-admin/firestore";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { isSuperadmin } from "@/lib/admin-access";
+import { gdgPaths } from "@/lib/firestore-paths";
 import {
   clientEnv,
   MissingEnvError,
@@ -55,14 +56,22 @@ export async function requireUser() {
     (await cookies()).get(SESSION_COOKIE)?.value,
   );
   if (!token) redirect(`/login?next=${encodeURIComponent(requestPath)}`);
-  const snapshot = await getFirestore(getAdminApp())
-    .doc(`users/${token.uid}`)
-    .get();
+  const db = getFirestore(getAdminApp());
+  const [snapshot, accessSnapshot] = await Promise.all([
+    db.doc(gdgPaths.user(token.uid)).get(),
+    db.doc(gdgPaths.access(token.uid)).get(),
+  ]);
   const profile = snapshot.data() ?? {};
+  const access = accessSnapshot.data() ?? {};
+  const organizationAccess = access.organizations?.gdg;
   const role = isSuperadmin(token.uid)
     ? "admin"
-    : String(profile.role ?? "member");
-  if (profile.status === "suspended") redirect("/forbidden?suspended=1");
+    : String(organizationAccess?.role ?? "member");
+  if (
+    profile.status === "suspended" ||
+    organizationAccess?.status === "suspended"
+  )
+    redirect("/forbidden?suspended=1");
   const lastActive = profile.lastActiveAt?.toDate?.().getTime?.() ?? 0;
   if (snapshot.exists && Date.now() - lastActive >= 24 * 60 * 60 * 1000) {
     const updated = new Date();
@@ -71,7 +80,7 @@ export async function requireUser() {
   }
   return {
     uid: token.uid,
-    email: token.email ?? "",
+    email: String(profile.email ?? token.email ?? ""),
     name: token.name ?? "Member",
     photoURL:
       (typeof profile.photo?.url === "string" && profile.photo.url) ||
@@ -104,10 +113,16 @@ export async function verifyRequestUser(request: Request) {
     cookie ? decodeURIComponent(cookie) : undefined,
   );
   if (!token) return null;
-  const profile = await getFirestore(getAdminApp())
-    .doc(`users/${token.uid}`)
-    .get();
-  if (profile.data()?.status === "suspended") return null;
+  const db = getFirestore(getAdminApp());
+  const [profile, access] = await Promise.all([
+    db.doc(gdgPaths.user(token.uid)).get(),
+    db.doc(gdgPaths.access(token.uid)).get(),
+  ]);
+  if (
+    profile.data()?.status === "suspended" ||
+    access.data()?.organizations?.gdg?.status === "suspended"
+  )
+    return null;
   return token;
 }
 

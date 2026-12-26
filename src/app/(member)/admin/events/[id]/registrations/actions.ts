@@ -10,9 +10,9 @@ export async function setRegistrationStatus(
   const actor = await requireRole(["admin", "lead"]);
   if (!actor) throw new Error("Forbidden");
   const db = getAdminFirestore();
-  const eventRef = db.collection("events").doc(eventId);
+  const eventRef = db.collection("platforms/gdg/events").doc(eventId);
   const regRef = eventRef.collection("registrations").doc(uid);
-  const userRef = db.collection("users").doc(uid);
+  const userRef = db.collection("platforms/gdg/users").doc(uid);
   await db.runTransaction(async (tx) => {
     const [event, reg] = await Promise.all([tx.get(eventRef), tx.get(regRef)]);
     if (!event.exists || !reg.exists)

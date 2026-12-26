@@ -18,7 +18,13 @@ const keys = {
     "certificatesViewableByLink",
     "hidePhoneFromAdmins",
   ],
-  preferences: ["startPage", "timeZone", "dateFormat", "sidebarCollapsed", "theme"],
+  preferences: [
+    "startPage",
+    "timeZone",
+    "dateFormat",
+    "sidebarCollapsed",
+    "theme",
+  ],
 } as const;
 
 export async function saveSettingsSection(
@@ -65,7 +71,10 @@ export async function saveSettingsSection(
     else if (
       !(
         section === "preferences" &&
-        (key === "startPage" || key === "dateFormat" || key === "timeZone" || key === "theme")
+        (key === "startPage" ||
+          key === "dateFormat" ||
+          key === "timeZone" ||
+          key === "theme")
       ) &&
       typeof setting !== "boolean"
     )
@@ -82,7 +91,7 @@ export async function saveSettingsSection(
     await setMemberSubscription(user.email, user.uid, value.newsletter);
   }
   await getAdminFirestore()
-    .doc(`users/${user.uid}`)
+    .doc(`platforms/gdg/users/${user.uid}`)
     .set(
       {
         settings: { [section]: value },

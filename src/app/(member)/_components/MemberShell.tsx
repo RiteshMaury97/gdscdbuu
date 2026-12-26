@@ -121,7 +121,7 @@ export default function MemberShell({
   }, [drawer]);
   useEffect(() => {
     let cancelled = false;
-    void getDoc(doc(db, "users", user.uid))
+    void getDoc(doc(db, "platforms/gdg/users", user.uid))
       .then((snapshot) => {
         if (cancelled || !snapshot.exists()) return;
         const profile = snapshot.data();

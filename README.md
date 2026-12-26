@@ -34,9 +34,30 @@ After deployment, add the Vercel production and preview domains to Firebase Auth
 
 Public pages use the `(public)` route group and keep the public Navbar and Footer. Signed-in pages live in `(member)` and use a separate header and sidebar. The member routes are `/dashboard`, `/profile`, `/my-events`, `/my-certificates` and `/settings`; admin routes are under `/admin/**`. A Firebase ID token is exchanged at `/api/auth/session` for a five-day `httpOnly`, `sameSite=lax` cookie. Middleware checks for cookie presence; the server layout verifies the cookie and loads the member role. The server service account is required locally and on Vercel for cookie verification and role checks. Logout clears the cookie at `/api/auth/logout`.
 
-To grant admin access, set the member's `users/{uid}.role` to `admin` or `lead` in Firestore. The UID `XvgBA2ImIDVf8444VvAhucvdFro1` is the configured superadmin. Deploy current rules after event updates with `firebase deploy --only firestore:rules`.
+GDG data is stored under `platforms/gdg/{collection}/{documentId}`. GDG profiles live in `platforms/gdg/users/{uid}` and access records in `platforms/gdg/userAccess/{uid}`. To grant admin access, update `platforms/gdg/userAccess/{uid}.organizations.gdg.role` to `admin` or `lead` with Firebase Admin or the protected admin UI. The UID `XvgBA2ImIDVf8444VvAhucvdFro1` remains the configured superadmin. The future shared identity location is `platforms/globalUsers/{uid}`; this migration does not create or populate it. AWS SBGL remains separate at a future `platforms/awsSbgl/` namespace. Deploy rules manually with `firebase deploy --only firestore:rules` after reviewing the change.
 
-Members can use `/settings` to manage notification, privacy and member-area preferences. These values are stored under `users/{uid}.settings`; newsletter changes also synchronize with the newsletter subscription record. Account deletion and personal data export are not currently available from Settings. Certificates remain separate event records and are not deleted with a member profile.
+### Firestore platform migration
+
+The migration copies existing records into organization paths and keeps source
+collections intact. It preserves document IDs, nested collections, timestamps,
+and references. A differing destination is reported and left untouched.
+Configure the Firebase Admin values in `.env.local`, then run:
+
+```bash
+npm run migrate:firestore-platforms -- --dry-run
+npm run migrate:firestore-platforms -- --execute
+npm run migrate:firestore-platforms -- --verify
+```
+
+Dry-run is read-only. Execute is a separate explicit command. Verification
+reports source and destination counts, IDs, values, nested collections, and
+conflicts. Reports are written under the ignored `reports/` directory. Resolve
+all conflicts and coordinate a quiet write window before deploying the new app
+and rules. The script never deletes source records. To roll back, redeploy the
+previous app and rules; old collections remain available. Reconcile writes
+made after cutover before attempting a later forward migration.
+
+Members can use `/settings` to manage notification, privacy and member-area preferences. These values are stored under `platforms/gdg/users/{uid}.settings`; newsletter changes also synchronize with the newsletter subscription record. Account deletion and personal data export are not currently available from Settings. Certificates remain separate event records and are not deleted with a member profile.
 
 ## Certificate admin
 
@@ -44,7 +65,7 @@ Open `/admin/certificates`, create a template, upload a PNG, JPG or WebP backgro
 
 When the recipient's `settings.privacy.certificatesViewableByLink` is enabled (the default), a valid QR link may show their name, college, course, branch, event title/type/date/venue, role, achievement, issuer, certificate ID, issue date/status, and masked email/enrollment number. Full email, phone, enrollment number and year are never shown publicly. Members can turn link visibility off in Settings; this leaves only initials and the minimal validity details. Certificate verification reads data through Firebase Admin server code; Firestore client reads are limited to the owner and certificate staff. QR tokens are random, URL-safe secrets stored on the certificate record and compared in constant time. Revoke a certificate from `/admin/certificates`; use **Regenerate QR** to invalidate prior QR codes and download a replacement QR image.
 
-Certificate issue/verification needs `NEXT_PUBLIC_SITE_URL` set to the canonical HTTPS site URL (localhost is allowed in development). Firebase Admin service-account values must be configured in local `.env.local` and Vercel. New certificates store a complete recipient/event/issuer record, template snapshot, public-field allowlist, token, status, scan stats and version. Existing certificate documents without tokens cannot use QR detail verification; use **Reissue** in the admin list to create a replacement with a new ID/token, or migrate them with new tokens and replace their printed QR images. Scans are stored in `certificates/{certId}/scans/{scanId}` and include only a browser family, optional country and daily HMAC-hashed IP. No composite Firestore indexes are required. The rate-limit collection `certificateVerifyLimits` writes an `expiresAt` timestamp; enabling Firestore TTL on that field lets Firebase clean up expired rate-limit documents.
+Certificate issue/verification needs `NEXT_PUBLIC_SITE_URL` set to the canonical HTTPS site URL (localhost is allowed in development). Firebase Admin service-account values must be configured in local `.env.local` and Vercel. New certificates store a complete recipient/event/issuer record, template snapshot, public-field allowlist, token, status, scan stats and version. Existing certificate documents without tokens cannot use QR detail verification; use **Reissue** in the admin list to create a replacement with a new ID/token, or migrate them with new tokens and replace their printed QR images. Scans are stored in `platforms/gdg/certificates/{certId}/scans/{scanId}` and include only a browser family, optional country and daily HMAC-hashed IP. No composite Firestore indexes are required. The rate-limit collection `platforms/gdg/certificateVerifyLimits` writes an `expiresAt` timestamp; enabling Firestore TTL on that field lets Firebase clean up expired rate-limit documents.
 
 Uploads are authorized by `/api/imagekit-auth`; the Firebase ID token and Firestore role are checked before admin upload credentials are issued. Deletion uses the admin-only `/api/imagekit-delete` route. Media uses the `/gdg-dbuu/certificate-templates`, `/gdg-dbuu/certificate-assets`, `/gdg-dbuu/fonts`, `/gdg-dbuu/profiles`, and `/gdg-dbuu/events` folders. Add browser uploads through `FileDropzone` and `uploadToImageKit`; render with `ImageKitImage`. See the [official ImageKit Next.js guide](https://imagekit.io/docs/integration/nextjs).
 
@@ -62,14 +83,14 @@ Members can open **My certificates** from the signed-in member area at `/my-cert
 
 ## Firestore collections
 
-- `events`: new records use `title`, unique `slug`, `summary`, `description`, `type`, `tags`, `startAt`, `endAt`, `timeZone`, `mode`, optional `venue`/`online`, ImageKit `cover`, `registration`, `counts`, `status` and `featured`. Older records may still use `date`, `place`, `desc`, `tag`, `color`.
-- `events/{eventId}/registrations/{uid}`: member registration, status, profile snapshot, answers and check-in fields. A UID document key prevents duplicate registrations.
-- `events/{eventId}/activity/{activityId}`: admin create, edit, publish and status actions.
-- `subscribers`: newsletter signups.
+- `platforms/gdg/events`: new records use `title`, unique `slug`, `summary`, `description`, `type`, `tags`, `startAt`, `endAt`, `timeZone`, `mode`, optional `venue`/`online`, ImageKit `cover`, `registration`, `counts`, `status` and `featured`. Older records may still use `date`, `place`, `desc`, `tag`, `color`.
+- `platforms/gdg/events/{eventId}/registrations/{uid}`: member registration, status, profile snapshot, answers and check-in fields. A UID document key prevents duplicate registrations.
+- `platforms/gdg/events/{eventId}/activity/{activityId}`: admin create, edit, publish and status actions.
+- `platforms/gdg/subscribers`: newsletter signups.
 
 ## Event administration and registration
 
-Admins and leads manage events at `/admin/events`. Create a draft, upload a cover to the `/gdg-dbuu/events` ImageKit folder, then publish. Public event pages use `/events/[slug]`; members can register from there and see their registrations at `/my-events`. Registration checks authentication, event dates, eligibility, capacity and waitlist availability inside a Firestore transaction. Cancelling a registration promotes the oldest waitlisted member when a place opens. Admin check-in is available in the event's Registrations page and records attendance in `users/{uid}.eventsAttended`.
+Admins and leads manage events at `/admin/events`. Create a draft, upload a cover to the `/gdg-dbuu/events` ImageKit folder, then publish. Public event pages use `/events/[slug]`; members can register from there and see their registrations at `/my-events`. Registration checks authentication, event dates, eligibility, capacity and waitlist availability inside a Firestore transaction. Cancelling a registration promotes the oldest waitlisted member when a place opens. Admin check-in is available in the event's Registrations page and records attendance in `platforms/gdg/users/{uid}.eventsAttended`.
 
 The `dbuu_only` eligibility option currently checks `@dbuu.ac.in`; change the domain in `src/app/api/events/[id]/register/route.ts` if DBUU uses a different student email domain. A composite Firestore index is needed for waitlist promotion: collection `registrations`, fields `status` ascending and `registeredAt` ascending. Member registrations also use a collection-group equality query on `uid` (single-field index).
 
@@ -104,7 +125,7 @@ Manage the public team from `/admin/members/team`. Visible `teamMembers` records
 The public site and signed-in member area support Light, Dark and System themes.
 System is the default. The theme is applied before first paint, saved in
 `localStorage` for visitors, and synchronized to
-`users/{uid}.settings.preferences.theme` for signed-in members. Change colors in
+`platforms/gdg/users/{uid}.settings.preferences.theme` for signed-in members. Change colors in
 the semantic CSS variables at the top of `src/app/globals.css`; component styles
 should use utilities such as `bg-paper`, `bg-card`, `text-ink`, `text-mute`,
 `border-line` and the Google brand tokens. Certificate artwork and QR codes

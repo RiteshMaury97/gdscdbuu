@@ -20,7 +20,11 @@ export async function POST(request: Request) {
   try {
     const db = getAdminFirestore();
     const decoded = await getAuth().verifyIdToken(token);
-    const profile = await db.doc(`users/${decoded.uid}`).get();
+    const profile = await db
+      .doc(`platforms/gdg/users/${decoded.uid}`)
+      .get();
+    const accessRef = db.doc(`platforms/gdg/userAccess/${decoded.uid}`);
+    const access = await accessRef.get();
     if (!profile.exists && !isSuperadmin(decoded.uid)) {
       return NextResponse.json(
         {
@@ -30,13 +34,29 @@ export async function POST(request: Request) {
         { status: 403 },
       );
     }
-    if (profile.data()?.status === "suspended") {
+    if (
+      profile.data()?.status === "suspended" ||
+      access.data()?.organizations?.gdg?.status === "suspended"
+    ) {
       return NextResponse.json(
         { error: "This account is suspended." },
         { status: 403 },
       );
     }
     const profileData = profile.data();
+    if (!access.exists && profile.exists) {
+      await accessRef.create({
+        uid: decoded.uid,
+        status: "active",
+        organizations: {
+          gdg: {
+            role: profileData?.role ?? "member",
+            status: profileData?.status ?? "active",
+          },
+        },
+        updatedAt: profileData?.updatedAt ?? new Date(),
+      });
+    }
     const hasProfilePhoto =
       (typeof profileData?.photoURL === "string" &&
         profileData.photoURL.trim().length > 0) ||

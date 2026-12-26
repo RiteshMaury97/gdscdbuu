@@ -60,11 +60,11 @@ export async function POST(request: Request) {
       { status: 401 },
     );
   const roleDoc = await getAdminFirestore()
-    .doc(`users/${sessionUser.uid}`)
+    .doc(`platforms/gdg/userAccess/${sessionUser.uid}`)
     .get();
   const role = isSuperadmin(sessionUser.uid)
     ? "admin"
-    : String(roleDoc.data()?.role ?? "member");
+    : String(roleDoc.data()?.organizations?.gdg?.role ?? "member");
   if (role !== "admin" && role !== "lead")
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   try {
@@ -115,7 +115,7 @@ export async function POST(request: Request) {
     const eventDate = event.date;
     const db = getAdminFirestore();
     const templateSnap = await db
-      .doc(`certificateTemplates/${body.templateId}`)
+      .doc(`platforms/gdg/certificateTemplates/${body.templateId}`)
       .get();
     if (!templateSnap.exists)
       return NextResponse.json(
@@ -128,14 +128,16 @@ export async function POST(request: Request) {
     } as CertificateTemplate;
     const fields = withQr(template);
     const verificationToken = randomBytes(24).toString("base64url");
-    const counterRef = db.doc("counters/certificates");
-    const profileRef = person.uid ? db.doc(`users/${person.uid}`) : null;
+    const counterRef = db.doc("platforms/gdg/counters/certificates");
+    const profileRef = person.uid
+      ? db.doc(`platforms/gdg/users/${person.uid}`)
+      : null;
     let certId = "";
     let verifyUrl = "";
     await db.runTransaction(async (transaction) => {
       const counter = await transaction.get(counterRef);
       const supersededRef = body.supersedes
-        ? db.doc(`certificates/${body.supersedes}`)
+        ? db.doc(`platforms/gdg/certificates/${body.supersedes}`)
         : null;
       const supersededSnapshot = supersededRef
         ? await transaction.get(supersededRef)
@@ -146,7 +148,7 @@ export async function POST(request: Request) {
       const year = new Date(`${eventDate}T00:00:00Z`).getUTCFullYear();
       certId = `GDG-DBUU-${year}-${String(nextNumber).padStart(5, "0")}`;
       verifyUrl = `${origin}/verify/${encodeURIComponent(certId)}?k=${encodeURIComponent(verificationToken)}`;
-      const certRef = db.doc(`certificates/${certId}`);
+      const certRef = db.doc(`platforms/gdg/certificates/${certId}`);
       const recipientYear =
         person.year === undefined || person.year === ""
           ? undefined
@@ -260,14 +262,16 @@ export async function POST(request: Request) {
         emailStatus = "missing_address";
       } else {
         const escapeHtml = (value: string) =>
-          value.replace(/[&<>"']/g, (character) =>
-            ({
-              "&": "&amp;",
-              "<": "&lt;",
-              ">": "&gt;",
-              '"': "&quot;",
-              "'": "&#39;",
-            })[character]!,
+          value.replace(
+            /[&<>"']/g,
+            (character) =>
+              ({
+                "&": "&amp;",
+                "<": "&lt;",
+                ">": "&gt;",
+                '"': "&quot;",
+                "'": "&#39;",
+              })[character]!,
           );
         try {
           await sendMail({

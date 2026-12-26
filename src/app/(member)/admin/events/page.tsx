@@ -5,16 +5,27 @@ import EventList from "./_components/EventList";
 
 export const dynamic = "force-dynamic";
 function serialize(value: unknown): unknown {
-  if (value && typeof value === "object" && "toDate" in value && typeof (value as { toDate?: unknown }).toDate === "function") return (value as { toDate: () => Date }).toDate().toISOString();
+  if (
+    value &&
+    typeof value === "object" &&
+    "toDate" in value &&
+    typeof (value as { toDate?: unknown }).toDate === "function"
+  )
+    return (value as { toDate: () => Date }).toDate().toISOString();
   if (value instanceof Date) return value.toISOString();
   if (Array.isArray(value)) return value.map(serialize);
-  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, serialize(child)]));
+  if (value && typeof value === "object")
+    return Object.fromEntries(
+      Object.entries(value).map(([key, child]) => [key, serialize(child)]),
+    );
   return value;
 }
 export default async function AdminEventsPage() {
   let events: EventRecord[] = [];
   try {
-    const snapshot = await getAdminFirestore().collection("events").get();
+    const snapshot = await getAdminFirestore()
+      .collection("platforms/gdg/events")
+      .get();
     events = snapshot.docs
       .map((doc) => {
         const data = serialize(doc.data()) as Record<string, unknown>;
@@ -42,11 +53,16 @@ export default async function AdminEventsPage() {
   const drafts = events.filter((event) => event.status === "draft").length;
   let registrations = 0;
   try {
-    registrations = (await getAdminFirestore()
-      .collectionGroup("registrations")
-      .where("registeredAt", ">=", monthStart)
-      .get()).size;
-  } catch { registrations = 0; }
+    registrations = (
+      await getAdminFirestore()
+        .collectionGroup("registrations")
+        .where("organizationId", "==", "gdg")
+        .where("registeredAt", ">=", monthStart)
+        .get()
+    ).size;
+  } catch {
+    registrations = 0;
+  }
   const past = events.filter(
     (event) => event.endAt && new Date(event.endAt).getTime() < now,
   ).length;

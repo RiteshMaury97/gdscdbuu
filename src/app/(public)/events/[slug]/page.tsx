@@ -18,7 +18,7 @@ export const dynamic = "force-dynamic";
 
 async function findEvent(slug: string) {
   const snap = await getAdminFirestore()
-    .collection("events")
+    .collection("platforms/gdg/events")
     .where("slug", "==", slug)
     .limit(1)
     .get();
@@ -113,7 +113,7 @@ export default async function EventDetailPage({
   let registrationStatus = "";
   if (token) {
     const registration = await getAdminFirestore()
-      .collection("events")
+      .collection("platforms/gdg/events")
       .doc(event.id)
       .collection("registrations")
       .doc(token.uid)

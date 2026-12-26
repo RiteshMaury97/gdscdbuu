@@ -38,6 +38,7 @@ export type UserProfile = {
   linkedin: string;
   portfolio: string;
   role: MemberRole;
+  status: "active" | "suspended";
   newsletter: boolean;
   eventsAttended: string[];
   certificates: Certificate[];
@@ -82,6 +83,7 @@ function defaults(user: User): UserProfile {
     linkedin: "",
     portfolio: "",
     role: "member",
+    status: "active",
     newsletter: false,
     eventsAttended: [],
     certificates: [],
@@ -91,7 +93,7 @@ function defaults(user: User): UserProfile {
 }
 
 export async function getUserProfile(user: User): Promise<UserProfile> {
-  const reference = doc(db, "users", user.uid);
+  const reference = doc(db, "platforms/gdg/users", user.uid);
   const snapshot = await getDoc(reference);
 
   if (!snapshot.exists()) {
@@ -145,7 +147,7 @@ export async function saveUserProfile(
   profile: EditableProfile,
   current: UserProfile,
 ) {
-  const reference = doc(db, "users", user.uid);
+  const reference = doc(db, "platforms/gdg/users", user.uid);
   const batch = writeBatch(db);
   batch.set(
     reference,
@@ -176,7 +178,6 @@ export async function saveUserProfile(
     },
     { merge: true },
   );
-
   await batch.commit();
   if (profile.newsletter !== current.newsletter) {
     const response = await fetch("/api/newsletter/member", {
@@ -185,6 +186,9 @@ export async function saveUserProfile(
       body: JSON.stringify({ active: profile.newsletter }),
     });
     const result = (await response.json()) as { message?: string };
-    if (!response.ok) throw new Error(result.message || "Newsletter preference could not be updated.");
+    if (!response.ok)
+      throw new Error(
+        result.message || "Newsletter preference could not be updated.",
+      );
   }
 }

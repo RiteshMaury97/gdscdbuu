@@ -8,7 +8,7 @@ import {
   signInWithPopup,
   updateProfile,
 } from "firebase/auth";
-import { doc, getDoc, setDoc, serverTimestamp } from "firebase/firestore";
+import { doc, getDoc, serverTimestamp, writeBatch } from "firebase/firestore";
 import { auth, db, isFirebaseConfigured } from "@/lib/firebase";
 import Brackets from "@/components/Brackets";
 
@@ -41,10 +41,15 @@ export default function RegisterForm({ nextPath }: { nextPath: string }) {
     setBusy(true);
     try {
       const credential = await signInWithPopup(auth, new GoogleAuthProvider());
-      const profileRef = doc(db, "users", credential.user.uid);
+      const profileRef = doc(
+        db,
+        "platforms/gdg/users",
+        credential.user.uid,
+      );
       const existingProfile = await getDoc(profileRef);
       if (!existingProfile.exists()) {
-        await setDoc(profileRef, {
+        const batch = writeBatch(db);
+        batch.set(profileRef, {
           uid: credential.user.uid,
           displayName:
             credential.user.displayName?.trim().slice(0, 60) || "Member",
@@ -62,7 +67,6 @@ export default function RegisterForm({ nextPath }: { nextPath: string }) {
           github: "",
           linkedin: "",
           portfolio: "",
-          role: "member",
           newsletter: false,
           eventsAttended: [],
           certificates: [],
@@ -70,6 +74,7 @@ export default function RegisterForm({ nextPath }: { nextPath: string }) {
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
+        await batch.commit();
       }
       await startSession(credential.user);
     } catch (cause) {
@@ -96,7 +101,8 @@ export default function RegisterForm({ nextPath }: { nextPath: string }) {
         password,
       );
       await updateProfile(credential.user, { displayName: name.trim() });
-      await setDoc(doc(db, "users", credential.user.uid), {
+      const batch = writeBatch(db);
+      batch.set(doc(db, "platforms/gdg/users", credential.user.uid), {
         uid: credential.user.uid,
         displayName: name.trim(),
         email: credential.user.email,
@@ -113,7 +119,6 @@ export default function RegisterForm({ nextPath }: { nextPath: string }) {
         github: "",
         linkedin: "",
         portfolio: "",
-        role: "member",
         newsletter: false,
         eventsAttended: [],
         certificates: [],
@@ -121,6 +126,7 @@ export default function RegisterForm({ nextPath }: { nextPath: string }) {
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
+      await batch.commit();
       const token = await credential.user.getIdToken();
       const response = await fetch("/api/auth/session", {
         method: "POST",

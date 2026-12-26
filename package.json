@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
+    "migrate:firestore-platforms": "node --env-file=.env.local --import tsx scripts/migrate-firestore-platforms.ts",
     "migrate:storage-to-imagekit": "node --env-file=.env.local --import tsx scripts/migrate-storage-to-imagekit.ts"
   },
   "dependencies": {

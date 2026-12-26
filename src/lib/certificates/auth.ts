@@ -5,6 +5,8 @@ import { isSuperadmin } from "@/lib/admin-access";
 
 export async function isCertificateAdmin(user: User) {
   if (isSuperadmin(user.uid)) return true;
-  const snap = await getDoc(doc(db, "users", user.uid));
-  return ["admin", "lead"].includes(String(snap.data()?.role));
+  const snap = await getDoc(doc(db, "platforms/gdg/userAccess", user.uid));
+  return ["admin", "lead"].includes(
+    String(snap.data()?.organizations?.gdg?.role),
+  );
 }

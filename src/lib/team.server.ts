@@ -20,7 +20,7 @@ const groupOrder: Record<TeamGroup, number> = {
 export const getPublicTeamMembers = cache(async (): Promise<TeamMember[]> => {
   try {
     const snapshot = await getAdminFirestore()
-      .collection("teamMembers")
+      .collection("platforms/gdg/teamMembers")
       .where("visible", "==", true)
       .limit(100)
       .get();
