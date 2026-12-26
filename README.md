@@ -20,6 +20,7 @@ newsletter operations, and certificates.
 - [Events and registration](#events-and-registration)
 - [Team directory and member administration](#team-directory-and-member-administration)
 - [Certificates](#certificates)
+- [Offer letters and required documents](#offer-letters-and-required-documents)
 - [Newsletter and email](#newsletter-and-email)
 - [Profiles, settings, and appearance](#profiles-settings-and-appearance)
 - [Media uploads](#media-uploads)
@@ -117,6 +118,10 @@ must be completed before a newly invited member receives normal member access.
 | `/my-certificates`          | The member's certificates                              |
 | `/my-certificates/[certId]` | Owned certificate detail and downloads                 |
 | `/settings`                 | Member preferences, privacy, and notification settings |
+| `/team/documents`           | Required policy and offer acceptance checklist        |
+| `/team/offer-letter`        | Personal offer letter history and PDF download        |
+| `/team/privacy-policy`      | Current published team privacy document               |
+| `/team/terms-and-conditions`| Current published team terms                           |
 
 ### Staff pages
 
@@ -136,6 +141,8 @@ navigation link is not an authorization control.
 | `/admin/events/[id]`                 | Edit an event                                        | Lead or admin         |
 | `/admin/events/[id]/registrations`   | Search, check in, and export registrations           | Lead or admin         |
 | `/admin/invitations`                 | Invite eligible public team members and manage links | Configured superadmin |
+| `/admin/documents`                   | Manage legal versions and track member consent       | Configured superadmin |
+| `/admin/offer-letters`               | Manage templates and issue member offers             | Configured superadmin |
 | `/admin/members`                     | Member directory and member administration           | Lead or admin         |
 | `/admin/members/[uid]`               | Member detail, status, role, and private notes       | Lead or admin         |
 | `/admin/members/team`                | Manage public team entries                           | Lead or admin         |
@@ -154,6 +161,7 @@ guard does not protect an API route.
 | Invitations     | `/api/invitations/validate`, `/api/invitations/send-code`, `/api/invitations/redeem`                             |
 | Profile         | `/api/profile/update`, `/api/profile/onboarding/complete`, `/api/profile/delete`                                 |
 | Certificates    | `/api/certificates/issue`, `/api/certificates/[certId]/regenerate-token`                                         |
+| Documents       | `/api/documents/accept`                                                                                         |
 | Newsletter      | `/api/newsletter/subscribe`, `/api/newsletter/unsubscribe`, `/api/newsletter/member`                             |
 | Media and fonts | `/api/imagekit-auth`, `/api/imagekit-delete`, `/api/imagekit-media`, `/api/fonts`                                |
 | Other           | `/api/contact`, `/api/health`                                                                                    |
@@ -399,6 +407,45 @@ Certificate issuance and QR links require `NEXT_PUBLIC_SITE_URL`. Existing
 certificate documents without a token need reissue or a controlled migration
 before token-based detail verification can work.
 
+## Offer letters and required documents
+
+Offer templates, immutable template versions, issued offer snapshots, legal
+document versions, acceptance evidence, and offer number counters are stored
+under `platforms/gdg/`. These collections are Admin SDK only in Firestore rules.
+All admin writes are guarded by the configured superadmin UID on the server.
+
+Superadmins create and publish templates at `/admin/offer-letters`. A letter is
+issued only to a linked, non-suspended team member with a Firebase account whose
+verified email matches the member profile. The server allocates the offer number
+in a transaction, saves a content hash and immutable snapshot, then sends a
+notification through the existing Gmail mailer. The member previews and downloads
+their own document at `/team/offer-letter` and can record explicit acceptance
+after Firebase confirms a verified email. Replacements preserve the old record.
+
+Superadmins draft and publish privacy and terms documents at `/admin/documents`.
+Drafts are not public; published versions are immutable and retain history.
+Required current versions must be accepted again after an update. A pending
+member is redirected to `/team/documents`; document pages remain available so
+they can review and submit unchecked-by-default consent. Acceptance evidence
+includes the exact version and content hash, account UID, verified email,
+server timestamp, consent statement version, and correlation ID. The UI explains
+that this is an acceptance record, not a universal claim of legally valid
+electronic signature.
+
+The initial legal document records intentionally contain no assumed policy text.
+They must be drafted and reviewed by the organization before publication.
+Publishing blocks common draft markers, but does not replace legal review.
+Gmail notifications are best effort after a successful publish or issue. Existing
+offer issuance and policy publication work without additional environment keys.
+
+The consent table loads 50 users per cursor page and scopes member acceptance
+lookups to that page. The separate offer letter and candidate lists currently
+load at most 500 records. The isolated unauthenticated rules probe is available
+as `npm run test:phase3-rules`; it requires Java on `PATH` and uses a `demo-*`
+emulator project ID. Automated tests cover local validation and gating policy,
+while transaction behavior should be verified against an isolated Firebase
+project before production use.
+
 ## Newsletter and email
 
 The public newsletter page collects an address and sends a confirmation link.
@@ -468,6 +515,14 @@ organization's records separate from other platform data.
 | `platforms/gdg/teamMembers/{memberId}`                 | Public or hidden team directory records and profile links   |
 | `platforms/gdg/invitations/{invitationId}`             | Private invitation lifecycle records; server only           |
 | `platforms/gdg/invitationEmailIndex/{hash}`            | Private duplicate-email guard; server only                  |
+| `platforms/gdg/offerLetterTemplates/{templateId}`      | Offer template metadata and active/draft version pointers   |
+| `platforms/gdg/offerLetterTemplateVersions/{versionId}`| Immutable offer template content versions                  |
+| `platforms/gdg/offerLetters/{offerLetterId}`            | Member-bound issued offer snapshots and current status      |
+| `platforms/gdg/offerLetterAcceptances/{acceptanceId}`   | Immutable offer acceptance evidence                         |
+| `platforms/gdg/legalDocuments/{documentId}`             | Published/draft privacy and terms pointers                  |
+| `platforms/gdg/legalDocumentVersions/{versionId}`       | Immutable policy content versions                           |
+| `platforms/gdg/documentAcceptances/{acceptanceId}`      | Immutable legal document acceptance evidence                |
+| `platforms/gdg/documentCounters/{counterId}`            | Transactional annual offer number allocation                |
 | `platforms/gdg/certificates/{certId}`                  | Issued certificates, immutable snapshots, status, and token |
 | `platforms/gdg/certificates/{certId}/scans/{scanId}`   | Private certificate verification scan metadata              |
 | `platforms/gdg/subscribers/{id}`                       | Newsletter subscriber records                               |

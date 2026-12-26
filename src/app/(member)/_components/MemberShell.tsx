@@ -240,7 +240,13 @@ export default function MemberShell({
   const visibleNavigation = memberNavigation.filter(
     (item) =>
       item.roles.includes(navRole) &&
-      (!["/admin/activity", "/admin/invitations"].includes(item.href) || isSuperadmin(activeUser.uid)),
+      (![
+        "/admin/activity",
+        "/admin/invitations",
+        "/admin/documents",
+        "/admin/offer-letters",
+      ].includes(item.href) ||
+        isSuperadmin(activeUser.uid)),
   );
   const workspaceNavigation = visibleNavigation.filter(
     (item) => !item.href.startsWith("/admin/"),

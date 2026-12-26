@@ -51,6 +51,19 @@ export const gdgPaths = {
     platformDocumentPath("gdg", "passwordResetTokens", id),
   invitations: () => platformCollectionPath("gdg", "invitations"),
   invitation: (id: string) => platformDocumentPath("gdg", "invitations", id),
+  offerLetterTemplates: () =>
+    platformCollectionPath("gdg", "offerLetterTemplates"),
+  offerLetterTemplateVersions: () =>
+    platformCollectionPath("gdg", "offerLetterTemplateVersions"),
+  offerLetters: () => platformCollectionPath("gdg", "offerLetters"),
+  offerLetterAcceptances: () =>
+    platformCollectionPath("gdg", "offerLetterAcceptances"),
+  legalDocuments: () => platformCollectionPath("gdg", "legalDocuments"),
+  legalDocumentVersions: () =>
+    platformCollectionPath("gdg", "legalDocumentVersions"),
+  documentAcceptances: () =>
+    platformCollectionPath("gdg", "documentAcceptances"),
+  documentCounters: () => platformCollectionPath("gdg", "documentCounters"),
   invitationRateLimit: (id: string) =>
     platformDocumentPath("gdg", "invitationRateLimits", id),
 };

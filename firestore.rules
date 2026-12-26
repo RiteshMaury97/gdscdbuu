@@ -197,6 +197,15 @@ service cloud.firestore {
       match /invitations/{id} { allow read, write: if false; }
       match /invitationRateLimits/{id} { allow read, write: if false; }
       match /invitationEmailIndex/{id} { allow read, write: if false; }
+      // Phase 3 documents and evidence are written only through authorized Admin SDK code.
+      match /offerLetterTemplates/{id} { allow read, write: if false; }
+      match /offerLetterTemplateVersions/{id} { allow read, write: if false; }
+      match /offerLetters/{id} { allow read, write: if false; }
+      match /offerLetterAcceptances/{id} { allow read, write: if false; }
+      match /legalDocuments/{id} { allow read, write: if false; }
+      match /legalDocumentVersions/{id} { allow read, write: if false; }
+      match /documentAcceptances/{id} { allow read, write: if false; }
+      match /documentCounters/{id} { allow read, write: if false; }
       match /counters/{id} { allow read, write: if platformId == 'gdg' && gdgStaff() && id == 'certificates'; }
 
       match /certificateVerifyLimits/{id} { allow read, write: if false; }

@@ -6,6 +6,10 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { isSuperadmin } from "@/lib/admin-access";
 import { isSuspendedAccount } from "@/lib/invitation-policy";
+import {
+  documentAcceptanceId,
+  shouldRestrictMemberForDocuments,
+} from "@/lib/team-documents";
 import { gdgPaths } from "@/lib/firestore-paths";
 import {
   clientEnv,
@@ -80,6 +84,70 @@ export async function requireUser() {
     requestPathname !== "/profile"
   ) {
     redirect("/profile?onboarding=required");
+  }
+  if (
+    !isSuperadmin(token.uid) &&
+    profile.onboardingStatus !== "profile-incomplete"
+  ) {
+    const [legalSnapshot, offerSnapshot] = await Promise.all([
+      db.collection("platforms/gdg/legalDocuments").get(),
+      db
+        .collection("platforms/gdg/offerLetters")
+        .where("memberUid", "==", token.uid)
+        .limit(200)
+        .get(),
+    ]);
+    const requiredRefs = legalSnapshot.docs
+      .filter((document) => {
+        const data = document.data();
+        return (
+          data.required === true &&
+          data.active !== false &&
+          Boolean(data.publishedVersionId)
+        );
+      })
+      .map((document) =>
+        db
+          .collection("platforms/gdg/documentAcceptances")
+          .doc(
+            documentAcceptanceId(
+              token.uid,
+              "legal",
+              document.id,
+              String(document.data().publishedVersionId),
+            ),
+          ),
+      );
+    const pendingOfferRefs = offerSnapshot.docs
+      .filter((document) => document.data().status === "pending")
+      .map((document) =>
+        db
+          .collection("platforms/gdg/offerLetterAcceptances")
+          .doc(
+            documentAcceptanceId(
+              token.uid,
+              "offer-letter",
+              document.id,
+              String(document.data().version ?? 1),
+            ),
+          ),
+      );
+    const acceptanceRefs = [...requiredRefs, ...pendingOfferRefs];
+    if (acceptanceRefs.length) {
+      const acceptances = await db.getAll(...acceptanceRefs);
+      const hasPendingConsent = acceptances.some(
+        (acceptance) => !acceptance.exists,
+      );
+      if (
+        shouldRestrictMemberForDocuments({
+          superadmin: isSuperadmin(token.uid),
+          profileIncomplete: false,
+          hasPendingConsent,
+          pathname: requestPathname,
+        })
+      )
+        redirect("/team/documents?required=1");
+    }
   }
   const lastActive = profile.lastActiveAt?.toDate?.().getTime?.() ?? 0;
   if (snapshot.exists && Date.now() - lastActive >= 24 * 60 * 60 * 1000) {

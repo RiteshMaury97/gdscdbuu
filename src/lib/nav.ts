@@ -3,6 +3,7 @@ import {
   Award,
   Activity,
   CalendarDays,
+  FileText,
   LayoutDashboard,
   Mail,
   MailPlus,
@@ -51,6 +52,30 @@ export const memberNavigation: readonly MemberNavItem[] = [
     roles: ["member", "core", "lead", "admin"],
   },
   {
+    label: "Required documents",
+    href: "/team/documents",
+    icon: FileText,
+    roles: ["member", "core", "lead", "admin"],
+  },
+  {
+    label: "Offer letters",
+    href: "/team/offer-letter",
+    icon: FileText,
+    roles: ["member", "core", "lead", "admin"],
+  },
+  {
+    label: "Privacy policy",
+    href: "/team/privacy-policy",
+    icon: FileText,
+    roles: ["member", "core", "lead", "admin"],
+  },
+  {
+    label: "Terms and conditions",
+    href: "/team/terms-and-conditions",
+    icon: FileText,
+    roles: ["member", "core", "lead", "admin"],
+  },
+  {
     label: "Certificates",
     href: "/admin/certificates",
     icon: Award,
@@ -72,6 +97,18 @@ export const memberNavigation: readonly MemberNavItem[] = [
     label: "Central activity",
     href: "/admin/activity",
     icon: Activity,
+    roles: ["admin"],
+  },
+  {
+    label: "Documents",
+    href: "/admin/documents",
+    icon: FileText,
+    roles: ["admin"],
+  },
+  {
+    label: "Offer letters",
+    href: "/admin/offer-letters",
+    icon: FileText,
     roles: ["admin"],
   },
   {
