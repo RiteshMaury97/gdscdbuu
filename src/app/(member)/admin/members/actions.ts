@@ -1,6 +1,6 @@
 "use server";
 import { FieldValue } from "firebase-admin/firestore";
-import { clientEnv, serverEnv } from "@/lib/env";
+import { serverEnv } from "@/lib/env";
 import { getAuth } from "firebase-admin/auth";
 import { isSuperadmin } from "@/lib/admin-access";
 import { getAdminFirestore, requireRole } from "@/lib/auth/server";
@@ -285,7 +285,6 @@ type TeamSaveInput = {
     width: number;
     height: number;
     name: string;
-    backgroundRemoved?: boolean;
   };
   links: Record<string, string>;
   batch: string;
@@ -296,34 +295,11 @@ type TeamSaveInput = {
   color: TeamColor;
   labelPosition: TeamLabelPosition;
   photoFocus: { x: number; y: number };
-  photoScale?: number;
-  photoOffsetY?: number;
   skills: string[];
   memberSince: string;
   email: string;
   showEmail: boolean;
 };
-
-function validateTeamPhoto(photo: NonNullable<TeamSaveInput["photo"]>) {
-  const endpoint = clientEnv.imageKitUrlEndpoint.replace(/\/$/, "");
-  let photoUrl: URL;
-  try {
-    photoUrl = new URL(photo.url);
-  } catch {
-    throw new Error("ImageKit returned an invalid photo URL.");
-  }
-  if (
-    !endpoint ||
-    !photo.url.startsWith(`${endpoint}/`) ||
-    !photo.filePath.startsWith("/gdg-dbuu/team/") ||
-    !/^[\w-]+$/.test(photo.fileId) ||
-    !photo.name ||
-    typeof photo.backgroundRemoved !== "boolean" ||
-    photoUrl.protocol !== "https:"
-  )
-    throw new Error("The uploaded photo is not a valid GDG team ImageKit file.");
-}
-
 export async function checkTeamSlug(slug: string, id?: string) {
   await staff();
   const clean = slugifyTeamName(slug);
@@ -346,7 +322,6 @@ export async function checkTeamSlug(slug: string, id?: string) {
 }
 export async function saveTeamEntry(input: TeamSaveInput) {
   const actor = await staff();
-  if (input.photo) validateTeamPhoto(input.photo);
   const name = input.name.trim().slice(0, 80);
   const titleRole = input.titleRole.trim().slice(0, 80);
   const bio = input.bio.trim().slice(0, 160);
@@ -456,11 +431,6 @@ export async function saveTeamEntry(input: TeamSaveInput) {
         x: Math.max(0, Math.min(100, Math.round(input.photoFocus?.x ?? 50))),
         y: Math.max(0, Math.min(100, Math.round(input.photoFocus?.y ?? 50))),
       },
-      photoScale: Math.max(100, Math.min(170, Math.round(input.photoScale ?? 120))),
-      photoOffsetY: Math.max(
-        -80,
-        Math.min(80, Math.round(input.photoOffsetY ?? 0)),
-      ),
       skills: input.skills
         .map((skill) => skill.trim().slice(0, 40))
         .filter(Boolean)
@@ -468,9 +438,7 @@ export async function saveTeamEntry(input: TeamSaveInput) {
       memberSince: input.memberSince.trim().slice(0, 40),
       email: input.email.trim().slice(0, 254),
       showEmail: input.showEmail === true,
-      ...(input.id || input.photo
-        ? { photo: input.photo ?? FieldValue.delete() }
-        : {}),
+      ...(input.photo ? { photo: input.photo } : {}),
       links: Object.fromEntries(
         Object.entries(input.links)
           .filter(([, v]) => v && /^https?:\/\//.test(v))
@@ -508,60 +476,6 @@ export async function saveTeamEntry(input: TeamSaveInput) {
   revalidatePath("/admin/members/team");
   return { success: true as const, slug };
 }
-
-export async function saveTeamPhoto(
-  id: string,
-  photo: NonNullable<TeamSaveInput["photo"]>,
-) {
-  const actor = await staff();
-  validateTeamPhoto(photo);
-
-  const ref = db().collection("teamMembers").doc(id);
-  const snapshot = await ref.get();
-  if (!snapshot.exists) throw new Error("Team entry not found. Save it first.");
-  await ref.update({ photo, updatedAt: FieldValue.serverTimestamp() });
-  await record(
-    "team_photo_updated",
-    actor,
-    String(snapshot.data()?.uid ?? id),
-    { hasPhoto: Boolean(snapshot.data()?.photo) },
-    { hasPhoto: true, fileId: photo.fileId },
-  );
-  revalidatePath("/team");
-  revalidatePath("/admin/members/team");
-  return { success: true as const };
-}
-
-export async function removeTeamPhoto(id: string) {
-  const actor = await staff();
-  const ref = db().collection("teamMembers").doc(id);
-  const snapshot = await ref.get();
-  if (!snapshot.exists) throw new Error("Team entry not found.");
-
-  const currentPhoto = snapshot.data()?.photo as
-    | { fileId?: unknown; filePath?: unknown }
-    | undefined;
-  const fileId =
-    typeof currentPhoto?.fileId === "string" &&
-    /^[\w-]+$/.test(currentPhoto.fileId) &&
-    typeof currentPhoto.filePath === "string" &&
-    currentPhoto.filePath.startsWith("/gdg-dbuu/team/")
-      ? currentPhoto.fileId
-      : null;
-
-  await ref.update({ photo: FieldValue.delete(), updatedAt: FieldValue.serverTimestamp() });
-  await record(
-    "team_photo_removed",
-    actor,
-    String(snapshot.data()?.uid ?? id),
-    { hasPhoto: Boolean(currentPhoto), fileId },
-    { hasPhoto: false },
-  );
-  revalidatePath("/team");
-  revalidatePath("/admin/members/team");
-  return { fileId };
-}
-
 export async function deleteTeamEntry(id: string) {
   const actor = await staff();
   const ref = db().collection("platforms/gdg/teamMembers").doc(id);

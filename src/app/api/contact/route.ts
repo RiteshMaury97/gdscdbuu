@@ -2,8 +2,6 @@ import { NextResponse } from "next/server";
 import { checkPublicRateLimit } from "@/lib/mail/subscriptions";
 import { MailSendError, sendMail } from "@/lib/mail/send";
 import { contactEmail, contactTopics } from "@/lib/data";
-import { getAdminFirestore } from "@/lib/auth/server";
-import { FieldValue } from "firebase-admin/firestore";
 
 export const runtime = "nodejs";
 
@@ -58,31 +56,16 @@ export async function POST(request: Request) {
 
   try {
     await checkPublicRateLimit(ip, "contact", 5, 60 * 60 * 1000);
-    await getAdminFirestore().collection("contactMessages").add({
-      topic,
-      name,
-      email,
-      message,
-      status: "new",
-      createdAt: FieldValue.serverTimestamp(),
-    });
     const safeName = escapeHtml(name);
     const safeEmail = escapeHtml(email);
     const safeMessage = escapeHtml(message).replaceAll("\n", "<br>");
-    try {
-      await sendMail({
-        to: contactEmail,
-        replyTo: email,
-        subject: `[Contact] ${topic}: ${name.slice(0, 60).replace(/[\r\n]+/g, " ")}`,
-        text: `New contact message\n\nTopic: ${topic}\nName: ${name}\nEmail: ${email}\n\n${message}`,
-        html: `<h2>New contact message</h2><p><strong>Topic:</strong> ${escapeHtml(topic)}</p><p><strong>Name:</strong> ${safeName}</p><p><strong>Email:</strong> ${safeEmail}</p><p>${safeMessage}</p>`,
-      });
-    } catch (error) {
-      console.error(
-        "Contact message was saved, but its email notification failed.",
-        error instanceof MailSendError ? error.kind : "unknown",
-      );
-    }
+    await sendMail({
+      to: contactEmail,
+      replyTo: email,
+      subject: `[Contact] ${topic}: ${name.slice(0, 60).replace(/[\r\n]+/g, " ")}`,
+      text: `New contact message\n\nTopic: ${topic}\nName: ${name}\nEmail: ${email}\n\n${message}`,
+      html: `<h2>New contact message</h2><p><strong>Topic:</strong> ${escapeHtml(topic)}</p><p><strong>Name:</strong> ${safeName}</p><p><strong>Email:</strong> ${safeEmail}</p><p>${safeMessage}</p>`,
+    });
     return NextResponse.json({ message: "Your message has been sent." });
   } catch (error) {
     if (error instanceof Error && error.message.startsWith("Too many requests"))
