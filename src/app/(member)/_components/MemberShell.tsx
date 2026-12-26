@@ -13,6 +13,7 @@ import { doc, getDoc } from "firebase/firestore";
 import { onIdTokenChanged, signOut } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
 import { memberNavigation } from "@/lib/nav";
+import { isSuperadmin } from "@/lib/admin-access";
 import Brackets from "@/components/Brackets";
 import MemberHeader from "@/components/MemberHeader";
 import MemberSearch from "./MemberSearch";
@@ -39,7 +40,6 @@ export default function MemberShell({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
-  const isAdminPath = pathname.startsWith("/admin");
   const router = useRouter();
   const [drawer, setDrawer] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
@@ -237,8 +237,10 @@ export default function MemberShell({
     : activeUser.role === "core"
       ? "core"
       : "member";
-  const visibleNavigation = memberNavigation.filter((item) =>
-    item.roles.includes(navRole),
+  const visibleNavigation = memberNavigation.filter(
+    (item) =>
+      item.roles.includes(navRole) &&
+      (!["/admin/activity", "/admin/invitations"].includes(item.href) || isSuperadmin(activeUser.uid)),
   );
   const workspaceNavigation = visibleNavigation.filter(
     (item) => !item.href.startsWith("/admin/"),

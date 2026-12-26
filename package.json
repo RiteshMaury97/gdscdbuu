@@ -6,6 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "test": "node --experimental-strip-types tests/invitation-policy.test.ts",
     "lint": "eslint .",
     "migrate:firestore-platforms": "node --env-file=.env.local --import tsx scripts/migrate-firestore-platforms.ts",
     "migrate:storage-to-imagekit": "node --env-file=.env.local --import tsx scripts/migrate-storage-to-imagekit.ts"

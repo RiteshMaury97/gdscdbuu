@@ -1,3 +1,5 @@
+"use client";
+
 import Link from "next/link";
 import Brackets from "@/components/Brackets";
 import {
@@ -120,7 +122,11 @@ export default function DashboardOverview(props: DashboardOverviewProps) {
                   className={`grid size-8 shrink-0 place-items-center rounded-full border-2 text-sm font-medium ${step.done ? `${stepColors[index]} border-transparent ${index === 2 ? "text-on-yellow" : "text-on-blue"}` : index === currentStep ? `${stepBorders[index]} text-ink` : "border-border text-mute"}`}
                   aria-hidden="true"
                 >
-                  {step.done ? <Check aria-hidden="true" className="size-4" /> : index + 1}
+                  {step.done ? (
+                    <Check aria-hidden="true" className="size-4" />
+                  ) : (
+                    index + 1
+                  )}
                 </span>
                 <p
                   className={`text-sm ${index === currentStep ? "font-medium text-ink" : "text-mute"}`}
@@ -265,7 +271,8 @@ export default function DashboardOverview(props: DashboardOverviewProps) {
             href={props.latestCertificate?.href ?? "/my-certificates"}
             className="mt-3 inline-block text-sm font-medium text-gblue hover:underline"
           >
-            View certificates <ArrowRight aria-hidden="true" className="ml-1 inline size-4" />
+            View certificates{" "}
+            <ArrowRight aria-hidden="true" className="ml-1 inline size-4" />
           </Link>
         </section>
       </div>

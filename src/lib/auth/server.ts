@@ -5,6 +5,7 @@ import { getFirestore } from "firebase-admin/firestore";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { isSuperadmin } from "@/lib/admin-access";
+import { isSuspendedAccount } from "@/lib/invitation-policy";
 import { gdgPaths } from "@/lib/firestore-paths";
 import {
   clientEnv,
@@ -37,6 +38,10 @@ export async function createSessionCookie(idToken: string) {
   });
 }
 
+export async function verifyFirebaseIdToken(idToken: string) {
+  return getAuth(getAdminApp()).verifyIdToken(idToken, true);
+}
+
 export async function verifySessionCookie(
   cookie?: string,
 ): Promise<DecodedIdToken | null> {
@@ -67,11 +72,15 @@ export async function requireUser() {
   const role = isSuperadmin(token.uid)
     ? "admin"
     : String(organizationAccess?.role ?? "member");
-  if (
-    profile.status === "suspended" ||
-    organizationAccess?.status === "suspended"
-  )
+  if (isSuspendedAccount(profile.status, organizationAccess?.status))
     redirect("/forbidden?suspended=1");
+  const requestPathname = requestPath.split("?", 1)[0];
+  if (
+    profile.onboardingStatus === "profile-incomplete" &&
+    requestPathname !== "/profile"
+  ) {
+    redirect("/profile?onboarding=required");
+  }
   const lastActive = profile.lastActiveAt?.toDate?.().getTime?.() ?? 0;
   if (snapshot.exists && Date.now() - lastActive >= 24 * 60 * 60 * 1000) {
     const updated = new Date();
@@ -119,8 +128,11 @@ export async function verifyRequestUser(request: Request) {
     db.doc(gdgPaths.access(token.uid)).get(),
   ]);
   if (
-    profile.data()?.status === "suspended" ||
-    access.data()?.organizations?.gdg?.status === "suspended"
+    isSuspendedAccount(
+      profile.data()?.status,
+      access.data()?.status,
+      access.data()?.organizations?.gdg?.status,
+    )
   )
     return null;
   return token;
