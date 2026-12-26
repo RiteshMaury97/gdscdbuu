@@ -43,6 +43,8 @@ export default async function ManageTeamPage() {
         v.photoFocus && typeof v.photoFocus === "object"
           ? (v.photoFocus as TeamRow["photoFocus"])
           : { x: 50, y: 50 },
+      photoScale: Math.max(100, Math.min(170, Number(v.photoScale ?? 120))),
+      photoOffsetY: Math.max(-80, Math.min(80, Number(v.photoOffsetY ?? 0))),
       skills: Array.isArray(v.skills)
         ? v.skills.filter((x): x is string => typeof x === "string")
         : [],
@@ -51,10 +53,20 @@ export default async function ManageTeamPage() {
       showEmail: v.showEmail === true,
     };
   });
-  const options = members.docs.map((d) => ({
-    uid: d.id,
-    name: String(d.data().displayName ?? "Member"),
-    email: String(d.data().email ?? ""),
-  }));
+  const options = members.docs.map((d) => {
+    const data = d.data();
+    const photo = data.photo;
+    return {
+      uid: d.id,
+      name: String(data.displayName ?? "Member"),
+      email: String(data.email ?? ""),
+      photoURL: String(data.photoURL ?? ""),
+      profilePhotoURL:
+        photo && typeof photo === "object" && "url" in photo &&
+        typeof photo.url === "string"
+          ? photo.url
+          : "",
+    };
+  });
   return <TeamManager initialEntries={entries} members={options} />;
 }

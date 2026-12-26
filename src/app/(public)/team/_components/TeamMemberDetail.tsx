@@ -6,7 +6,7 @@ import {
   Globe,
   Mail,
 } from "lucide-react";
-import TeamCard from "@/components/TeamCard";
+import PopOutProfilePhoto from "@/components/PopOutProfilePhoto";
 import type { TeamMember } from "@/lib/team";
 import TeamMemberNavigation from "./TeamMemberNavigation";
 
@@ -31,19 +31,17 @@ export default function TeamMemberDetail({
 }) {
   const Heading = modal ? "h2" : "h1";
   const links = socialLinks.filter(({ key }) => member.links[key]);
+  const photoSrc = member.photo?.url;
 
   return (
-    <article className="grid items-center gap-8 p-6 sm:p-9 md:grid-cols-[280px_1fr]">
-      <div className="mx-auto w-full max-w-[280px]">
-        <TeamCard
+    <article className="grid items-center gap-8 p-6 sm:p-9 md:grid-cols-[300px_1fr]">
+      <div className="mx-auto w-full max-w-[300px]">
+        <PopOutProfilePhoto
+          imageSrc={photoSrc ?? undefined}
           name={member.name}
-          role={member.titleRole}
-          color={member.color}
-          labelPosition={member.labelPosition}
-          photoUrl={member.photo?.url}
-          photoFocus={member.photoFocus}
-          lead={member.group === "lead"}
-          showSrOnly={false}
+          size={300}
+          photoScale={member.photoScale}
+          photoOffsetY={member.photoOffsetY}
         />
       </div>
       <div>

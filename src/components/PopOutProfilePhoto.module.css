@@ -1,0 +1,76 @@
+.wrapper {
+  width: max(200px, min(100%, var(--profile-photo-size, 320px)));
+  max-width: 500px;
+  margin: 36px auto 0;
+  container-type: inline-size;
+}
+
+.artwork {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.person {
+  transform-box: view-box;
+  transform-origin: 50% 95%;
+  transform: translateY(var(--profile-photo-offset-y, 0px))
+    scale(var(--profile-photo-scale, 1.2));
+  transition: transform 220ms ease;
+}
+
+.wrapper:hover .person {
+  transform: translateY(
+      calc(var(--profile-photo-offset-y, 0px) - 8px)
+    )
+    scale(var(--profile-photo-scale, 1.2));
+}
+
+.name {
+  fill: var(--ink, #202124);
+  font-family: Outfit, "Segoe UI", Arial, sans-serif;
+  font-size: var(--name-font-size, 35px);
+  font-weight: 700;
+  letter-spacing: 1.4px;
+}
+
+.error {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+  color: var(--gred, #d93025);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.error p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.retry {
+  min-height: 2.5rem;
+  border: 1px solid var(--gblue, #1a73e8);
+  border-radius: 9999px;
+  padding: 0.5rem 1rem;
+  color: var(--gblue, #1a73e8);
+  font-weight: 600;
+}
+
+.retry:focus-visible {
+  outline: 2px solid var(--gblue, #1a73e8);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .person {
+    transition: none;
+  }
+
+  .wrapper:hover .person {
+    transform: translateY(var(--profile-photo-offset-y, 0px))
+      scale(var(--profile-photo-scale, 1.2));
+  }
+}
