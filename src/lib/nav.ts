@@ -116,6 +116,18 @@ export const memberNavigation: readonly MemberNavItem[] = [
     roles: ["lead", "admin"],
   },
   {
+    label: "Professional profiles",
+    href: "/admin/member-profiles",
+    icon: UserRound,
+    roles: ["lead", "admin"],
+  },
+  {
+    label: "Contact inbox",
+    href: "/admin/contact",
+    icon: Mail,
+    roles: ["lead", "admin"],
+  },
+  {
     label: "Central activity",
     href: "/admin/activity",
     icon: Activity,
