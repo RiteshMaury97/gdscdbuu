@@ -13,6 +13,7 @@ export type EventItem = {
   desc: string;
   tag: string;
   color: "blue" | "red" | "yellow" | "green";
+  accent?: string;
   cover?: { url: string; width: number; height: number; fileId?: string };
   status?: "published" | "completed";
 };
@@ -92,14 +93,16 @@ export const homeSteps = [
   {
     number: "02",
     title: "Pick an event",
-    description: "Find a workshop, study jam or project session that interests you.",
+    description:
+      "Find a workshop, study jam or project session that interests you.",
     href: "/events",
     action: "Explore events",
   },
   {
     number: "03",
     title: "Show up and build",
-    description: "Bring your curiosity, meet your peers and make something together.",
+    description:
+      "Bring your curiosity, meet your peers and make something together.",
     href: "/about",
     action: "About the chapter",
   },

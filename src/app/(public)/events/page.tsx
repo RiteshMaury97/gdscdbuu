@@ -40,6 +40,10 @@ async function getEvents(): Promise<EventItem[]> {
             typeof data.color === "string" && data.color in dot
               ? (data.color as EventItem["color"])
               : "blue",
+          ...(typeof data.accent === "string" &&
+          /^#[\da-f]{6}$/i.test(data.accent)
+            ? { accent: data.accent }
+            : {}),
           ...(cover && typeof cover.url === "string"
             ? {
                 cover: {

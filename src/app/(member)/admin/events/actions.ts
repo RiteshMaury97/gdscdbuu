@@ -21,9 +21,20 @@ export async function saveEvent(form: FormData) {
   const startAt = read(form, "startAt");
   const endAt = read(form, "endAt");
   const status = read(form, "intent") === "publish" ? "published" : "draft";
+  const db = getAdminFirestore();
+  const existing = id
+    ? await db.collection("platforms/gdg/events").doc(id).get()
+    : null;
   const eventTypes = await getMasterData("event-types");
   const eventModes = await getMasterData("event-modes");
-  const type = read(form, "type") || eventTypes[0]?.value || "";
+  const type =
+    read(form, "type") ||
+    String(existing?.data()?.type ?? eventTypes[0]?.value ?? "workshop");
+  const mode =
+    read(form, "mode") ||
+    String(
+      existing?.data()?.mode ?? eventModes[0]?.value ?? EVENT_MODE.offline,
+    );
   const coverRaw = read(form, "cover");
   let cover: Record<string, unknown> | undefined;
   if (coverRaw) {
@@ -35,54 +46,101 @@ export async function saveEvent(form: FormData) {
   }
   if (title.length < 3 || title.length > 100)
     throw new Error("Title must be between 3 and 100 characters.");
-  if (summary.length < 1 || summary.length > 160)
-    throw new Error("Summary is required and must be at most 160 characters.");
-  if (!slug) throw new Error("Enter a valid event slug.");
-  if (!startAt || !endAt || new Date(endAt) <= new Date(startAt))
-    throw new Error("End date and time must be after the start.");
-  if (status === "published" && !cover)
-    throw new Error("Upload a cover image before publishing.");
-  const db = getAdminFirestore();
-  const existing = id
-    ? await db.collection("platforms/gdg/events").doc(id).get()
-    : null;
+  if (summary.length > 160)
+    throw new Error("Summary must be at most 160 characters.");
+  const safeSlug = slug || `draft-${Date.now()}`;
+  const parsedStart = startAt ? new Date(startAt) : null;
+  const parsedEnd = endAt ? new Date(endAt) : null;
+  const dbCover = cover ?? existing?.data()?.cover;
+  if (status === "published" && (!parsedStart || !parsedEnd))
+    throw new Error("Add start and end date and time before publishing.");
   if (
+    status === "published" &&
+    parsedStart &&
+    parsedEnd &&
+    (Number.isNaN(parsedStart.getTime()) ||
+      Number.isNaN(parsedEnd.getTime()) ||
+      parsedEnd <= parsedStart)
+  )
+    throw new Error("End date and time must be after the start.");
+  if (status === "published" && !dbCover)
+    throw new Error("Upload a cover image before publishing.");
+  if (
+    status === "published" &&
+    eventTypes.length &&
     !eventTypes.some((item) => item.value === type) &&
     existing?.data()?.type !== type
   )
     throw new Error("Choose an event type from master data.");
-  const mode = read(form, "mode");
   if (
+    status === "published" &&
+    eventModes.length &&
     !eventModes.some((item) => item.value === mode) &&
     existing?.data()?.mode !== mode
   )
     throw new Error("Choose an event mode from master data.");
   const collisions = await db
     .collection("platforms/gdg/events")
-    .where("slug", "==", slug)
+    .where("slug", "==", safeSlug)
     .get();
   if (collisions.docs.some((doc) => doc.id !== id))
     throw new Error("That slug is already in use.");
-  const tags = read(form, "tags")
+  const tagsInput = read(form, "tags")
     .split(",")
     .map((tag) => tag.trim())
-    .filter(Boolean)
-    .slice(0, 8);
+    .filter(Boolean);
+  if (tagsInput.length > 8) throw new Error("Use no more than 8 tags.");
+  const tags = tagsInput;
   const capacityValue = read(form, "capacity");
   const capacity = capacityValue ? Number(capacityValue) : null;
-  if (capacity !== null && (!Number.isSafeInteger(capacity) || capacity < 1)) {
+  const validCapacity =
+    capacity === null || (Number.isSafeInteger(capacity) && capacity >= 1);
+  if (status === "published" && !validCapacity) {
     throw new Error("Capacity must be a positive whole number.");
   }
+  const safeCapacity = validCapacity ? capacity : null;
+  const registrationLink = read(form, "registrationLink");
+  if (registrationLink) {
+    let url: URL;
+    try {
+      url = new URL(registrationLink);
+    } catch {
+      throw new Error("Enter a valid registration link.");
+    }
+    if (url.protocol !== "https:")
+      throw new Error("The registration link must use HTTPS.");
+  }
+  const accent = read(form, "accent");
+  if (accent && !/^#[\da-f]{6}$/i.test(accent))
+    throw new Error("Choose a valid card accent color.");
+  const legacyColors: Record<string, string> = {
+    "#4285f4": "blue",
+    "#ea4335": "red",
+    "#fbbc04": "yellow",
+    "#34a853": "green",
+  };
+  const previousColor = String(existing?.data()?.color ?? "blue");
+  const color = legacyColors[accent.toLowerCase()] ?? previousColor;
+  const closesAt = read(form, "closesAt");
+  if (
+    status === "published" &&
+    closesAt &&
+    Number.isNaN(new Date(closesAt).getTime())
+  )
+    throw new Error("Enter a valid registration close date.");
   const data = {
     title,
-    slug,
+    slug: safeSlug,
     summary,
     description: read(form, "description"),
     type,
     tags,
-    color: read(form, "color") || "blue",
-    startAt: new Date(startAt),
-    endAt: new Date(endAt),
+    color,
+    accent: accent || "#4285f4",
+    registrationLink: registrationLink || null,
+    startAt:
+      parsedStart && !Number.isNaN(parsedStart.getTime()) ? parsedStart : null,
+    endAt: parsedEnd && !Number.isNaN(parsedEnd.getTime()) ? parsedEnd : null,
     timeZone: read(form, "timeZone") || "Asia/Kolkata",
     mode,
     venue:
@@ -102,12 +160,13 @@ export async function saveEvent(form: FormData) {
     featured: form.get("featured") === "on",
     registration: {
       open: form.get("registrationOpen") === "on",
-      capacity,
+      capacity: safeCapacity,
       waitlist: form.get("waitlist") === "on",
       requireApproval: form.get("requireApproval") === "on",
-      closesAt: read(form, "closesAt")
-        ? new Date(read(form, "closesAt"))
-        : null,
+      closesAt:
+        closesAt && !Number.isNaN(new Date(closesAt).getTime())
+          ? new Date(closesAt)
+          : null,
     },
     counts: existing?.data()?.counts ?? {
       registered: 0,
