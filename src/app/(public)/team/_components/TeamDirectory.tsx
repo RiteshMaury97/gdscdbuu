@@ -45,9 +45,17 @@ export default function TeamDirectory({
   const [selectedSession, setSelectedSession] = useState(
     () => sessions[0]?.value ?? "",
   );
+  const [search, setSearch] = useState("");
+  const [visibleCount, setVisibleCount] = useState(12);
   const sessionMembers = members.filter(
     (member) => member.session === selectedSession,
   );
+  const matchingMembers = sessionMembers.filter((member) =>
+    `${member.name} ${member.titleRole} ${member.group} ${member.skills.join(" ")} ${member.expertise.join(" ")}`
+      .toLowerCase()
+      .includes(search.trim().toLowerCase()),
+  );
+  const pageMembers = matchingMembers.slice(0, visibleCount);
 
   return (
     <div className="mx-auto max-w-6xl px-4 pb-16 sm:px-7">
@@ -67,6 +75,19 @@ export default function TeamDirectory({
           </select>
         </label>
       )}
+      <label className="mx-auto mb-8 block max-w-xl text-sm font-medium">
+        Search by name, role, department, or skill
+        <input
+          type="search"
+          value={search}
+          onChange={(event) => {
+            setSearch(event.target.value);
+            setVisibleCount(12);
+          }}
+          className="mt-2 block w-full rounded-xl border border-line bg-card px-4 py-3"
+          placeholder="Try design, React, or a member name"
+        />
+      </label>
       {selectedSession && (
         <h2 className="mb-10 text-center text-2xl font-semibold text-ink">
           Team ·{" "}
@@ -75,7 +96,7 @@ export default function TeamDirectory({
         </h2>
       )}
       {displayGroups.map(({ value, label }) => {
-        const group = sessionMembers.filter((member) => member.group === value);
+        const group = pageMembers.filter((member) => member.group === value);
         if (!group.length) return null;
         return (
           <section
@@ -117,6 +138,14 @@ export default function TeamDirectory({
         <p className="text-center text-mute">
           The team for this session will be here soon.
         </p>
+      )}
+      {sessionMembers.length > 0 && !matchingMembers.length && (
+        <p role="status" className="text-center text-mute">No team members match that search.</p>
+      )}
+      {matchingMembers.length > visibleCount && (
+        <div className="mt-8 text-center">
+          <button type="button" onClick={() => setVisibleCount((count) => count + 12)} className="rounded-full border border-line px-5 py-2.5 font-medium hover:bg-wash">Show more team members</button>
+        </div>
       )}
     </div>
   );

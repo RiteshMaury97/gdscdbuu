@@ -8,6 +8,8 @@ import {
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import type { StoredImage } from "@/lib/imagekit/types";
+import { defaultProfessionalVisibility, type ProfessionalVisibility } from "@/lib/profile-visibility";
+export { defaultProfessionalVisibility } from "@/lib/profile-visibility";
 
 export type MemberRole = "member" | "core" | "lead" | "admin";
 
@@ -31,11 +33,17 @@ export type UserProfile = {
   year: number;
   section: string;
   bio: string;
+  headline: string;
   skills: string[];
+  expertise: string[];
+  projects: string[];
+  achievements: string[];
+  education: string;
   interests: string[];
   github: string;
   linkedin: string;
   portfolio: string;
+  professionalVisibility: ProfessionalVisibility;
   role: MemberRole;
   status: "active" | "suspended";
   newsletter: boolean;
@@ -45,7 +53,22 @@ export type UserProfile = {
   updatedAt: Timestamp | null;
 };
 
-export type EditableProfile = Pick<UserProfile, "bio" | "skills" | "linkedin">;
+export type { ProfessionalVisibility } from "@/lib/profile-visibility";
+
+export type EditableProfile = Pick<
+  UserProfile,
+  | "bio"
+  | "headline"
+  | "skills"
+  | "expertise"
+  | "projects"
+  | "achievements"
+  | "education"
+  | "linkedin"
+  | "github"
+  | "portfolio"
+  | "professionalVisibility"
+>;
 
 function defaults(user: User): UserProfile {
   return {
@@ -60,11 +83,17 @@ function defaults(user: User): UserProfile {
     year: 0,
     section: "",
     bio: "",
+    headline: "",
     skills: [],
+    expertise: [],
+    projects: [],
+    achievements: [],
+    education: "",
     interests: [],
     github: "",
     linkedin: "",
     portfolio: "",
+    professionalVisibility: defaultProfessionalVisibility,
     role: "member",
     status: "active",
     newsletter: false,
@@ -94,7 +123,14 @@ export async function getUserProfile(user: User): Promise<UserProfile> {
   // Older member documents can omit fields such as `role`. Firestore rules
   // reserve those fields for trusted server code, so normalize missing values
   // in memory instead of trying to migrate the document from the client.
-  return { ...defaults(user), ...saved } as UserProfile;
+  return {
+    ...defaults(user),
+    ...saved,
+    professionalVisibility: {
+      ...defaultProfessionalVisibility,
+      ...(saved.professionalVisibility ?? {}),
+    },
+  } as UserProfile;
 }
 
 export async function saveUserProfile(

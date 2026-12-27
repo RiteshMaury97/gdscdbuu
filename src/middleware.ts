@@ -23,6 +23,9 @@ export const config = {
     "/my-events/:path*",
     "/my-certificates/:path*",
     "/settings/:path*",
+    "/team/tasks/:path*",
+    "/team/todo/:path*",
+    "/team/productivity/:path*",
     "/admin/:path*",
   ],
 };

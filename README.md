@@ -16,10 +16,13 @@ newsletter operations, and certificates.
 - [Environment variables](#environment-variables)
 - [Architecture and folders](#architecture-and-folders)
 - [Authentication and member onboarding](#authentication-and-member-onboarding)
+- [Central sign-in and Redis sessions](#central-sign-in-and-redis-sessions)
 - [Invitations](#invitations)
 - [Events and registration](#events-and-registration)
 - [Team directory and member administration](#team-directory-and-member-administration)
 - [Certificates](#certificates)
+- [Offer letters and required documents](#offer-letters-and-required-documents)
+- [Team tasks and personal todos](#team-tasks-and-personal-todos)
 - [Newsletter and email](#newsletter-and-email)
 - [Profiles, settings, and appearance](#profiles-settings-and-appearance)
 - [Media uploads](#media-uploads)
@@ -65,6 +68,9 @@ Firebase Admin SDK.
 - Staff event authoring, publication, registration search, check-in, and CSV
   export.
 - Public team directory with profile pages and modal navigation.
+- Member-editable professional profiles with LinkedIn profile links, explicit
+  section visibility, projects, achievements, expertise, and education.
+- Searchable staff profile readiness view with team-group scope for leads.
 - Staff member directory, role and suspension management, private notes, and
   central activity history.
 - Invitation links restricted to existing visible public team records.
@@ -82,65 +88,81 @@ URL.
 
 ### Public pages
 
-| URL                       | Purpose                                                         |
-| ------------------------- | --------------------------------------------------------------- |
-| `/`                       | Chapter landing page                                            |
-| `/about`                  | Chapter information                                             |
-| `/contact`                | Contact form                                                    |
-| `/events`                 | Published event directory                                       |
-| `/events/[slug]`          | Public event details and registration entry point               |
-| `/faq`                    | Frequently asked questions                                      |
-| `/team`                   | Visible public team directory                                   |
-| `/team/[slug]`            | Public team member profile; opens as a modal from the directory |
-| `/newsletter`             | Newsletter signup                                               |
-| `/newsletter/confirm`     | Subscription confirmation result                                |
-| `/newsletter/unsubscribe` | Unsubscribe flow                                                |
-| `/login`                  | Sign in                                                         |
-| `/register`               | Account registration                                            |
-| `/forgot-password`        | Request a password reset                                        |
-| `/reset-password`         | Complete a password reset                                       |
-| `/invite/accept`          | Validate and accept an invitation link                          |
-| `/verify`                 | Certificate lookup                                              |
-| `/verify/[certId]`        | Certificate verification and optional QR-token details          |
-| `/certificates/[id]`      | Certificate view route                                          |
+| URL                        | Purpose                                                         |
+| -------------------------- | --------------------------------------------------------------- |
+| `/`                        | Chapter landing page                                            |
+| `/about`                   | Chapter information                                             |
+| `/contact`                 | Contact form                                                    |
+| `/events`                  | Published event directory                                       |
+| `/events/[slug]`           | Public event details and registration entry point               |
+| `/faq`                     | Frequently asked questions                                      |
+| `/team`                    | Visible public team directory                                   |
+| `/team/[slug]`             | Public team member profile; opens as a modal from the directory |
+| `/team/profile`            | Redirects to the signed-in profile editor                       |
+| `/team/members`            | Redirects to the public team directory                          |
+| `/team/members/[memberId]` | Redirects to the public team member profile                     |
+| `/newsletter`              | Newsletter signup                                               |
+| `/newsletter/confirm`      | Subscription confirmation result                                |
+| `/newsletter/unsubscribe`  | Unsubscribe flow                                                |
+| `/login`                   | Sign in                                                         |
+| `/register`                | Account registration                                            |
+| `/forgot-password`         | Request a password reset                                        |
+| `/reset-password`          | Complete a password reset                                       |
+| `/invite/accept`           | Validate and accept an invitation link                          |
+| `/verify`                  | Certificate lookup                                              |
+| `/verify/[certId]`         | Certificate verification and optional QR-token details          |
+| `/certificates/[id]`       | Certificate view route                                          |
 
 ### Member pages
 
 All member pages require a valid server-verified session. Profile onboarding
 must be completed before a newly invited member receives normal member access.
 
-| URL                         | Purpose                                                |
-| --------------------------- | ------------------------------------------------------ |
-| `/dashboard`                | Member home and shortcuts                              |
-| `/profile`                  | Profile details and allowed personal profile edits     |
-| `/my-events`                | The member's event registrations                       |
-| `/my-certificates`          | The member's certificates                              |
-| `/my-certificates/[certId]` | Owned certificate detail and downloads                 |
-| `/settings`                 | Member preferences, privacy, and notification settings |
+| URL                          | Purpose                                                |
+| ---------------------------- | ------------------------------------------------------ |
+| `/dashboard`                 | Member home and shortcuts                              |
+| `/profile`                   | Profile details and allowed personal profile edits     |
+| `/my-events`                 | The member's event registrations                       |
+| `/my-certificates`           | The member's certificates                              |
+| `/my-certificates/[certId]`  | Owned certificate detail and downloads                 |
+| `/settings`                  | Member preferences, privacy, and notification settings |
+| `/team/documents`            | Required policy and offer acceptance checklist         |
+| `/team/offer-letter`         | Personal offer letter history and PDF download         |
+| `/team/privacy-policy`       | Current published team privacy document                |
+| `/team/terms-and-conditions` | Current published team terms                           |
+| `/team/tasks`                | Official tasks assigned to you                         |
+| `/team/tasks/[taskId]`       | Assignment workflow, discussion, and submissions       |
+| `/team/todo`                 | Private personal todo list                             |
+| `/team/productivity`         | Personal task and todo status overview                 |
 
 ### Staff pages
 
 Staff pages are under `/admin/**`. Role checks happen on the server; hiding a
 navigation link is not an authorization control.
 
-| URL                                  | Purpose                                              | Access                |
-| ------------------------------------ | ---------------------------------------------------- | --------------------- |
-| `/admin/activity`                    | Central audit activity                               | Admin                 |
-| `/admin/contact`                     | Staff contact inbox                                  | Lead or admin         |
-| `/admin/certificates`                | Certificate list and template management             | Lead or admin         |
-| `/admin/certificates/templates/new`  | Create a certificate template                        | Lead or admin         |
-| `/admin/certificates/templates/[id]` | Edit a certificate template                          | Lead or admin         |
-| `/admin/certificates/issue`          | Issue certificates                                   | Lead or admin         |
-| `/admin/events`                      | Event list and status management                     | Lead or admin         |
-| `/admin/events/new`                  | Create an event                                      | Lead or admin         |
-| `/admin/events/[id]`                 | Edit an event                                        | Lead or admin         |
-| `/admin/events/[id]/registrations`   | Search, check in, and export registrations           | Lead or admin         |
-| `/admin/invitations`                 | Invite eligible public team members and manage links | Configured superadmin |
-| `/admin/members`                     | Member directory and member administration           | Lead or admin         |
-| `/admin/members/[uid]`               | Member detail, status, role, and private notes       | Lead or admin         |
-| `/admin/members/team`                | Manage public team entries                           | Lead or admin         |
-| `/admin/master-data`                 | Manage shared form choices                           | Lead or admin         |
-| `/admin/subscribers`                 | Subscriber and campaign operations                   | Lead or admin         |
+| URL                                  | Purpose                                              | Access                                        |
+| ------------------------------------ | ---------------------------------------------------- | --------------------------------------------- |
+| `/admin/activity`                    | Central audit activity                               | Admin                                         |
+| `/admin/contact`                     | Staff contact inbox                                  | Lead or admin                                 |
+| `/admin/certificates`                | Certificate list and template management             | Lead or admin                                 |
+| `/admin/certificates/templates/new`  | Create a certificate template                        | Lead or admin                                 |
+| `/admin/certificates/templates/[id]` | Edit a certificate template                          | Lead or admin                                 |
+| `/admin/certificates/issue`          | Issue certificates                                   | Lead or admin                                 |
+| `/admin/events`                      | Event list and status management                     | Lead or admin                                 |
+| `/admin/events/new`                  | Create an event                                      | Lead or admin                                 |
+| `/admin/events/[id]`                 | Edit an event                                        | Lead or admin                                 |
+| `/admin/events/[id]/registrations`   | Search, check in, and export registrations           | Lead or admin                                 |
+| `/admin/invitations`                 | Invite eligible public team members and manage links | Configured superadmin                         |
+| `/admin/documents`                   | Manage legal versions and track member consent       | Configured superadmin                         |
+| `/admin/offer-letters`               | Manage templates and issue member offers             | Configured superadmin                         |
+| `/admin/tasks`                       | Create, assign, edit, and review team tasks          | Team lead or superadmin                       |
+| `/admin/productivity`                | Team task and workload overview                      | Team lead or superadmin                       |
+| `/admin/members`                     | Member directory and member administration           | Lead or admin                                 |
+| `/admin/members/[uid]`               | Member detail, status, role, and private notes       | Lead or admin                                 |
+| `/admin/members/team`                | Manage public team entries                           | Lead or admin                                 |
+| `/admin/member-profiles`             | Search profile readiness and LinkedIn link status    | Lead or admin; leads see their own team group |
+| `/admin/master-data`                 | Manage shared form choices                           | Lead or admin                                 |
+| `/admin/subscribers`                 | Subscriber and campaign operations                   | Lead or admin                                 |
 
 ### API routes
 
@@ -154,6 +176,7 @@ guard does not protect an API route.
 | Invitations     | `/api/invitations/validate`, `/api/invitations/send-code`, `/api/invitations/redeem`                             |
 | Profile         | `/api/profile/update`, `/api/profile/onboarding/complete`, `/api/profile/delete`                                 |
 | Certificates    | `/api/certificates/issue`, `/api/certificates/[certId]/regenerate-token`                                         |
+| Documents       | `/api/documents/accept`                                                                                          |
 | Newsletter      | `/api/newsletter/subscribe`, `/api/newsletter/unsubscribe`, `/api/newsletter/member`                             |
 | Media and fonts | `/api/imagekit-auth`, `/api/imagekit-delete`, `/api/imagekit-media`, `/api/fonts`                                |
 | Other           | `/api/contact`, `/api/health`                                                                                    |
@@ -255,6 +278,17 @@ credential private.
 | `NEWSLETTER_SECRET`                        | Signed newsletter tokens                   | Random secret of at least 32 characters                    |
 | `GOOGLE_FONTS_API_KEY`                     | Admin font picker                          | Optional; used to query Google Fonts                       |
 | `CRON_SECRET`                              | Protected newsletter campaign cron         | Required only when using the campaign processor            |
+| `AUTH_SESSION_BACKEND`                     | Session backend                            | `firebase` by default; set `redis` only after staged setup  |
+| `AUTH_PLATFORM_ID`                         | Current deployment identity                | `gdg`, `awsSbgl`, or `broker`                               |
+| `AUTH_BASE_URL`, `AUTH_ISSUER`             | Broker/platform URLs                       | HTTPS outside local development                             |
+| `AUTH_BROKER_URL`                          | Platform SSO redirect                      | Central broker origin                                       |
+| `AUTH_CLIENT_ID`, `AUTH_CLIENT_SECRET`     | Platform confidential client               | Secret stays on platform server                             |
+| `AUTH_REDIRECT_URI`                        | Platform callback                          | Must exactly match registered URI                           |
+| `AUTH_SESSION_TTL_SECONDS`                 | Redis sessions                             | Default 12 hours                                            |
+| `AUTH_IDLE_TIMEOUT_SECONDS`                | Redis sessions                             | Default 30 minutes                                          |
+| `AUTH_MAX_SESSION_SECONDS`                 | Redis sessions                             | Default 7 days                                              |
+| `AUTH_CODE_TTL_SECONDS`                    | Broker authorization codes                 | Default 60 seconds                                          |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | App rate limits, optional Redis sessions and SSO | Server only; HTTPS REST endpoint; required for rate-limited flows |
 
 Firebase web keys are public by design. Firestore rules, server-side session
 verification, and role checks protect data. Do not put service account keys,
@@ -285,6 +319,8 @@ src/
 - `src/lib/env.ts` is the supported environment variable access point.
 - `src/lib/data.ts` contains shared copy and safe sample fallback data.
 - `src/lib/events.ts`, `team.ts`, and `settings.ts` define core feature models.
+- Next development output uses `.next-dev`; production builds use `.next` so
+  running the dev server does not lose its manifests during a production build.
 - Components should use `@/` imports and the semantic color tokens from
   `src/app/globals.css`.
 
@@ -304,6 +340,87 @@ verify a session or ID token and enforce the appropriate role.
 Suspended accounts are blocked in server authorization and relevant API flows.
 The member's Firestore profile is not the source of truth for role, suspension,
 attendance, or certificates.
+
+## Central sign-in and Redis sessions
+
+The compatibility default remains `AUTH_SESSION_BACKEND=firebase`, which
+preserves the current Firebase login and five-day `gdg_session` cookie. Redis
+sessions are opt-in and fail closed: if Upstash Redis is unavailable, the application
+does not fall back to a Firebase cookie or another session store. Configure a
+Upstash REST endpoint and credentials before enabling `redis`.
+
+The shared Upstash Redis service also backs invitation, newsletter/contact,
+certificate verification, password reset, and SSO rate limits in every session
+mode. These checks fail closed when Upstash is unavailable. Firestore stores the
+member, invitation, newsletter, and certificate records; short-lived request
+counters live in Redis.
+
+The broker deployment uses `AUTH_PLATFORM_ID=broker` and Redis sessions.
+Platform deployments use `AUTH_PLATFORM_ID=gdg` or `awsSbgl`, set
+`AUTH_BROKER_URL`, and provide their registered client ID, client secret and
+exact callback URI. Use HTTPS in deployed environments. The broker's issuer
+must match `AUTH_ISSUER` on the platform deployment. Localhost HTTP is accepted
+only for local development. Separate root domains receive separate host-only
+cookies; the broker redirects back with a short-lived authorization code.
+
+The current flow uses authorization code + PKCE S256, random state and nonce,
+exact redirect allowlists, server-to-server code exchange, one-time code
+consumption, and membership/status rechecks. Access tokens and codes are
+opaque, short lived, and never placed in application logs. ID tokens use
+HS256 with the confidential platform client secret. Client management is at
+`/admin/sso` and is restricted to the configured superadmin; secrets are
+displayed once after creation or rotation. Client secrets are stored in
+Firestore as SHA-256 hashes. The platform deployment also stores its client
+secret in its server-only environment to validate ID tokens and exchange codes.
+
+Redis uses versioned keys: `sso:v1:session:{sha256(cookie)}`,
+`sso:v1:user-sessions:{uid}`, `sso:v1:platform-sessions:{platform}:{uid}`,
+`sso:v1:auth-code:{sha256(code)}`, `sso:v1:oauth-state:{sha256(state)}`,
+`sso:v1:access:{sha256(token)}`, and hashed rate-limit keys. Codes expire in
+60 seconds and access tokens in 5 minutes. Session records refresh on activity,
+expire after 30 minutes idle, and have a 7 day absolute maximum by default.
+The configured 12 hour session TTL is an upper bound; the shorter idle timeout
+controls the default Redis TTL. Cookie values
+are random, HttpOnly, SameSite=Lax, host-only, and Secure in production.
+
+`/admin/sso` supports exact redirect registration, approved scopes, activation,
+secret rotation, and session inspection/revocation by UID or exact email.
+Central logout is `POST /api/sso/logout`; current-platform logout remains
+`POST /api/auth/logout`. Global revocation works across deployments only when
+they use the same Upstash Redis database and compatible namespace. Platform
+authorization always rechecks that platform's membership and suspension; a
+role in one platform does not grant a role in another.
+
+### Redis setup and staged rollout
+
+1. Create an Upstash Redis database and set its REST URL and token in
+   `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`.
+2. Keep `AUTH_SESSION_BACKEND=firebase` while creating the broker and client
+   deployments. Configure the broker with `AUTH_PLATFORM_ID=broker`,
+   `AUTH_SESSION_BACKEND=redis`, `AUTH_BASE_URL`, `AUTH_ISSUER`, and Redis
+   settings. Configure platform client registrations at `/admin/sso`.
+3. Set each platform's client credentials and exact callback URI, then enable
+   Redis mode on an isolated environment. Verify sign-in, logout, revocation,
+   suspension and membership behavior before a production change.
+4. For rollback, set the deployment back to `AUTH_SESSION_BACKEND=firebase`.
+   Existing Firebase users and Firestore memberships are unchanged. Redis
+   records expire by TTL; existing Firebase cookies remain usable according to
+   the legacy Firebase revocation policy.
+
+There is no authenticated Upstash database, approved broker domain, or AWS
+platform deployment configured in this repository environment. The Redis service and
+protocol unit tests are local code only; live Redis, Firebase integration,
+cross-domain browser behavior, and AWS integration remain unverified. Do not
+enable Redis mode in production until those external checks are complete.
+
+### Identity migration report
+
+`npm run migrate:global-identities` defaults to a read-only report. It matches
+accounts only by Firebase UID, reports missing global identities and duplicate
+normalized emails, and never merges by email. The optional additive write mode
+is restricted to a `demo-*` Firebase project and requires
+`--execute --confirm-project=<exact-project-id>`. Run it only against an
+isolated test project. No migration was run as part of this implementation.
 
 ## Invitations
 
@@ -399,6 +516,45 @@ Certificate issuance and QR links require `NEXT_PUBLIC_SITE_URL`. Existing
 certificate documents without a token need reissue or a controlled migration
 before token-based detail verification can work.
 
+## Offer letters and required documents
+
+Offer templates, immutable template versions, issued offer snapshots, legal
+document versions, acceptance evidence, and offer number counters are stored
+under `platforms/gdg/`. These collections are Admin SDK only in Firestore rules.
+All admin writes are guarded by the configured superadmin UID on the server.
+
+Superadmins create and publish templates at `/admin/offer-letters`. A letter is
+issued only to a linked, non-suspended team member with a Firebase account whose
+verified email matches the member profile. The server allocates the offer number
+in a transaction, saves a content hash and immutable snapshot, then sends a
+notification through the existing Gmail mailer. The member previews and downloads
+their own document at `/team/offer-letter` and can record explicit acceptance
+after Firebase confirms a verified email. Replacements preserve the old record.
+
+Superadmins draft and publish privacy and terms documents at `/admin/documents`.
+Drafts are not public; published versions are immutable and retain history.
+Required current versions must be accepted again after an update. A pending
+member is redirected to `/team/documents`; document pages remain available so
+they can review and submit unchecked-by-default consent. Acceptance evidence
+includes the exact version and content hash, account UID, verified email,
+server timestamp, consent statement version, and correlation ID. The UI explains
+that this is an acceptance record, not a universal claim of legally valid
+electronic signature.
+
+The initial legal document records intentionally contain no assumed policy text.
+They must be drafted and reviewed by the organization before publication.
+Publishing blocks common draft markers, but does not replace legal review.
+Gmail notifications are best effort after a successful publish or issue. Existing
+offer issuance and policy publication work without additional environment keys.
+
+The consent table loads 50 users per cursor page and scopes member acceptance
+lookups to that page. The separate offer letter and candidate lists currently
+load at most 500 records. The isolated unauthenticated rules probe is available
+as `npm run test:phase3-rules`; it requires Java on `PATH` and uses a `demo-*`
+emulator project ID. Automated tests cover local validation and gating policy,
+while transaction behavior should be verified against an isolated Firebase
+project before production use.
+
 ## Newsletter and email
 
 The public newsletter page collects an address and sends a confirmation link.
@@ -420,12 +576,89 @@ Mail collections are accessed through staff-only server code. Public signup,
 confirmation, and unsubscribe routes do not grant clients direct access to
 subscriber or campaign documents.
 
+## Team tasks and personal todos
+
+Official team work lives in `tasks`, with a separate assignment record for each
+member. Team leads can manage members whose linked public team record shares the
+lead's team group. The configured superadmin can manage all GDG groups. Members
+can access only tasks for which they have an assignment. Sensitive reads and
+writes run through authenticated server actions and Firebase Admin SDK checks;
+Firestore rules deny direct client access to the task collections.
+
+The task flow is draft, assigned, accepted, in progress, under review, revision
+required, then completed after reviewer approval. A member cannot approve their
+own submission or mark it completed directly. Comments are append-only, and
+each resubmission creates a separate record so earlier submissions remain
+available with their reviewer feedback. Task creation can link a published
+event from the event picker.
+Assignment status and progress are separate per assignee, so a multi-member task
+can be in different states for different members.
+
+Personal todos are independent records in `personalTodos`. Their owner UID is
+checked again by every server action. They support categories, priority, due
+date, completion, search, and archive. They never create a team assignment.
+
+Task mail goes through the existing Gmail SMTP service after committed state
+changes. Delivery is best effort and does not roll back task changes. Targeted
+assignment, reassignment, deadline, priority, review, and cancellation activity
+also appears in the existing notification bell. Read state remains a local
+display preference. Task attachments are not included because the approved
+ImageKit upload flow currently supports profile and image media, not general
+task documents.
+
+Task list and productivity routes use 50-record cursor pages. A task can have up
+to 100 assignees. The admin candidate picker reads at most 500 linked team
+records; task detail loads at most 101 assignments, 200 comments, and 50
+submissions per assignment. Member status summaries query up to 200 assignments
+and 100 todos. Larger deployments should move those detail and dashboard views
+to additional cursor pages and Firestore aggregation queries.
+
+The Phase 4 rules probe is `npm run test:phase4-rules`, using a local demo
+Firestore emulator and no production project. Firebase CLI requires Java on
+`PATH`; emulator and external Gmail tests are not claimed as passed unless the
+probe and a configured test mailbox are actually available.
+
 ## Profiles, settings, and appearance
 
 Member settings live at `platforms/gdg/users/{uid}.settings` and use the typed
 shape in `src/lib/settings.ts`. The page supports notification preferences,
 privacy options, theme, start page, timezone, date format, and sidebar
 preference. Each server write rechecks the session and validates known keys.
+
+The `/profile` editor also manages a professional headline, bio, skills,
+expertise, project and contribution summaries, achievements, education, and
+LinkedIn, GitHub, and portfolio links. These optional fields remain on the
+existing `platforms/gdg/users/{uid}` document. A validated server operation
+mirrors the public-safe fields to a linked `teamMembers` record. The member
+chooses visibility separately for bio, skills/expertise, links, projects,
+achievements, and education. Existing official name, chapter role, department,
+session, and team visibility remain under staff control. Public team pages do
+not expose account email, Firebase identity metadata, or Firestore document
+IDs.
+
+`/team` and `/team/[slug]` provide the directory and profile pages. The
+`/team/profile`, `/team/members`, and `/team/members/[memberId]` paths are
+compatibility redirects to the existing route structure. The profile editor's
+completion score measures photo, headline, bio, skills/expertise, and at least
+one professional link. Optional projects, achievements, and education do not
+reduce completion when omitted.
+
+LinkedIn is a member-supplied profile URL only. The UI can show that a profile
+link was added; it never claims an official LinkedIn connection. This repo has
+no approved LinkedIn OAuth app, product approval, scopes, or credentials. The
+platform does not scrape LinkedIn or handle LinkedIn passwords. OAuth would
+require an approved app and authorization before a later implementation.
+
+`/admin/member-profiles` is read-only for personal fields. Admins can review
+the paginated profile list; a lead's list is limited to linked team entries in
+the group assigned by the lead's own team entry. Official organizational
+changes continue through `/admin/members/team`. No new Firestore collection or
+index is required. Member updates use Firebase Admin through the authenticated
+`/api/profile/update` route. Firestore rules now deny public direct reads of
+`teamMembers` documents because raw staff-managed records include private
+fields; public pages use the server allowlist projection. Deploy the rule
+change with `firebase deploy --only firestore:rules`. The focused emulator
+check is `npm run test:phase5-rules`.
 
 The site theme supports Light, Dark, and System, with System as the default.
 Theme colors are semantic variables in `src/app/globals.css`; components use
@@ -458,23 +691,37 @@ does not delete original storage objects.
 Application data is namespaced under `platforms/gdg`. This keeps the GDG
 organization's records separate from other platform data.
 
-| Collection/path                                        | Purpose                                                     |
-| ------------------------------------------------------ | ----------------------------------------------------------- |
-| `platforms/gdg/users/{uid}`                            | Member profile, settings, onboarding and personal records   |
-| `platforms/gdg/userAccess/{uid}`                       | Current organization role and access state                  |
-| `platforms/gdg/events/{eventId}`                       | Event details and status                                    |
-| `platforms/gdg/events/{eventId}/registrations/{uid}`   | Registration, waitlist, check-in, and member snapshot       |
-| `platforms/gdg/events/{eventId}/activity/{activityId}` | Event changes and staff actions                             |
-| `platforms/gdg/teamMembers/{memberId}`                 | Public or hidden team directory records and profile links   |
-| `platforms/gdg/invitations/{invitationId}`             | Private invitation lifecycle records; server only           |
-| `platforms/gdg/invitationEmailIndex/{hash}`            | Private duplicate-email guard; server only                  |
-| `platforms/gdg/certificates/{certId}`                  | Issued certificates, immutable snapshots, status, and token |
-| `platforms/gdg/certificates/{certId}/scans/{scanId}`   | Private certificate verification scan metadata              |
-| `platforms/gdg/subscribers/{id}`                       | Newsletter subscriber records                               |
-| `platforms/gdg/campaigns/{id}`                         | Newsletter campaign records                                 |
-| `platforms/gdg/mailQuota/{id}` and `mailSettings/{id}` | Server-managed mail quota and settings                      |
-| `platforms/gdg/auditLog/{id}`                          | Append-only staff and security activity                     |
-| `platforms/gdg/masterData/{category}`                  | Shared choices used by administrative forms                 |
+| Collection/path                                         | Purpose                                                     |
+| ------------------------------------------------------- | ----------------------------------------------------------- |
+| `platforms/gdg/users/{uid}`                             | Member profile, settings, onboarding and personal records   |
+| `platforms/gdg/userAccess/{uid}`                        | Current organization role and access state                  |
+| `platforms/gdg/events/{eventId}`                        | Event details and status                                    |
+| `platforms/gdg/events/{eventId}/registrations/{uid}`    | Registration, waitlist, check-in, and member snapshot       |
+| `platforms/gdg/events/{eventId}/activity/{activityId}`  | Event changes and staff actions                             |
+| `platforms/gdg/teamMembers/{memberId}`                  | Public or hidden team directory records and profile links   |
+| `platforms/gdg/invitations/{invitationId}`              | Private invitation lifecycle records; server only           |
+| `platforms/gdg/invitationEmailIndex/{hash}`             | Private duplicate-email guard; server only                  |
+| `platforms/gdg/offerLetterTemplates/{templateId}`       | Offer template metadata and active/draft version pointers   |
+| `platforms/gdg/offerLetterTemplateVersions/{versionId}` | Immutable offer template content versions                   |
+| `platforms/gdg/offerLetters/{offerLetterId}`            | Member-bound issued offer snapshots and current status      |
+| `platforms/gdg/offerLetterAcceptances/{acceptanceId}`   | Immutable offer acceptance evidence                         |
+| `platforms/gdg/legalDocuments/{documentId}`             | Published/draft privacy and terms pointers                  |
+| `platforms/gdg/legalDocumentVersions/{versionId}`       | Immutable policy content versions                           |
+| `platforms/gdg/documentAcceptances/{acceptanceId}`      | Immutable legal document acceptance evidence                |
+| `platforms/gdg/documentCounters/{counterId}`            | Transactional annual offer number allocation                |
+| `platforms/gdg/tasks/{taskId}`                          | Official task metadata and current assignee list            |
+| `platforms/gdg/taskAssignments/{assignmentId}`          | Per-member task status and progress                         |
+| `platforms/gdg/taskSubmissions/{submissionId}`          | Submission and revision history                             |
+| `platforms/gdg/taskComments/{commentId}`                | Task comments and clarification requests                    |
+| `platforms/gdg/taskActivity/{activityId}`               | Task-specific activity trail                                |
+| `platforms/gdg/personalTodos/{todoId}`                  | Member-owned private todo records                           |
+| `platforms/gdg/certificates/{certId}`                   | Issued certificates, immutable snapshots, status, and token |
+| `platforms/gdg/certificates/{certId}/scans/{scanId}`    | Private certificate verification scan metadata              |
+| `platforms/gdg/subscribers/{id}`                        | Newsletter subscriber records                               |
+| `platforms/gdg/campaigns/{id}`                          | Newsletter campaign records                                 |
+| `platforms/gdg/mailQuota/{id}` and `mailSettings/{id}`  | Server-managed mail quota and settings                      |
+| `platforms/gdg/auditLog/{id}`                           | Append-only staff and security activity                     |
+| `platforms/gdg/masterData/{category}`                   | Shared choices used by administrative forms                 |
 
 Firestore rules are defined in `firestore.rules`, with indexes in
 `firestore.indexes.json`. Admin SDK operations bypass client rules, so every

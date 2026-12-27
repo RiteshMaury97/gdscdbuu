@@ -24,7 +24,22 @@ export type ServerEnvName =
   | "NODE_ENV"
   | "MAIL_FROM_NAME"
   | "MAIL_REPLY_TO"
-  | "CRON_SECRET";
+  | "CRON_SECRET"
+  | "UPSTASH_REDIS_REST_URL"
+  | "UPSTASH_REDIS_REST_TOKEN"
+  | "AUTH_SESSION_BACKEND"
+  | "AUTH_PLATFORM_ID"
+  | "AUTH_BASE_URL"
+  | "AUTH_ISSUER"
+  | "AUTH_SESSION_TTL_SECONDS"
+  | "AUTH_IDLE_TIMEOUT_SECONDS"
+  | "AUTH_MAX_SESSION_SECONDS"
+  | "AUTH_CODE_TTL_SECONDS"
+  | "AUTH_SESSION_SECRET"
+  | "AUTH_CLIENT_ID"
+  | "AUTH_CLIENT_SECRET"
+  | "AUTH_REDIRECT_URI"
+  | "AUTH_BROKER_URL";
 
 export class MissingEnvError extends Error {
   constructor(readonly envName: ServerEnvName) {

@@ -4,7 +4,7 @@ import { clientEnv } from "@/lib/env";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const allowedPath =
-  /^\/gdg-dbuu\/(certificate-templates|certificate-assets|fonts|profiles|events)\/[\w./-]+$/;
+  /^\/gdg-dbuu\/(certificate-templates|certificate-assets|fonts|profiles|team|events)\/[\w./-]+$/;
 
 export async function GET(request: Request) {
   const endpoint = clientEnv.imageKitUrlEndpoint.replace(/\/$/, "");

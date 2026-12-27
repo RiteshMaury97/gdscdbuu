@@ -3,7 +3,7 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { FieldValue } from "firebase-admin/firestore";
 import { getAdminFirestore } from "@/lib/auth/server";
 import { serverEnv } from "@/lib/env";
-import { gdgPaths } from "@/lib/firestore-paths";
+import { checkRateLimit } from "@/lib/rate-limit.server";
 
 function hash(value: string, day: string) {
   const key =
@@ -21,26 +21,16 @@ export function tokensMatch(saved: unknown, provided: string | undefined) {
 }
 
 export async function allowVerifyRequest(ip: string) {
-  const db = getAdminFirestore();
   const now = new Date();
-  const minute = now.toISOString().slice(0, 16);
   const day = now.toISOString().slice(0, 10);
   const ipHash = hash(ip, day);
-  const rateRef = db.doc(
-    gdgPaths.certificateVerifyLimit(hash(`${minute}:${ipHash}`, day)),
-  );
-  const count = await db.runTransaction(async (transaction) => {
-    const snapshot = await transaction.get(rateRef);
-    const next = Number(snapshot.data()?.count ?? 0) + 1;
-    transaction.set(rateRef, {
-      count: next,
-      minute,
-      expiresAt: new Date(now.getTime() + 48 * 60 * 60 * 1000),
-      updatedAt: FieldValue.serverTimestamp(),
-    });
-    return next;
+  const allowed = await checkRateLimit({
+    prefix: "gdg:v1:certificate-verify-rate-limit",
+    identifier: ipHash,
+    maximum: 30,
+    windowMs: 60_000,
   });
-  return { allowed: count <= 30, ipHash };
+  return { allowed, ipHash };
 }
 
 function browserFamily(userAgent: string) {

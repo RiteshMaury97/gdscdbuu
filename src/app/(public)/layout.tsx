@@ -1,7 +1,10 @@
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { cookies } from "next/headers";
-import { SESSION_COOKIE, verifySessionCookie } from "@/lib/auth/server";
+import {
+  activeSessionCookieName,
+  verifySessionCookie,
+} from "@/lib/auth/server";
 
 export default async function PublicLayout({
   children,
@@ -12,7 +15,7 @@ export default async function PublicLayout({
     <div className="flex min-h-dvh flex-col">
       <Navbar
         initialUser={await verifySessionCookie(
-          (await cookies()).get(SESSION_COOKIE)?.value,
+          (await cookies()).get(activeSessionCookieName())?.value,
         )}
       />
       <main className="mx-auto w-full max-w-7xl flex-1">{children}</main>

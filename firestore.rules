@@ -171,9 +171,11 @@ service cloud.firestore {
       }
       match /mailQuota/{id} { allow read, write: if platformId == 'gdg' && gdgStaff(); }
       match /mailSettings/{id} { allow read, write: if platformId == 'gdg' && gdgStaff(); }
-      match /newsletterRateLimits/{id} { allow read, write: if false; }
       match /teamMembers/{id} {
-        allow read: if platformId == 'gdg' && (resource.data.visible == true || gdgStaff());
+        // Public team pages use a server allowlist projection. Deny direct
+        // client reads so private management fields (such as email and UID)
+        // cannot be recovered from visible team documents.
+        allow read: if platformId == 'gdg' && gdgStaff();
         allow create, update, delete: if platformId == 'gdg' && gdgStaff();
       }
       match /teamSlugIndex/{id} { allow read, write: if platformId == 'gdg' && gdgStaff(); }
@@ -193,14 +195,27 @@ service cloud.firestore {
       }
       match /auditLog/{id} { allow read: if platformId == 'gdg' && gdgStaff(); allow write: if false; }
       match /memberImports/{id} { allow read, write: if platformId == 'gdg' && gdgStaff(); }
-      // Invitation secrets and rate-limit state are accessed only by Admin SDK code.
+      // Invitation secrets are accessed only by Admin SDK code.
       match /invitations/{id} { allow read, write: if false; }
-      match /invitationRateLimits/{id} { allow read, write: if false; }
       match /invitationEmailIndex/{id} { allow read, write: if false; }
+      // Phase 3 documents and evidence are written only through authorized Admin SDK code.
+      match /offerLetterTemplates/{id} { allow read, write: if false; }
+      match /offerLetterTemplateVersions/{id} { allow read, write: if false; }
+      match /offerLetters/{id} { allow read, write: if false; }
+      match /offerLetterAcceptances/{id} { allow read, write: if false; }
+      match /legalDocuments/{id} { allow read, write: if false; }
+      match /legalDocumentVersions/{id} { allow read, write: if false; }
+      match /documentAcceptances/{id} { allow read, write: if false; }
+      match /documentCounters/{id} { allow read, write: if false; }
+      // Task and personal todo records are accessed through server actions.
+      match /tasks/{id} { allow read, write: if false; }
+      match /taskAssignments/{id} { allow read, write: if false; }
+      match /taskSubmissions/{id} { allow read, write: if false; }
+      match /taskComments/{id} { allow read, write: if false; }
+      match /taskActivity/{id} { allow read, write: if false; }
+      match /personalTodos/{id} { allow read, write: if false; }
       match /counters/{id} { allow read, write: if platformId == 'gdg' && gdgStaff() && id == 'certificates'; }
 
-      match /certificateVerifyLimits/{id} { allow read, write: if false; }
-      match /passwordResetRate/{id} { allow read, write: if false; }
       match /passwordResetTokens/{id} { allow read, write: if false; }
       match /organizations/{organizationId} { allow read, write: if false; }
     }

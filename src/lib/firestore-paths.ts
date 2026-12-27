@@ -4,6 +4,10 @@ export type PlatformId = (typeof PLATFORM_IDS)[number];
 export const globalIdentityPath = (uid: string) =>
   `globalUsers/${uid}` as const;
 export const globalActivityPath = () => "platforms/global/auditLog" as const;
+export const globalAuthClientsPath = () =>
+  "platforms/global/authClients" as const;
+export const globalAuthClientPath = (clientId: string) =>
+  `platforms/global/authClients/${clientId}` as const;
 
 export const platformPath = (platformId: PlatformId) =>
   `platforms/${platformId}` as const;
@@ -43,14 +47,27 @@ export const gdgPaths = {
     `${platformDocumentPath("gdg", "certificates", certificateId)}/scans` as const,
   collection: (name: string) => platformCollectionPath("gdg", name),
   document: (name: string, id: string) => platformDocumentPath("gdg", name, id),
-  certificateVerifyLimit: (id: string) =>
-    platformDocumentPath("gdg", "certificateVerifyLimits", id),
-  passwordResetRate: (id: string) =>
-    platformDocumentPath("gdg", "passwordResetRate", id),
   passwordResetToken: (id: string) =>
     platformDocumentPath("gdg", "passwordResetTokens", id),
   invitations: () => platformCollectionPath("gdg", "invitations"),
   invitation: (id: string) => platformDocumentPath("gdg", "invitations", id),
-  invitationRateLimit: (id: string) =>
-    platformDocumentPath("gdg", "invitationRateLimits", id),
+  offerLetterTemplates: () =>
+    platformCollectionPath("gdg", "offerLetterTemplates"),
+  offerLetterTemplateVersions: () =>
+    platformCollectionPath("gdg", "offerLetterTemplateVersions"),
+  offerLetters: () => platformCollectionPath("gdg", "offerLetters"),
+  offerLetterAcceptances: () =>
+    platformCollectionPath("gdg", "offerLetterAcceptances"),
+  legalDocuments: () => platformCollectionPath("gdg", "legalDocuments"),
+  legalDocumentVersions: () =>
+    platformCollectionPath("gdg", "legalDocumentVersions"),
+  documentAcceptances: () =>
+    platformCollectionPath("gdg", "documentAcceptances"),
+  documentCounters: () => platformCollectionPath("gdg", "documentCounters"),
+  tasks: () => platformCollectionPath("gdg", "tasks"),
+  taskAssignments: () => platformCollectionPath("gdg", "taskAssignments"),
+  taskSubmissions: () => platformCollectionPath("gdg", "taskSubmissions"),
+  taskComments: () => platformCollectionPath("gdg", "taskComments"),
+  taskActivity: () => platformCollectionPath("gdg", "taskActivity"),
+  personalTodos: () => platformCollectionPath("gdg", "personalTodos"),
 };

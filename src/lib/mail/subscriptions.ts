@@ -2,6 +2,7 @@ import "server-only";
 import { timingSafeEqual } from "node:crypto";
 import { FieldValue } from "firebase-admin/firestore";
 import { getAdminFirestore } from "@/lib/auth/server";
+import { checkRateLimit } from "@/lib/rate-limit.server";
 import { clientEnv } from "@/lib/env";
 import {
   createMailToken,
@@ -22,22 +23,15 @@ export async function checkPublicRateLimit(
   max: number,
   windowMs: number,
 ) {
-  const db = getAdminFirestore();
-  const key = hashEmail(`${action}:${ip || "unknown"}`);
-  const ref = db.collection("platforms/gdg/newsletterRateLimits").doc(key);
-  const now = Date.now();
-  await db.runTransaction(async (tx) => {
-    const snap = await tx.get(ref);
-    const values = Array.isArray(snap.data()?.hits)
-      ? (snap.data()!.hits as number[]).filter((time) => time > now - windowMs)
-      : [];
-    if (values.length >= max)
-      throw new Error("Too many requests. Please wait a while and try again.");
-    tx.set(ref, {
-      hits: [...values, now],
-      updatedAt: FieldValue.serverTimestamp(),
-    });
+  const allowed = await checkRateLimit({
+    prefix: "gdg:v1:public-rate-limit",
+    identifier: `${action}:${ip || "unknown"}`,
+    maximum: max,
+    windowMs,
+    algorithm: "sliding",
   });
+  if (!allowed)
+    throw new Error("Too many requests. Please wait a while and try again.");
 }
 function signedUrl(path: string, token: string) {
   return `${site()}${path}?token=${encodeURIComponent(token)}`;

@@ -3,6 +3,7 @@ import { getAuth } from "firebase-admin/auth";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { getAdminFirestore } from "@/lib/auth/server";
 import { gdgPaths } from "@/lib/firestore-paths";
+import { checkRateLimit } from "@/lib/rate-limit.server";
 import { clientEnv } from "@/lib/env";
 import {
   createMailToken,
@@ -63,16 +64,11 @@ export async function POST(request: Request) {
       );
 
     const emailHash = hashEmail(email);
-    const rateRef = db.doc(gdgPaths.passwordResetRate(emailHash));
-    const allowed = await db.runTransaction(async (tx) => {
-      const snap = await tx.get(rateRef);
-      const previous = snap.data()?.lastRequestedAt?.toMillis?.() ?? 0;
-      if (Date.now() - previous < 60_000) return false;
-      tx.set(rateRef, {
-        lastRequestedAt: Timestamp.now(),
-        expiresAt: Timestamp.fromMillis(Date.now() + 24 * 60 * 60_000),
-      });
-      return true;
+    const allowed = await checkRateLimit({
+      prefix: "gdg:v1:password-reset-rate-limit",
+      identifier: emailHash,
+      maximum: 1,
+      windowMs: 60_000,
     });
     if (!allowed)
       return NextResponse.json(
