@@ -4,6 +4,10 @@ export type PlatformId = (typeof PLATFORM_IDS)[number];
 export const globalIdentityPath = (uid: string) =>
   `globalUsers/${uid}` as const;
 export const globalActivityPath = () => "platforms/global/auditLog" as const;
+export const globalAuthClientsPath = () =>
+  "platforms/global/authClients" as const;
+export const globalAuthClientPath = (clientId: string) =>
+  `platforms/global/authClients/${clientId}` as const;
 
 export const platformPath = (platformId: PlatformId) =>
   `platforms/${platformId}` as const;
@@ -43,10 +47,6 @@ export const gdgPaths = {
     `${platformDocumentPath("gdg", "certificates", certificateId)}/scans` as const,
   collection: (name: string) => platformCollectionPath("gdg", name),
   document: (name: string, id: string) => platformDocumentPath("gdg", name, id),
-  certificateVerifyLimit: (id: string) =>
-    platformDocumentPath("gdg", "certificateVerifyLimits", id),
-  passwordResetRate: (id: string) =>
-    platformDocumentPath("gdg", "passwordResetRate", id),
   passwordResetToken: (id: string) =>
     platformDocumentPath("gdg", "passwordResetTokens", id),
   invitations: () => platformCollectionPath("gdg", "invitations"),
@@ -70,6 +70,4 @@ export const gdgPaths = {
   taskComments: () => platformCollectionPath("gdg", "taskComments"),
   taskActivity: () => platformCollectionPath("gdg", "taskActivity"),
   personalTodos: () => platformCollectionPath("gdg", "personalTodos"),
-  invitationRateLimit: (id: string) =>
-    platformDocumentPath("gdg", "invitationRateLimits", id),
 };

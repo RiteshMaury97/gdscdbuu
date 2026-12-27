@@ -16,6 +16,7 @@ newsletter operations, and certificates.
 - [Environment variables](#environment-variables)
 - [Architecture and folders](#architecture-and-folders)
 - [Authentication and member onboarding](#authentication-and-member-onboarding)
+- [Central sign-in and Redis sessions](#central-sign-in-and-redis-sessions)
 - [Invitations](#invitations)
 - [Events and registration](#events-and-registration)
 - [Team directory and member administration](#team-directory-and-member-administration)
@@ -277,6 +278,17 @@ credential private.
 | `NEWSLETTER_SECRET`                        | Signed newsletter tokens                   | Random secret of at least 32 characters                    |
 | `GOOGLE_FONTS_API_KEY`                     | Admin font picker                          | Optional; used to query Google Fonts                       |
 | `CRON_SECRET`                              | Protected newsletter campaign cron         | Required only when using the campaign processor            |
+| `AUTH_SESSION_BACKEND`                     | Session backend                            | `firebase` by default; set `redis` only after staged setup  |
+| `AUTH_PLATFORM_ID`                         | Current deployment identity                | `gdg`, `awsSbgl`, or `broker`                               |
+| `AUTH_BASE_URL`, `AUTH_ISSUER`             | Broker/platform URLs                       | HTTPS outside local development                             |
+| `AUTH_BROKER_URL`                          | Platform SSO redirect                      | Central broker origin                                       |
+| `AUTH_CLIENT_ID`, `AUTH_CLIENT_SECRET`     | Platform confidential client               | Secret stays on platform server                             |
+| `AUTH_REDIRECT_URI`                        | Platform callback                          | Must exactly match registered URI                           |
+| `AUTH_SESSION_TTL_SECONDS`                 | Redis sessions                             | Default 12 hours                                            |
+| `AUTH_IDLE_TIMEOUT_SECONDS`                | Redis sessions                             | Default 30 minutes                                          |
+| `AUTH_MAX_SESSION_SECONDS`                 | Redis sessions                             | Default 7 days                                              |
+| `AUTH_CODE_TTL_SECONDS`                    | Broker authorization codes                 | Default 60 seconds                                          |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | App rate limits, optional Redis sessions and SSO | Server only; HTTPS REST endpoint; required for rate-limited flows |
 
 Firebase web keys are public by design. Firestore rules, server-side session
 verification, and role checks protect data. Do not put service account keys,
@@ -328,6 +340,87 @@ verify a session or ID token and enforce the appropriate role.
 Suspended accounts are blocked in server authorization and relevant API flows.
 The member's Firestore profile is not the source of truth for role, suspension,
 attendance, or certificates.
+
+## Central sign-in and Redis sessions
+
+The compatibility default remains `AUTH_SESSION_BACKEND=firebase`, which
+preserves the current Firebase login and five-day `gdg_session` cookie. Redis
+sessions are opt-in and fail closed: if Upstash Redis is unavailable, the application
+does not fall back to a Firebase cookie or another session store. Configure a
+Upstash REST endpoint and credentials before enabling `redis`.
+
+The shared Upstash Redis service also backs invitation, newsletter/contact,
+certificate verification, password reset, and SSO rate limits in every session
+mode. These checks fail closed when Upstash is unavailable. Firestore stores the
+member, invitation, newsletter, and certificate records; short-lived request
+counters live in Redis.
+
+The broker deployment uses `AUTH_PLATFORM_ID=broker` and Redis sessions.
+Platform deployments use `AUTH_PLATFORM_ID=gdg` or `awsSbgl`, set
+`AUTH_BROKER_URL`, and provide their registered client ID, client secret and
+exact callback URI. Use HTTPS in deployed environments. The broker's issuer
+must match `AUTH_ISSUER` on the platform deployment. Localhost HTTP is accepted
+only for local development. Separate root domains receive separate host-only
+cookies; the broker redirects back with a short-lived authorization code.
+
+The current flow uses authorization code + PKCE S256, random state and nonce,
+exact redirect allowlists, server-to-server code exchange, one-time code
+consumption, and membership/status rechecks. Access tokens and codes are
+opaque, short lived, and never placed in application logs. ID tokens use
+HS256 with the confidential platform client secret. Client management is at
+`/admin/sso` and is restricted to the configured superadmin; secrets are
+displayed once after creation or rotation. Client secrets are stored in
+Firestore as SHA-256 hashes. The platform deployment also stores its client
+secret in its server-only environment to validate ID tokens and exchange codes.
+
+Redis uses versioned keys: `sso:v1:session:{sha256(cookie)}`,
+`sso:v1:user-sessions:{uid}`, `sso:v1:platform-sessions:{platform}:{uid}`,
+`sso:v1:auth-code:{sha256(code)}`, `sso:v1:oauth-state:{sha256(state)}`,
+`sso:v1:access:{sha256(token)}`, and hashed rate-limit keys. Codes expire in
+60 seconds and access tokens in 5 minutes. Session records refresh on activity,
+expire after 30 minutes idle, and have a 7 day absolute maximum by default.
+The configured 12 hour session TTL is an upper bound; the shorter idle timeout
+controls the default Redis TTL. Cookie values
+are random, HttpOnly, SameSite=Lax, host-only, and Secure in production.
+
+`/admin/sso` supports exact redirect registration, approved scopes, activation,
+secret rotation, and session inspection/revocation by UID or exact email.
+Central logout is `POST /api/sso/logout`; current-platform logout remains
+`POST /api/auth/logout`. Global revocation works across deployments only when
+they use the same Upstash Redis database and compatible namespace. Platform
+authorization always rechecks that platform's membership and suspension; a
+role in one platform does not grant a role in another.
+
+### Redis setup and staged rollout
+
+1. Create an Upstash Redis database and set its REST URL and token in
+   `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`.
+2. Keep `AUTH_SESSION_BACKEND=firebase` while creating the broker and client
+   deployments. Configure the broker with `AUTH_PLATFORM_ID=broker`,
+   `AUTH_SESSION_BACKEND=redis`, `AUTH_BASE_URL`, `AUTH_ISSUER`, and Redis
+   settings. Configure platform client registrations at `/admin/sso`.
+3. Set each platform's client credentials and exact callback URI, then enable
+   Redis mode on an isolated environment. Verify sign-in, logout, revocation,
+   suspension and membership behavior before a production change.
+4. For rollback, set the deployment back to `AUTH_SESSION_BACKEND=firebase`.
+   Existing Firebase users and Firestore memberships are unchanged. Redis
+   records expire by TTL; existing Firebase cookies remain usable according to
+   the legacy Firebase revocation policy.
+
+There is no authenticated Upstash database, approved broker domain, or AWS
+platform deployment configured in this repository environment. The Redis service and
+protocol unit tests are local code only; live Redis, Firebase integration,
+cross-domain browser behavior, and AWS integration remain unverified. Do not
+enable Redis mode in production until those external checks are complete.
+
+### Identity migration report
+
+`npm run migrate:global-identities` defaults to a read-only report. It matches
+accounts only by Firebase UID, reports missing global identities and duplicate
+normalized emails, and never merges by email. The optional additive write mode
+is restricted to a `demo-*` Firebase project and requires
+`--execute --confirm-project=<exact-project-id>`. Run it only against an
+isolated test project. No migration was run as part of this implementation.
 
 ## Invitations
 

@@ -171,7 +171,6 @@ service cloud.firestore {
       }
       match /mailQuota/{id} { allow read, write: if platformId == 'gdg' && gdgStaff(); }
       match /mailSettings/{id} { allow read, write: if platformId == 'gdg' && gdgStaff(); }
-      match /newsletterRateLimits/{id} { allow read, write: if false; }
       match /teamMembers/{id} {
         // Public team pages use a server allowlist projection. Deny direct
         // client reads so private management fields (such as email and UID)
@@ -196,9 +195,8 @@ service cloud.firestore {
       }
       match /auditLog/{id} { allow read: if platformId == 'gdg' && gdgStaff(); allow write: if false; }
       match /memberImports/{id} { allow read, write: if platformId == 'gdg' && gdgStaff(); }
-      // Invitation secrets and rate-limit state are accessed only by Admin SDK code.
+      // Invitation secrets are accessed only by Admin SDK code.
       match /invitations/{id} { allow read, write: if false; }
-      match /invitationRateLimits/{id} { allow read, write: if false; }
       match /invitationEmailIndex/{id} { allow read, write: if false; }
       // Phase 3 documents and evidence are written only through authorized Admin SDK code.
       match /offerLetterTemplates/{id} { allow read, write: if false; }
@@ -218,8 +216,6 @@ service cloud.firestore {
       match /personalTodos/{id} { allow read, write: if false; }
       match /counters/{id} { allow read, write: if platformId == 'gdg' && gdgStaff() && id == 'certificates'; }
 
-      match /certificateVerifyLimits/{id} { allow read, write: if false; }
-      match /passwordResetRate/{id} { allow read, write: if false; }
       match /passwordResetTokens/{id} { allow read, write: if false; }
       match /organizations/{organizationId} { allow read, write: if false; }
     }

@@ -1,22 +1,36 @@
 import { NextResponse } from "next/server";
 import {
   getAdminFirestore,
-  SESSION_COOKIE,
   verifySessionCookie,
+  activeSessionCookieName,
 } from "@/lib/auth/server";
 import { globalIdentityPath } from "@/lib/firestore-paths";
 import { recordCentralActivity } from "@/lib/identity.server";
+import {
+  currentSessionRuntime,
+  revokeRedisSession,
+} from "@/lib/sso/sessions.server";
 
 export async function POST(request: Request) {
+  const runtime = currentSessionRuntime();
+  const cookieName = activeSessionCookieName();
   const rawCookie = request.headers
     .get("cookie")
     ?.split(";")
     .map((part) => part.trim())
-    .find((part) => part.startsWith(`${SESSION_COOKIE}=`))
-    ?.slice(SESSION_COOKIE.length + 1);
+    .find((part) => part.startsWith(`${cookieName}=`))
+    ?.slice(cookieName.length + 1);
   const token = await verifySessionCookie(
-    rawCookie ? decodeURIComponent(rawCookie) : undefined,
+    rawCookie,
   );
+  let revoked = true;
+  if (runtime.backend === "redis" && rawCookie) {
+    try {
+      await revokeRedisSession(rawCookie);
+    } catch {
+      revoked = false;
+    }
+  }
   if (token) {
     try {
       const identity = await getAdminFirestore()
@@ -24,9 +38,11 @@ export async function POST(request: Request) {
         .get();
       await recordCentralActivity({
         uid: token.uid,
-        memberName: String(identity.data()?.displayName ?? token.name ?? "Member"),
+        memberName: String(
+          identity.data()?.displayName ?? token.name ?? "Member",
+        ),
         memberEmail: String(identity.data()?.email ?? token.email ?? ""),
-        platform: "gdg",
+        platform: runtime.platform === "awsSbgl" ? "awsSbgl" : "gdg",
         website: new URL(request.url).host,
         type: "LOGOUT",
         description: "Signed out of the GDG on Campus DBUU portal.",
@@ -37,8 +53,13 @@ export async function POST(request: Request) {
       // Logout still clears the local session when activity logging is unavailable.
     }
   }
-  const response = NextResponse.json({ ok: true });
-  response.cookies.set(SESSION_COOKIE, "", {
+  const response = NextResponse.json(
+    revoked
+      ? { ok: true }
+      : { error: "Session revocation is unavailable; try again." },
+    { status: revoked ? 200 : 503 },
+  );
+  response.cookies.set(cookieName, "", {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",

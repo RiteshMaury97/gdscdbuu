@@ -303,6 +303,7 @@ export default function MemberShell({
         "/admin/invitations",
         "/admin/documents",
         "/admin/offer-letters",
+        "/admin/sso",
       ].includes(item.href) ||
         isSuperadmin(activeUser.uid)) &&
       (!["/admin/tasks", "/admin/productivity"].includes(item.href) ||

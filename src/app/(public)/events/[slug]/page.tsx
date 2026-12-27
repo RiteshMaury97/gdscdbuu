@@ -9,7 +9,7 @@ import EventShareButton from "./EventShareButton";
 import RegisterButton from "./RegisterButton";
 import {
   getAdminFirestore,
-  SESSION_COOKIE,
+  activeSessionCookieName,
   verifySessionCookie,
 } from "@/lib/auth/server";
 import type { EventRecord } from "@/lib/events";
@@ -118,7 +118,7 @@ export default async function EventDetailPage({
   const endMs = event.endAt ? new Date(event.endAt).getTime() : startMs;
   const ended = endMs > 0 ? endMs < now : startMs > 0 ? startMs < now : false;
   const token = await verifySessionCookie(
-    (await cookies()).get(SESSION_COOKIE)?.value,
+    (await cookies()).get(activeSessionCookieName())?.value,
   );
   let registrationStatus = "";
   if (token) {
@@ -272,7 +272,10 @@ export default async function EventDetailPage({
                       className="mt-3 inline-block text-gblue hover:underline"
                     >
                       Get directions
-                      <ArrowUpRight aria-hidden="true" className="ml-1 inline size-4" />
+                      <ArrowUpRight
+                        aria-hidden="true"
+                        className="ml-1 inline size-4"
+                      />
                     </a>
                   )}
                 </div>

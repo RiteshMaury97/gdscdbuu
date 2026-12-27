@@ -5,7 +5,7 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import {
   verifySessionCookie,
-  SESSION_COOKIE,
+  activeSessionCookieName,
   getAdminFirestore,
 } from "@/lib/auth/server";
 import type {
@@ -125,9 +125,7 @@ export default async function VerifyPage({
     ? certId
     : "invalid-certificate-id";
   const db = getAdminFirestore();
-  const snapshot = await db
-    .doc(`platforms/gdg/certificates/${safeId}`)
-    .get();
+  const snapshot = await db.doc(`platforms/gdg/certificates/${safeId}`).get();
   if (!snapshot.exists)
     return (
       <main className="mx-auto max-w-2xl px-5 py-16">
@@ -197,7 +195,7 @@ export default async function VerifyPage({
     profile?.data()?.settings?.privacy?.certificatesViewableByLink !== false;
   const detailed = tokenValid && linkVisible && certificate.status === "valid";
   const ownerToken = await verifySessionCookie(
-    cookieStore.get(SESSION_COOKIE)?.value,
+    cookieStore.get(activeSessionCookieName())?.value,
   );
   const isOwner = Boolean(
     ownerToken && recipient.uid && ownerToken.uid === recipient.uid,
@@ -207,8 +205,9 @@ export default async function VerifyPage({
     (ownerToken.uid === "XvgBA2ImIDVf8444VvAhucvdFro1" ||
       ["admin", "lead"].includes(
         String(
-          (await db.doc(`platforms/gdg/userAccess/${ownerToken.uid}`).get()).data()
-            ?.organizations?.gdg?.role,
+          (
+            await db.doc(`platforms/gdg/userAccess/${ownerToken.uid}`).get()
+          ).data()?.organizations?.gdg?.role,
         ),
       )),
   );
@@ -342,9 +341,8 @@ export default async function VerifyPage({
           </p>
         )}
         <p className="mt-5 text-xs text-mute">
-          Verified on{" "}
-          {formatDate(new Date(), "UTC")}
-          . Issued by GDG on Campus DBUU.
+          Verified on {formatDate(new Date(), "UTC")}. Issued by GDG on Campus
+          DBUU.
         </p>
         <VerifyActions
           certId={certificate.certId}

@@ -12,6 +12,7 @@ import { getAuth } from "firebase-admin/auth";
 import { clientEnv, requiredServerEnv, serverEnv } from "@/lib/env";
 import { gdgPaths } from "@/lib/firestore-paths";
 import { getAdminFirestore } from "@/lib/auth/server";
+import { checkRateLimit } from "@/lib/rate-limit.server";
 import { sendMail, MailSendError } from "@/lib/mail/send";
 import {
   invitationCodeTemplate,
@@ -742,20 +743,11 @@ export async function applyInvitationRateLimit(
   max: number,
   windowMs: number,
 ) {
-  const id = hashKey(`${bucket}:${identity}`);
-  const ref = getAdminFirestore().doc(gdgPaths.invitationRateLimit(id));
-  return getAdminFirestore().runTransaction(async (tx) => {
-    const snap = await tx.get(ref);
-    const now = Date.now();
-    const start = Number(snap.data()?.windowStart ?? 0);
-    const count = start + windowMs > now ? Number(snap.data()?.count ?? 0) : 0;
-    if (count >= max) return false;
-    tx.set(ref, {
-      windowStart: count ? start : now,
-      count: count + 1,
-      updatedAt: FieldValue.serverTimestamp(),
-    });
-    return true;
+  return checkRateLimit({
+    prefix: "gdg:v1:invitation-rate-limit",
+    identifier: `${bucket}:${identity}`,
+    maximum: max,
+    windowMs,
   });
 }
 
@@ -790,5 +782,5 @@ export const firestoreInvitationStore: InvitationStoreAdapter = {
 };
 
 export type InvitationRateLimitAdapter = typeof applyInvitationRateLimit;
-export const firestoreInvitationRateLimiter: InvitationRateLimitAdapter =
+export const upstashInvitationRateLimiter: InvitationRateLimitAdapter =
   applyInvitationRateLimit;

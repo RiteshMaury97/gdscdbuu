@@ -7,6 +7,7 @@ import {
   CheckSquare,
   FileText,
   LayoutDashboard,
+  KeyRound,
   ListChecks,
   Mail,
   MailPlus,
@@ -118,6 +119,12 @@ export const memberNavigation: readonly MemberNavItem[] = [
     label: "Central activity",
     href: "/admin/activity",
     icon: Activity,
+    roles: ["admin"],
+  },
+  {
+    label: "Central sign-in",
+    href: "/admin/sso",
+    icon: KeyRound,
     roles: ["admin"],
   },
   {

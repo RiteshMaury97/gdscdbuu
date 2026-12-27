@@ -79,13 +79,6 @@ const plans: CollectionPlan[] = [
     ],
   },
   {
-    destination: platformCollection("certificateVerifyLimits"),
-    sources: [
-      { path: "certificateVerifyLimits" },
-      { path: "organizations/gdg/security/rateLimits/certificateVerifyLimits" },
-    ],
-  },
-  {
     destination: platformCollection("certificates"),
     sources: [
       { path: "certificates" },
@@ -106,13 +99,6 @@ const plans: CollectionPlan[] = [
   {
     destination: platformCollection("mailQuota"),
     sources: [{ path: "mailQuota" }, { path: orgCollection("mailQuota") }],
-  },
-  {
-    destination: platformCollection("passwordResetRate"),
-    sources: [
-      { path: "passwordResetRate" },
-      { path: "organizations/gdg/security/rateLimits/passwordResetRate" },
-    ],
   },
   {
     destination: platformCollection("passwordResetTokens"),
