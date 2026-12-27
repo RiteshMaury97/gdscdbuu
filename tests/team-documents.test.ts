@@ -9,6 +9,12 @@ import {
   validateOfferTemplateContent,
   type OfferTemplateContent,
 } from "../src/lib/team-documents.ts";
+import {
+  canAccessTask,
+  canReviewTask,
+  isTaskTransitionAllowed,
+  isTodoOwner,
+} from "../src/lib/tasks.ts";
 
 const content: OfferTemplateContent = {
   letterTitle: "Offer for {{memberName}}",
@@ -160,4 +166,28 @@ test("only pending-consent members are gated away from protected member routes",
     }),
     false,
   );
+});
+
+test("task workflow rejects bypass transitions and member self approval", () => {
+  assert.equal(isTaskTransitionAllowed("assigned", "accepted"), true);
+  assert.equal(isTaskTransitionAllowed("accepted", "in-progress"), true);
+  assert.equal(isTaskTransitionAllowed("in-progress", "under-review"), true);
+  assert.equal(isTaskTransitionAllowed("under-review", "completed"), true);
+  assert.equal(isTaskTransitionAllowed("assigned", "completed"), false);
+  assert.equal(isTaskTransitionAllowed("under-review", "in-progress"), false);
+  assert.equal(canReviewTask({ isSuperadmin: true, isTeamLead: false, isAssigned: true, sameLeadScope: true, actorUid: "same", submitterUid: "same" }), false);
+  assert.equal(canReviewTask({ isSuperadmin: true, isTeamLead: false, isAssigned: false, sameLeadScope: true, actorUid: "reviewer", submitterUid: "member" }), true);
+});
+
+test("task visibility respects assignment and team lead scope", () => {
+  assert.equal(canAccessTask({ isSuperadmin: false, isTeamLead: false, isAssigned: true, sameLeadScope: false }), true);
+  assert.equal(canAccessTask({ isSuperadmin: false, isTeamLead: true, isAssigned: false, sameLeadScope: true }), true);
+  assert.equal(canAccessTask({ isSuperadmin: false, isTeamLead: true, isAssigned: false, sameLeadScope: false }), false);
+  assert.equal(canAccessTask({ isSuperadmin: true, isTeamLead: false, isAssigned: false, sameLeadScope: false }), true);
+});
+
+test("personal todo records require the owning Firebase UID", () => {
+  assert.equal(isTodoOwner("member-a", "member-a"), true);
+  assert.equal(isTodoOwner("member-a", "member-b"), false);
+  assert.equal(isTodoOwner("", "member-a"), false);
 });

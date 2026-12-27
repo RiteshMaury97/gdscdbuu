@@ -206,6 +206,13 @@ service cloud.firestore {
       match /legalDocumentVersions/{id} { allow read, write: if false; }
       match /documentAcceptances/{id} { allow read, write: if false; }
       match /documentCounters/{id} { allow read, write: if false; }
+      // Task and personal todo records are accessed through server actions.
+      match /tasks/{id} { allow read, write: if false; }
+      match /taskAssignments/{id} { allow read, write: if false; }
+      match /taskSubmissions/{id} { allow read, write: if false; }
+      match /taskComments/{id} { allow read, write: if false; }
+      match /taskActivity/{id} { allow read, write: if false; }
+      match /personalTodos/{id} { allow read, write: if false; }
       match /counters/{id} { allow read, write: if platformId == 'gdg' && gdgStaff() && id == 'certificates'; }
 
       match /certificateVerifyLimits/{id} { allow read, write: if false; }

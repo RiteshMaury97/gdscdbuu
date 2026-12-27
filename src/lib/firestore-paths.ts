@@ -64,6 +64,12 @@ export const gdgPaths = {
   documentAcceptances: () =>
     platformCollectionPath("gdg", "documentAcceptances"),
   documentCounters: () => platformCollectionPath("gdg", "documentCounters"),
+  tasks: () => platformCollectionPath("gdg", "tasks"),
+  taskAssignments: () => platformCollectionPath("gdg", "taskAssignments"),
+  taskSubmissions: () => platformCollectionPath("gdg", "taskSubmissions"),
+  taskComments: () => platformCollectionPath("gdg", "taskComments"),
+  taskActivity: () => platformCollectionPath("gdg", "taskActivity"),
+  personalTodos: () => platformCollectionPath("gdg", "personalTodos"),
   invitationRateLimit: (id: string) =>
     platformDocumentPath("gdg", "invitationRateLimits", id),
 };

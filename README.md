@@ -21,6 +21,7 @@ newsletter operations, and certificates.
 - [Team directory and member administration](#team-directory-and-member-administration)
 - [Certificates](#certificates)
 - [Offer letters and required documents](#offer-letters-and-required-documents)
+- [Team tasks and personal todos](#team-tasks-and-personal-todos)
 - [Newsletter and email](#newsletter-and-email)
 - [Profiles, settings, and appearance](#profiles-settings-and-appearance)
 - [Media uploads](#media-uploads)
@@ -122,6 +123,10 @@ must be completed before a newly invited member receives normal member access.
 | `/team/offer-letter`        | Personal offer letter history and PDF download        |
 | `/team/privacy-policy`      | Current published team privacy document               |
 | `/team/terms-and-conditions`| Current published team terms                           |
+| `/team/tasks`              | Official tasks assigned to you                        |
+| `/team/tasks/[taskId]`     | Assignment workflow, discussion, and submissions      |
+| `/team/todo`               | Private personal todo list                            |
+| `/team/productivity`       | Personal task and todo status overview                |
 
 ### Staff pages
 
@@ -143,6 +148,8 @@ navigation link is not an authorization control.
 | `/admin/invitations`                 | Invite eligible public team members and manage links | Configured superadmin |
 | `/admin/documents`                   | Manage legal versions and track member consent       | Configured superadmin |
 | `/admin/offer-letters`               | Manage templates and issue member offers             | Configured superadmin |
+| `/admin/tasks`                       | Create, assign, edit, and review team tasks            | Team lead or superadmin |
+| `/admin/productivity`                | Team task and workload overview                       | Team lead or superadmin |
 | `/admin/members`                     | Member directory and member administration           | Lead or admin         |
 | `/admin/members/[uid]`               | Member detail, status, role, and private notes       | Lead or admin         |
 | `/admin/members/team`                | Manage public team entries                           | Lead or admin         |
@@ -293,6 +300,8 @@ src/
 - `src/lib/env.ts` is the supported environment variable access point.
 - `src/lib/data.ts` contains shared copy and safe sample fallback data.
 - `src/lib/events.ts`, `team.ts`, and `settings.ts` define core feature models.
+- Next development output uses `.next-dev`; production builds use `.next` so
+  running the dev server does not lose its manifests during a production build.
 - Components should use `@/` imports and the semantic color tokens from
   `src/app/globals.css`.
 
@@ -467,6 +476,48 @@ Mail collections are accessed through staff-only server code. Public signup,
 confirmation, and unsubscribe routes do not grant clients direct access to
 subscriber or campaign documents.
 
+## Team tasks and personal todos
+
+Official team work lives in `tasks`, with a separate assignment record for each
+member. Team leads can manage members whose linked public team record shares the
+lead's team group. The configured superadmin can manage all GDG groups. Members
+can access only tasks for which they have an assignment. Sensitive reads and
+writes run through authenticated server actions and Firebase Admin SDK checks;
+Firestore rules deny direct client access to the task collections.
+
+The task flow is draft, assigned, accepted, in progress, under review, revision
+required, then completed after reviewer approval. A member cannot approve their
+own submission or mark it completed directly. Comments are append-only, and
+each resubmission creates a separate record so earlier submissions remain
+available with their reviewer feedback. Task creation can link a published
+event from the event picker.
+Assignment status and progress are separate per assignee, so a multi-member task
+can be in different states for different members.
+
+Personal todos are independent records in `personalTodos`. Their owner UID is
+checked again by every server action. They support categories, priority, due
+date, completion, search, and archive. They never create a team assignment.
+
+Task mail goes through the existing Gmail SMTP service after committed state
+changes. Delivery is best effort and does not roll back task changes. Targeted
+assignment, reassignment, deadline, priority, review, and cancellation activity
+also appears in the existing notification bell. Read state remains a local
+display preference. Task attachments are not included because the approved
+ImageKit upload flow currently supports profile and image media, not general
+task documents.
+
+Task list and productivity routes use 50-record cursor pages. A task can have up
+to 100 assignees. The admin candidate picker reads at most 500 linked team
+records; task detail loads at most 101 assignments, 200 comments, and 50
+submissions per assignment. Member status summaries query up to 200 assignments
+and 100 todos. Larger deployments should move those detail and dashboard views
+to additional cursor pages and Firestore aggregation queries.
+
+The Phase 4 rules probe is `npm run test:phase4-rules`, using a local demo
+Firestore emulator and no production project. Firebase CLI requires Java on
+`PATH`; emulator and external Gmail tests are not claimed as passed unless the
+probe and a configured test mailbox are actually available.
+
 ## Profiles, settings, and appearance
 
 Member settings live at `platforms/gdg/users/{uid}.settings` and use the typed
@@ -523,6 +574,12 @@ organization's records separate from other platform data.
 | `platforms/gdg/legalDocumentVersions/{versionId}`       | Immutable policy content versions                           |
 | `platforms/gdg/documentAcceptances/{acceptanceId}`      | Immutable legal document acceptance evidence                |
 | `platforms/gdg/documentCounters/{counterId}`            | Transactional annual offer number allocation                |
+| `platforms/gdg/tasks/{taskId}`                           | Official task metadata and current assignee list            |
+| `platforms/gdg/taskAssignments/{assignmentId}`           | Per-member task status and progress                         |
+| `platforms/gdg/taskSubmissions/{submissionId}`            | Submission and revision history                             |
+| `platforms/gdg/taskComments/{commentId}`                  | Task comments and clarification requests                    |
+| `platforms/gdg/taskActivity/{activityId}`                 | Task-specific activity trail                                |
+| `platforms/gdg/personalTodos/{todoId}`                    | Member-owned private todo records                           |
 | `platforms/gdg/certificates/{certId}`                  | Issued certificates, immutable snapshots, status, and token |
 | `platforms/gdg/certificates/{certId}/scans/{scanId}`   | Private certificate verification scan metadata              |
 | `platforms/gdg/subscribers/{id}`                       | Newsletter subscriber records                               |

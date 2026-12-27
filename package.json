@@ -8,6 +8,7 @@
     "start": "next start",
     "test": "node --experimental-strip-types tests/invitation-policy.test.ts && node --experimental-strip-types tests/team-documents.test.ts",
     "test:phase3-rules": "firebase emulators:exec --only firestore --project demo-gdgdbuu-phase3 --config firebase.phase3-test.json \"node scripts/phase3-firestore-rules-check.mjs\"",
+    "test:phase4-rules": "firebase emulators:exec --only firestore --project demo-gdgdbuu-phase4 --config firebase.phase4-test.json \"node scripts/phase4-firestore-rules-check.mjs\"",
     "lint": "eslint .",
     "migrate:firestore-platforms": "node --env-file=.env.local --import tsx scripts/migrate-firestore-platforms.ts",
     "migrate:storage-to-imagekit": "node --env-file=.env.local --import tsx scripts/migrate-storage-to-imagekit.ts"

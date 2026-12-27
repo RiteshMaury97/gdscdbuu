@@ -10,6 +10,7 @@ export type CentralActivityValue = {
   description: string;
   targetType?: string;
   targetId?: string;
+  targetMemberUid?: string;
   correlationId?: string;
   success: boolean;
 };
@@ -31,6 +32,9 @@ export function buildCentralActivityRecord(
     description: input.description,
     ...(input.targetType ? { targetType: input.targetType } : {}),
     ...(input.targetId ? { targetId: input.targetId } : {}),
+    ...(input.targetMemberUid
+      ? { targetMemberUid: input.targetMemberUid }
+      : {}),
     correlationId: input.correlationId ?? fallbackCorrelationId,
     success: input.success,
     createdAt,

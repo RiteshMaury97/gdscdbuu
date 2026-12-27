@@ -200,6 +200,23 @@ export function documentPublishedTemplate(
     text: `Hi ${name || "there"}, a new required version of ${title} needs your review: ${url}`,
   };
 }
+
+export function taskNotificationTemplate(
+  name: string,
+  title: string,
+  message: string,
+  url: string,
+) {
+  const safeName = escapeHtml(name || "there");
+  const safeTitle = escapeHtml(title);
+  const safeMessage = escapeHtml(message);
+  const safeUrl = escapeHtml(url);
+  const content = `<h1 style="font-size:24px;line-height:1.25">Team task update</h1><p>Hi ${safeName},</p><p><strong>${safeTitle}</strong></p><p>${safeMessage}</p><p style="margin:24px 0"><a href="${safeUrl}" style="background:${palette.blue};color:#fff;text-decoration:none;padding:12px 22px;border-radius:24px;display:inline-block">Open task</a></p>`;
+  return {
+    html: `<!doctype html><html><body style="margin:0;background:#f8f9fa;font-family:Arial,sans-serif;color:${palette.ink}"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f8f9fa;padding:24px 12px"><tr><td align="center"><table role="presentation" width="600" cellspacing="0" cellpadding="0" style="max-width:600px;width:100%;background:#fff;border:1px solid #dadce0;border-radius:16px"><tr><td style="height:5px;background:${palette.blue}"></td></tr><tr><td style="padding:30px 32px 10px;font-size:14px;font-weight:bold">GDG on Campus DBUU · Dev Bhoomi Uttarakhand University</td></tr><tr><td style="padding:12px 32px 32px;line-height:1.65;font-size:16px">${content}</td></tr></table></td></tr></table></body></html>`,
+    text: `Hi ${name || "there"},\n\n${title}: ${message}\n\nOpen task: ${url}`,
+  };
+}
 export function newsletterTemplate(
   subject: string,
   bodyHtml: string,

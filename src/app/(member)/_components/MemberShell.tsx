@@ -67,6 +67,60 @@ export default function MemberShell({
       /* local preference only */
     }
   }, [user.uid]);
+  useEffect(() => {
+    let cancelled = false;
+    void fetch("/api/tasks/notifications", { cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) return;
+        const payload = (await response.json()) as {
+          notifications?: Array<{
+            id?: unknown;
+            title?: unknown;
+            time?: unknown;
+            href?: unknown;
+          }>;
+        };
+        let readIds: string[] = [];
+        try {
+          const saved = localStorage.getItem(
+            `gdg-notifications-read-${user.uid}`,
+          );
+          const parsed: unknown = saved ? JSON.parse(saved) : [];
+          if (Array.isArray(parsed))
+            readIds = parsed.filter(
+              (value): value is string => typeof value === "string",
+            );
+        } catch {
+          /* Notification read state is a local display preference. */
+        }
+        const taskNotices = (payload.notifications ?? [])
+          .filter(
+            (item) =>
+              typeof item.id === "string" &&
+              typeof item.title === "string" &&
+              typeof item.href === "string",
+          )
+          .map((item) => ({
+            id: String(item.id),
+            title: String(item.title),
+            time: typeof item.time === "string" ? item.time : "Recently",
+            href: String(item.href),
+            read: readIds.includes(String(item.id)),
+          }));
+        if (cancelled) return;
+        setNotices((current) => {
+          const existing = new Set(taskNotices.map((item) => item.id));
+          return [
+            ...taskNotices,
+            ...current.filter((item) => !existing.has(item.id)),
+          ].slice(0, 12);
+        });
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [user.uid]);
   useEffect(
     () =>
       onIdTokenChanged(auth, async (firebaseUser) => {
@@ -125,10 +179,6 @@ export default function MemberShell({
       .then((snapshot) => {
         if (cancelled || !snapshot.exists()) return;
         const profile = snapshot.data();
-        if (profile.settings?.notifications?.certificateIssued === false) {
-          setNotices([]);
-          return;
-        }
         let readIds: string[] = [];
         try {
           const saved = localStorage.getItem(
@@ -142,36 +192,44 @@ export default function MemberShell({
         } catch {
           /* Notification read state is a local display preference. */
         }
-        const certificates = Array.isArray(profile.certificates)
-          ? profile.certificates
-          : [];
-        setNotices(
-          certificates
-            .filter((certificate): certificate is Record<string, unknown> =>
-              Boolean(certificate && typeof certificate === "object"),
-            )
-            .map((certificate, index) => {
-              const certId = String(
-                certificate.certId ?? `certificate-${index}`,
-              );
-              const title = String(certificate.title ?? "a certificate");
-              const date = String(certificate.date ?? "");
-              return {
-                id: certId,
-                title: `Certificate issued: ${title}`,
-                time: date ? `Issued ${date}` : "Recently issued",
-                href: certificate.certId
-                  ? `/my-certificates/${encodeURIComponent(certId)}`
-                  : "/my-certificates",
-                read: readIds.includes(certId),
-              };
-            })
-            .slice(-10)
-            .reverse(),
-        );
+        const certificates =
+          profile.settings?.notifications?.certificateIssued === false
+            ? []
+            : Array.isArray(profile.certificates)
+              ? profile.certificates
+              : [];
+        const certificateNotices = certificates
+          .filter((certificate): certificate is Record<string, unknown> =>
+            Boolean(certificate && typeof certificate === "object"),
+          )
+          .map((certificate, index) => {
+            const certId = String(certificate.certId ?? `certificate-${index}`);
+            const title = String(certificate.title ?? "a certificate");
+            const date = String(certificate.date ?? "");
+            return {
+              id: certId,
+              title: `Certificate issued: ${title}`,
+              time: date ? `Issued ${date}` : "Recently issued",
+              href: certificate.certId
+                ? `/my-certificates/${encodeURIComponent(certId)}`
+                : "/my-certificates",
+              read: readIds.includes(certId),
+            };
+          })
+          .slice(-10)
+          .reverse();
+        setNotices((current) => {
+          const certificateIds = new Set(
+            certificateNotices.map((item) => item.id),
+          );
+          return [
+            ...certificateNotices,
+            ...current.filter((item) => !certificateIds.has(item.id)),
+          ].slice(0, 12);
+        });
       })
       .catch(() => {
-        if (!cancelled) setNotices([]);
+        if (cancelled) return;
       });
     return () => {
       cancelled = true;
@@ -246,7 +304,10 @@ export default function MemberShell({
         "/admin/documents",
         "/admin/offer-letters",
       ].includes(item.href) ||
-        isSuperadmin(activeUser.uid)),
+        isSuperadmin(activeUser.uid)) &&
+      (!["/admin/tasks", "/admin/productivity"].includes(item.href) ||
+        isSuperadmin(activeUser.uid) ||
+        activeUser.role === "lead"),
   );
   const workspaceNavigation = visibleNavigation.filter(
     (item) => !item.href.startsWith("/admin/"),
