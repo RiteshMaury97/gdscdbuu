@@ -13,7 +13,6 @@ import {
   limit,
 } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
-import CertificateLinks from "@/components/CertificateLinks";
 import { createQrField } from "@/lib/certificates/types";
 import { renderCertificateQrPreview } from "@/lib/certificates/render";
 import { renderCertificate } from "@/lib/certificates/render";
@@ -31,8 +30,8 @@ export default function CertificateAdminPage() {
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState("");
   const [status, setStatus] = useState("");
-  const [scanFilter, setScanFilter] = useState<
-    "all" | "scanned" | "never" | "revoked"
+  const [certFilter, setCertFilter] = useState<
+    "all" | "valid" | "revoked" | "scanned" | "never"
   >("all");
   const [scanDetails, setScanDetails] = useState<{
     certId: string;
@@ -85,11 +84,19 @@ export default function CertificateAdminPage() {
       `${c.recipientName} ${c.event} ${c.date} ${c.certId}`
         .toLowerCase()
         .includes(filter.toLowerCase()) &&
-      (scanFilter === "all" ||
-        (scanFilter === "scanned" && Number(c.stats?.scans ?? 0) > 0) ||
-        (scanFilter === "never" && Number(c.stats?.scans ?? 0) === 0) ||
-        (scanFilter === "revoked" && c.status === "revoked")),
+      (certFilter === "all" ||
+        (certFilter === "valid" && c.status === "valid") ||
+        (certFilter === "revoked" && c.status === "revoked") ||
+        (certFilter === "scanned" && Number(c.stats?.scans ?? 0) > 0) ||
+        (certFilter === "never" && Number(c.stats?.scans ?? 0) === 0)),
   );
+  const filterCounts = {
+    all: certs.length,
+    valid: certs.filter((cert) => cert.status === "valid").length,
+    revoked: certs.filter((cert) => cert.status === "revoked").length,
+    scanned: certs.filter((cert) => Number(cert.stats?.scans ?? 0) > 0).length,
+    never: certs.filter((cert) => Number(cert.stats?.scans ?? 0) === 0).length,
+  };
   async function revoke(c: IssuedCertificate) {
     if (!confirm(`Revoke ${c.certId}?`)) return;
     try {
@@ -263,38 +270,39 @@ export default function CertificateAdminPage() {
   }
   return (
     <AdminGate>
-      <div className="w-full px-1 py-6 sm:px-2 lg:py-8">
+      <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-7">
+        <div aria-hidden="true" className="grid h-1.5 grid-cols-4 overflow-hidden rounded-full"><span className="bg-gblue" /><span className="bg-gred" /><span className="bg-gyellow" /><span className="bg-ggreen" /></div>
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-sm font-medium text-gblue">GDG on Campus DBUU</p>
-            <h1 className="mt-1 text-3xl font-semibold">Certificate studio</h1>
-            <p className="mt-2 text-mute">
+            <p className="text-xs font-semibold uppercase tracking-[.16em] text-gblue">GDG on Campus DBUU</p>
+            <h1 className="mt-1 text-3xl font-bold tracking-tight text-ink sm:text-4xl">Certificate studio</h1>
+            <p className="mt-2 text-sm text-mute">
               Design templates, issue certificates and check their status.
             </p>
           </div>
           <div className="flex gap-2">
             <Link
               href="/admin/certificates/issue"
-              className="rounded-full border border-border px-4 py-2 text-sm"
+              className="rounded-full border border-line px-4 py-2.5 text-sm font-semibold text-ink hover:bg-wash"
             >
               Issue certificates
             </Link>
             <Link
               href="/admin/certificates/templates/new"
-              className="rounded-full bg-gblue px-4 py-2 text-sm font-medium text-on-blue"
+              className="rounded-full bg-gblue px-4 py-2.5 text-sm font-semibold text-on-blue"
             >
               New template
             </Link>
           </div>
         </header>
         {status && (
-          <p role="status" className="mt-4 text-sm text-gblue">
+          <p role="status" className="mt-4 rounded-xl bg-gblue/10 px-4 py-3 text-sm text-ink">
             {status}
           </p>
         )}
-        <section className="mt-8">
+        <section className="rounded-2xl border border-gblue/25 bg-gblue/5 p-4 sm:p-6">
           <div className="flex items-center justify-between">
-            <h2 className="text-xl font-semibold">Templates</h2>
+            <h2 className="text-xl font-bold text-ink">Templates</h2>
             <span className="text-sm text-mute">{templates.length} saved</span>
           </div>
           {loading ? (
@@ -306,7 +314,7 @@ export default function CertificateAdminPage() {
               {templates.map((t) => (
                 <article
                   key={t.id}
-                  className="overflow-hidden rounded-2xl border border-border bg-card"
+                  className="overflow-hidden rounded-2xl border border-line bg-card"
                 >
                   <ImageKitImage
                     unoptimized
@@ -339,7 +347,7 @@ export default function CertificateAdminPage() {
               ))}
             </div>
           ) : (
-            <div className="mt-3 rounded-2xl border border-dashed border-border p-8 text-center">
+            <div className="mt-3 rounded-2xl border border-dashed border-line p-8 text-center">
               <p className="text-mute">
                 Start with a blank certificate background.
               </p>
@@ -352,132 +360,61 @@ export default function CertificateAdminPage() {
             </div>
           )}
         </section>
-        <section className="mt-10">
+        <section className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-xl font-semibold">Issued certificates</h2>
-            <button
-              onClick={exportCsv}
-              className="rounded-full border border-border px-4 py-2 text-sm"
-            >
+            <div>
+              <h2 className="text-xl font-bold text-ink">Issued certificates</h2>
+              <p className="mt-1 text-sm text-mute">Review status, verification activity and certificate actions.</p>
+            </div>
+            <button onClick={exportCsv} className="rounded-full border border-line px-4 py-2.5 text-sm font-semibold text-ink hover:bg-wash">
               Export CSV
             </button>
           </div>
-          <label className="mt-3 block max-w-md text-sm">
+          <label className="block max-w-xl text-sm font-medium text-ink">
             Search by name, event, date or ID
-            <input
-              value={filter}
-              onChange={(e) => setFilter(e.target.value)}
-              className="mt-1 block w-full rounded-xl border border-border px-3 py-2"
-            />
+            <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Search certificates" className="mt-1.5 block w-full rounded-xl border border-line bg-card px-3.5 py-2.5 text-ink outline-none placeholder:text-mute focus-visible:ring-2 focus-visible:ring-gblue" />
           </label>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {(["all", "scanned", "never", "revoked"] as const).map((value) => (
-              <button
-                type="button"
-                key={value}
-                aria-pressed={scanFilter === value}
-                onClick={() => setScanFilter(value)}
-                className={`rounded-full border px-3 py-1 text-xs ${scanFilter === value ? "border-gblue text-gblue" : "border-border text-mute"}`}
-              >
-                {value === "all"
-                  ? "All"
-                  : value === "never"
-                    ? "Never scanned"
-                    : value === "scanned"
-                      ? "Scanned"
-                      : "Revoked"}
+          <div className="flex flex-wrap gap-2">
+            {(["all", "valid", "revoked", "scanned", "never"] as const).map((value) => (
+              <button type="button" key={value} aria-pressed={certFilter === value} onClick={() => setCertFilter(value)} className={`rounded-full border px-3.5 py-2 text-sm font-medium transition-colors ${certFilter === value ? "border-gblue bg-gblue/10 text-gblue" : "border-line bg-card text-mute hover:bg-wash"}`}>
+                {value === "all" ? "All (" + filterCounts.all + ")" : value === "valid" ? "Valid (" + filterCounts.valid + ")" : value === "revoked" ? "Revoked (" + filterCounts.revoked + ")" : value === "scanned" ? "Scanned (" + filterCounts.scanned + ")" : "Never scanned (" + filterCounts.never + ")"}
               </button>
             ))}
           </div>
-          <div className="mt-4 overflow-x-auto rounded-2xl border border-border">
-            <table className="w-full min-w-[760px] text-left text-sm">
-              <thead className="bg-wash">
-                <tr>
-                  {[
-                    "Certificate ID",
-                    "Recipient",
-                    "Event",
-                    "Date",
-                    "Status",
-                    "Scans / last verified",
-                    "Actions",
-                  ].map((x) => (
-                    <th key={x} className="px-4 py-3 font-medium">
-                      {x}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {shown.map((c) => (
-                  <tr key={c.certId} className="border-t border-border">
-                    <td className="px-4 py-3 font-mono text-xs">{c.certId}</td>
-                    <td className="px-4 py-3">{c.recipientName}</td>
-                    <td className="px-4 py-3">{c.event}</td>
-                    <td className="px-4 py-3">{c.date}</td>
-                    <td className="px-4 py-3">
-                      <span
-                        className={
-                          c.status === "valid" ? "text-ggreen" : "text-gred"
-                        }
-                      >
-                        {c.status}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-xs text-mute">
-                      {Number(c.stats?.scans ?? 0)} ·{" "}
-                      {c.stats?.lastScannedAt &&
-                      typeof c.stats.lastScannedAt === "object" &&
-                      "toDate" in c.stats.lastScannedAt &&
-                      typeof c.stats.lastScannedAt.toDate === "function"
-                        ? formatDate(c.stats.lastScannedAt.toDate())
-                        : "Never"}
-                    </td>
-                    <td className="space-x-3 px-4 py-3">
-                      <CertificateLinks compact certId={c.certId} />
-                      <button
-                        onClick={() => void viewScans(c)}
-                        className="text-gblue"
-                      >
-                        Scans
-                      </button>
-                      {c.status === "valid" && (
-                        <button
-                          onClick={() => void regenerateToken(c)}
-                          className="text-gblue"
-                        >
-                          Regenerate QR
-                        </button>
-                      )}
-                      {c.status === "valid" && (
-                        <button
-                          onClick={() => void reissue(c)}
-                          className="text-gblue"
-                        >
-                          Reissue
-                        </button>
-                      )}
-                      {c.status === "valid" && (
-                        <button
-                          onClick={() => void revoke(c)}
-                          className="text-gred"
-                        >
-                          Revoke
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {!loading && !shown.length && (
-              <p className="p-6 text-center text-sm text-mute">
-                No certificates match this search.
-              </p>
-            )}
+          <div className="grid gap-3">
+            {shown.map((c) => (
+              <article key={c.certId} className="rounded-2xl border border-line bg-card p-4 sm:p-5">
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <h3 className="text-base font-bold text-ink">{c.recipientName}</h3>
+                      <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${c.status === "valid" ? "bg-ggreen/10 text-ggreen" : "bg-gred/10 text-gred"}`}>{c.status === "valid" ? "Valid" : "Revoked"}</span>
+                    </div>
+                    <p className="mt-1 break-all text-sm text-mute">{c.recipientEmail || "Email not recorded"}</p>
+                    <p className="mt-2 text-sm font-medium text-ink">{c.event}</p>
+                    <p className="mt-1 font-mono text-xs text-mute">{c.certId}</p>
+                  </div>
+                  <div className="text-left text-sm text-mute sm:text-right">
+                    <p>{c.date || "Date not recorded"}</p>
+                    <p className="mt-1">{Number(c.stats?.scans ?? 0)} verifications</p>
+                    <p className="mt-1">Last verified: {c.stats?.lastScannedAt && typeof c.stats.lastScannedAt === "object" && "toDate" in c.stats.lastScannedAt && typeof c.stats.lastScannedAt.toDate === "function" ? formatDate(c.stats.lastScannedAt.toDate()) : "Never"}</p>
+                  </div>
+                </div>
+                <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-4">
+                  <Link href={`/certificates/${encodeURIComponent(c.certId)}`} className="rounded-full border border-line px-3.5 py-2 text-sm font-semibold text-ink hover:bg-wash">View certificate</Link>
+                  <Link href={`/verify/${encodeURIComponent(c.certId)}`} target="_blank" rel="noreferrer" className="rounded-full border border-line px-3.5 py-2 text-sm font-semibold text-ink hover:bg-wash">Open verification</Link>
+                  <button type="button" onClick={() => void viewScans(c)} className="rounded-full border border-line px-3.5 py-2 text-sm font-semibold text-ink hover:bg-wash">Scan history</button>
+                  {c.status === "valid" && <button type="button" onClick={() => void regenerateToken(c)} className="rounded-full border border-line px-3.5 py-2 text-sm font-semibold text-ink hover:bg-wash">Regenerate QR</button>}
+                  {c.status === "valid" && <button type="button" onClick={() => void reissue(c)} className="rounded-full border border-line px-3.5 py-2 text-sm font-semibold text-ink hover:bg-wash">Reissue</button>}
+                  {c.status === "valid" && <button type="button" onClick={() => void revoke(c)} className="rounded-full border border-gred/50 px-3.5 py-2 text-sm font-semibold text-gred hover:bg-gred/10">Revoke</button>}
+                </div>
+              </article>
+            ))}
+            {!loading && !shown.length && <p className="rounded-2xl border border-dashed border-line p-8 text-center text-sm text-mute">No certificates match this search.</p>}
+            {loading && <p role="status" className="rounded-2xl border border-line p-8 text-center text-sm text-mute">Loading certificates</p>}
           </div>
           {scanDetails && (
-            <section className="mt-4 rounded-2xl border border-border bg-card p-4">
+            <section className="mt-4 rounded-2xl border border-line bg-card p-4">
               <div className="flex items-center justify-between">
                 <h3 className="font-semibold">
                   Scan history · {scanDetails.certId}
@@ -503,7 +440,7 @@ export default function CertificateAdminPage() {
                     </thead>
                     <tbody>
                       {scanDetails.rows.map((row) => (
-                        <tr key={row.id} className="border-t border-border">
+                        <tr key={row.id} className="border-t border-line">
                           <td className="p-2">
                             {formatDateTime(row.at?.toDate?.() ?? null)}
                           </td>
@@ -522,7 +459,7 @@ export default function CertificateAdminPage() {
             </section>
           )}
         </section>
-      </div>
+      </main>
     </AdminGate>
   );
 }
