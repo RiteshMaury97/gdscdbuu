@@ -9,6 +9,7 @@ import {
 import { getAuth } from "firebase-admin/auth";
 import { getAdminFirestore } from "@/lib/auth/server";
 import { clientEnv } from "@/lib/env";
+import { legalHtmlText, sanitizeLegalHtml } from "@/lib/legal-document-html";
 import { gdgPaths } from "@/lib/firestore-paths";
 import { recordCentralActivity } from "@/lib/identity.server";
 import { sendMail } from "@/lib/mail/send";
@@ -686,8 +687,9 @@ function validateLegalSections(sectionsInput: unknown): DocumentSection[] {
       throw new Error("Policy section is invalid.");
     const record = section as Record<string, unknown>;
     const title = text(record.title, 120, `Section ${index + 1} title`);
-    const body = text(record.body, 12000, `Section ${index + 1} text`);
-    if (!title || !body)
+    const bodyInput = text(record.body, 12000, `Section ${index + 1} text`);
+    const body = sanitizeLegalHtml(bodyInput);
+    if (!title || !legalHtmlText(body))
       throw new Error("Every policy section needs a title and content.");
     return { title, body };
   });

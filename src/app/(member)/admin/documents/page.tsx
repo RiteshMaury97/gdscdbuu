@@ -25,7 +25,7 @@ export default async function AdminDocumentsPage({
     getDocumentTrackingData(cursor),
   ]);
   return (
-    <main className="mx-auto max-w-7xl space-y-7 px-4 py-8 sm:px-7">
+    <main className="w-full max-w-none space-y-7 px-4 py-8 sm:px-7 2xl:px-10">
       <header>
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gblue">
           Administration

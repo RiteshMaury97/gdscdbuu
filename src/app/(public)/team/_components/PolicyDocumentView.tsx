@@ -1,4 +1,5 @@
 import DocumentAcceptanceForm from "@/components/DocumentAcceptanceForm";
+import { sanitizeLegalHtml } from "@/lib/legal-document-html";
 import type { PublishedLegalDocument } from "@/lib/team-documents";
 
 export default function PolicyDocumentView({
@@ -36,9 +37,12 @@ export default function PolicyDocumentView({
         {document.sections.map((section, index) => (
           <section key={`${index}-${section.title}`} className="space-y-2">
             <h2 className="text-lg font-semibold text-ink">{section.title}</h2>
-            <p className="whitespace-pre-wrap text-sm leading-7 text-mute">
-              {section.body}
-            </p>
+            <div
+              className="legal-document-content text-sm leading-7 text-mute"
+              dangerouslySetInnerHTML={{
+                __html: sanitizeLegalHtml(section.body),
+              }}
+            />
           </section>
         ))}
       </div>

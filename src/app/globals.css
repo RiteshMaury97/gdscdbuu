@@ -92,6 +92,53 @@
   --font-sans: Outfit, "Segoe UI", Arial, sans-serif;
 }
 
+.legal-document-content p,
+.legal-document-content div {
+  margin-block: 0.5rem;
+}
+.legal-document-content h2,
+.legal-document-content h3,
+.legal-document-content h4 {
+  margin-block: 1rem 0.5rem;
+  color: var(--ink);
+  font-weight: 650;
+}
+.legal-document-content h2 {
+  font-size: 1.25rem;
+}
+.legal-document-content h3 {
+  font-size: 1.125rem;
+}
+.legal-document-content h4 {
+  font-size: 1rem;
+}
+.legal-document-content ul,
+.legal-document-content ol {
+  margin-block: 0.5rem;
+  padding-left: 1.5rem;
+}
+.legal-document-content ul {
+  list-style: disc;
+}
+.legal-document-content ol {
+  list-style: decimal;
+}
+.legal-document-content blockquote {
+  margin-block: 0.75rem;
+  border-left: 3px solid var(--gblue);
+  padding-left: 1rem;
+  color: var(--mute);
+}
+.legal-document-content a {
+  color: var(--gblue);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+.legal-document-content hr {
+  margin-block: 1rem;
+  border-color: var(--line);
+}
+
 html {
   background: var(--paper);
 }
