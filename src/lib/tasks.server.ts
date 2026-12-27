@@ -1497,6 +1497,12 @@ export async function getTeamTaskAnalytics(
         getTeamEntry(db, assignment.uid),
       ]);
       return {
+        taskId: assignment.taskId,
+        title:
+          tasks.find((task) => task.id === assignment.taskId)?.title ??
+          "Untitled task",
+        dueDate:
+          tasks.find((task) => task.id === assignment.taskId)?.dueDate ?? "",
         uid: assignment.uid,
         name: String(
           profile.data()?.displayName ?? team?.data().name ?? "Member",
