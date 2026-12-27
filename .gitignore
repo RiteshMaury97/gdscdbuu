@@ -7,3 +7,4 @@ node_modules
 AGENTS.md
 reports/firestore-migration-*.json
 reports/firestore-platform-migration-*.json
+.next-dev
