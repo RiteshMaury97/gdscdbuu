@@ -173,7 +173,10 @@ service cloud.firestore {
       match /mailSettings/{id} { allow read, write: if platformId == 'gdg' && gdgStaff(); }
       match /newsletterRateLimits/{id} { allow read, write: if false; }
       match /teamMembers/{id} {
-        allow read: if platformId == 'gdg' && (resource.data.visible == true || gdgStaff());
+        // Public team pages use a server allowlist projection. Deny direct
+        // client reads so private management fields (such as email and UID)
+        // cannot be recovered from visible team documents.
+        allow read: if platformId == 'gdg' && gdgStaff();
         allow create, update, delete: if platformId == 'gdg' && gdgStaff();
       }
       match /teamSlugIndex/{id} { allow read, write: if platformId == 'gdg' && gdgStaff(); }

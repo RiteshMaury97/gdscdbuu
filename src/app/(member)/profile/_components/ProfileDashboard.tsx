@@ -30,6 +30,7 @@ import {
 } from "@/lib/profile";
 import FileDropzone from "@/components/FileDropzone";
 import type { StoredImage } from "@/lib/imagekit/types";
+import { profileCompletion } from "@/lib/profile-visibility";
 
 type EventInfo = { id: string; title: string; date: string; tag: string };
 type Errors = Partial<Record<keyof EditableProfile, string>>;
@@ -37,8 +38,16 @@ type Errors = Partial<Record<keyof EditableProfile, string>>;
 function editable(profile: UserProfile): EditableProfile {
   return {
     bio: profile.bio,
+    headline: profile.headline,
     skills: profile.skills,
+    expertise: profile.expertise,
+    projects: profile.projects,
+    achievements: profile.achievements,
+    education: profile.education,
     linkedin: profile.linkedin,
+    github: profile.github,
+    portfolio: profile.portfolio,
+    professionalVisibility: profile.professionalVisibility,
   };
 }
 
@@ -46,6 +55,8 @@ function validate(profile: EditableProfile): Errors {
   const errors: Errors = {};
   if (profile.bio.length > 200)
     errors.bio = "Keep your bio under 200 characters.";
+  if (profile.headline.length > 120)
+    errors.headline = "Keep your headline under 120 characters.";
   if (
     profile.skills.length > 10 ||
     profile.skills.some((skill) => skill.length > 40)
@@ -63,6 +74,26 @@ function validate(profile: EditableProfile): Errors {
     } catch {
       errors.linkedin =
         "Enter a LinkedIn URL beginning with https://www.linkedin.com/.";
+    }
+  }
+  if (profile.expertise.length > 8 || profile.expertise.some((item) => item.length > 40))
+    errors.expertise = "Use up to 8 expertise areas, with 40 characters or fewer each.";
+  if (profile.projects.length > 5 || profile.projects.some((item) => item.length > 160))
+    errors.projects = "Use up to 5 projects, with 160 characters or fewer each.";
+  if (profile.achievements.length > 5 || profile.achievements.some((item) => item.length > 160))
+    errors.achievements = "Use up to 5 achievements, with 160 characters or fewer each.";
+  if (profile.education.length > 160)
+    errors.education = "Keep education details under 160 characters.";
+  for (const [key, value, host] of [
+    ["github", profile.github, "github.com"],
+    ["portfolio", profile.portfolio, ""],
+  ] as const) {
+    if (!value) continue;
+    try {
+      const url = new URL(value);
+      if (url.protocol !== "https:" || (host && ![host, `www.${host}`].includes(url.hostname))) throw new Error();
+    } catch {
+      errors[key] = `Enter a valid https:// ${key === "github" ? "GitHub" : "portfolio"} URL.`;
     }
   }
   return errors;
@@ -135,6 +166,7 @@ export default function ProfileDashboard({
   const [errors, setErrors] = useState<Errors>({});
   const [message, setMessage] = useState("");
   const [shareMessage, setShareMessage] = useState("");
+  const [publicProfileUrl, setPublicProfileUrl] = useState<string | null>(null);
   const [error, setError] = useState("");
 
   const loadProfile = useCallback(async (currentUser: User) => {
@@ -142,6 +174,9 @@ export default function ProfileDashboard({
       const result = await getUserProfile(currentUser);
       setProfile(result);
       setPhoto(result.photo ?? null);
+      const previewResponse = await fetch("/api/profile/update", { credentials: "same-origin" });
+      const previewResult = (await previewResponse.json().catch(() => ({}))) as { profileUrl?: string | null };
+      setPublicProfileUrl(previewResponse.ok ? previewResult.profileUrl ?? null : null);
       setError("");
       if (result.eventsAttended.length) {
         const eventResults = await Promise.all(
@@ -302,7 +337,7 @@ export default function ProfileDashboard({
   }
 
   async function shareProfile() {
-    const url = `${window.location.origin}/profile`;
+    const url = `${window.location.origin}${publicProfileUrl ?? "/team"}`;
     try {
       if (navigator.share) {
         await navigator.share({
@@ -418,24 +453,13 @@ export default function ProfileDashboard({
       ? "Member"
       : profile.role[0].toUpperCase() + profile.role.slice(1);
   const checklist = [
-    { label: "Sign in with Google", done: true },
-    {
-      label: "Add enrollment number",
-      done: Boolean(profile.enrollmentNo.trim()),
-    },
-    {
-      label: "Choose course and branch",
-      done: Boolean(profile.course.trim() && profile.branch.trim()),
-    },
-    {
-      label: "Add your study year",
-      done: profile.year >= 1 && profile.year <= 4,
-    },
+    { label: "Add a profile photo", done: Boolean(profile.photo) },
+    { label: "Add a professional headline", done: Boolean(profile.headline.trim()) },
     { label: "Write a short bio", done: Boolean(profile.bio.trim()) },
+    { label: "Add skills or expertise", done: Boolean(profile.skills.length || profile.expertise.length) },
+    { label: "Add a professional link", done: Boolean(profile.linkedin || profile.github || profile.portfolio) },
   ];
-  const completion = Math.round(
-    (checklist.filter((item) => item.done).length / checklist.length) * 100,
-  );
+  const completion = profileCompletion({ ...profile, photo: profile.photo ?? profile.photoURL });
   const memberSince = dateLabel(profile.createdAt);
 
   return (
@@ -458,6 +482,8 @@ export default function ProfileDashboard({
       )}
 
       {!editing && (
+        <>
+        <div className="mb-4 flex justify-end"><Link href={publicProfileUrl ?? "/team"} className="rounded-full border border-line px-4 py-2 text-sm font-medium hover:bg-wash">{publicProfileUrl ? "Preview public profile" : "View public team directory"}</Link></div>
         <ProfileOverview
           profile={profile}
           roleLabel={roleLabel}
@@ -473,6 +499,7 @@ export default function ProfileDashboard({
           onLogout={() => void logout()}
           onDelete={() => void removeAccount()}
         />
+        </>
       )}
       {editing && draft && (
         <form
@@ -483,11 +510,11 @@ export default function ProfileDashboard({
             <div>
               <h2 className="text-xl font-semibold">Edit your profile</h2>
               <p className="mt-1 text-sm text-mute">
-                You can edit your photo, bio, skills, and LinkedIn profile.
+                Add professional details and choose which sections appear on your public team profile.
               </p>
             </div>
             <span className="text-sm text-mute">
-              Account and academic details are managed by the GDG team.
+              Official role and department remain managed by the GDG team.
             </span>
           </div>
 
@@ -503,13 +530,17 @@ export default function ProfileDashboard({
               />
             </label>
             <Field
-              label="LinkedIn"
+              label="LinkedIn profile link"
               name="linkedin"
               value={draft.linkedin}
               error={errors.linkedin}
               placeholder="https://www.linkedin.com/in/…"
               onChange={(value) => update("linkedin", value)}
             />
+            <p className="text-sm text-mute">LinkedIn status: {draft.linkedin ? "Profile link added" : "Not added"}. This does not indicate an official LinkedIn connection.</p>
+            <Field label="Professional headline" name="headline" value={draft.headline} error={errors.headline} placeholder="e.g. Frontend developer and community builder" maxLength={120} onChange={(value) => update("headline", value)} />
+            <Field label="GitHub profile" name="github" value={draft.github} error={errors.github} placeholder="https://github.com/username" onChange={(value) => update("github", value)} />
+            <Field label="Portfolio or website" name="portfolio" value={draft.portfolio} error={errors.portfolio} placeholder="https://example.com" onChange={(value) => update("portfolio", value)} />
           </div>
           <label className="mt-5 block space-y-1.5">
             <span className="text-sm font-medium">Short bio</span>
@@ -525,6 +556,32 @@ export default function ProfileDashboard({
               <span className="ml-auto">{draft.bio.length}/200</span>
             </span>
           </label>
+
+          <label className="mt-5 block space-y-1.5">
+            <span className="text-sm font-medium">Areas of expertise</span>
+            <textarea rows={2} value={draft.expertise.join("\n")} onChange={(event) => update("expertise", event.target.value.split("\n"))} className="w-full rounded-xl border border-ink/15 bg-card px-3.5 py-2.5 outline-none focus:border-gblue" placeholder="One area per line" />
+            <span className="text-xs text-mute">Up to 8 areas, one per line.</span>
+            {errors.expertise && <span className="block text-sm text-gred">{errors.expertise}</span>}
+          </label>
+          <div className="mt-5 grid gap-4 sm:grid-cols-2">
+            {(["projects", "achievements"] as const).map((key) => (
+              <label key={key} className="block space-y-1.5">
+                <span className="text-sm font-medium">{key === "projects" ? "Projects and contributions" : "Certifications and achievements"}</span>
+                <textarea rows={3} value={draft[key].join("\n")} onChange={(event) => update(key, event.target.value.split("\n"))} className="w-full rounded-xl border border-ink/15 bg-card px-3.5 py-2.5 outline-none focus:border-gblue" placeholder="One item per line" />
+                {errors[key] && <span className="block text-sm text-gred">{errors[key]}</span>}
+              </label>
+            ))}
+          </div>
+          <Field label="Education" name="education" value={draft.education} error={errors.education} placeholder="Degree, course or institution (optional)" maxLength={160} onChange={(value) => update("education", value)} />
+          <fieldset className="mt-6 rounded-xl border border-line p-4">
+            <legend className="px-1 text-sm font-semibold">Public profile visibility</legend>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {Object.entries({ bio: "Biography", skills: "Skills and expertise", links: "Professional links", projects: "Projects and contributions", achievements: "Certifications and achievements", education: "Education" }).map(([key, label]) => {
+                const visibilityKey = key as keyof EditableProfile["professionalVisibility"];
+                return <label key={key} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.professionalVisibility[visibilityKey]} onChange={(event) => update("professionalVisibility", { ...draft.professionalVisibility, [visibilityKey]: event.target.checked })} className="size-4 accent-gblue" />{label}</label>;
+              })}
+            </div>
+          </fieldset>
 
           <div className="mt-5 grid gap-5 md:grid-cols-2">
             <div>

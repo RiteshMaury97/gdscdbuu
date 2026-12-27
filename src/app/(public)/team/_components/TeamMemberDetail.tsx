@@ -4,7 +4,6 @@ import {
   Camera,
   CodeXml,
   Globe,
-  Mail,
 } from "lucide-react";
 import TeamCard from "@/components/TeamCard";
 import type { TeamMember } from "@/lib/team";
@@ -71,6 +70,7 @@ export default function TeamMemberDetail({
           {member.name}
         </Heading>
         <p className="mt-2 text-lg text-gblue">{member.titleRole}</p>
+        {member.headline && <p className="mt-2 font-medium text-ink">{member.headline}</p>}
         {member.bio && (
           <p className="mt-5 max-w-prose leading-relaxed text-mute">
             {member.bio}
@@ -91,6 +91,10 @@ export default function TeamMemberDetail({
             ))}
           </ul>
         )}
+        {member.expertise.length > 0 && <section className="mt-6"><h2 className="font-semibold">Areas of expertise</h2><ul className="mt-2 flex flex-wrap gap-2">{member.expertise.map((item) => <li key={item} className="rounded-full bg-wash px-3 py-1 text-sm">{item}</li>)}</ul></section>}
+        {member.projects.length > 0 && <section className="mt-6"><h2 className="font-semibold">Projects and contributions</h2><ul className="mt-2 list-inside list-disc space-y-1 text-mute">{member.projects.map((item) => <li key={item}>{item}</li>)}</ul></section>}
+        {member.achievements.length > 0 && <section className="mt-6"><h2 className="font-semibold">Certifications and achievements</h2><ul className="mt-2 list-inside list-disc space-y-1 text-mute">{member.achievements.map((item) => <li key={item}>{item}</li>)}</ul></section>}
+        {member.education && <p className="mt-5 text-sm text-mute">{member.education}</p>}
         {(member.memberSince || member.batch) && (
           <p className="mt-5 text-sm text-mute">
             {member.memberSince
@@ -98,7 +102,7 @@ export default function TeamMemberDetail({
               : member.batch}
           </p>
         )}
-        {(links.length > 0 || (member.showEmail && member.email)) && (
+        {links.length > 0 && (
           <ul
             aria-label={`${member.name}'s links`}
             className="mt-6 flex flex-wrap gap-2"
@@ -117,18 +121,6 @@ export default function TeamMemberDetail({
                 </a>
               </li>
             ))}
-            {member.showEmail && member.email && (
-              <li>
-                <a
-                  href={`mailto:${member.email}`}
-                  aria-label="Email"
-                  title="Email"
-                  className="inline-flex size-11 items-center justify-center rounded-full border border-line text-ink hover:bg-wash focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gblue"
-                >
-                  <Mail aria-hidden="true" className="size-5" />
-                </a>
-              </li>
-            )}
           </ul>
         )}
         <TeamMemberNavigation
