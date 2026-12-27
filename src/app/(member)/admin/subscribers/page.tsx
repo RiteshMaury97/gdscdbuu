@@ -10,7 +10,7 @@ export default async function AdminSubscribersPage() {
   const admin = await requireRole(["admin", "lead"]);
   if (!admin) return null;
   const db = getAdminFirestore();
-  const [subscribers, campaigns, quota] = await Promise.all([
+  const [subscribers, campaigns, quota, templates] = await Promise.all([
     db
       .collection("platforms/gdg/subscribers")
       .orderBy(FieldPath.documentId())
@@ -24,6 +24,11 @@ export default async function AdminSubscribersPage() {
     db
       .collection("platforms/gdg/mailQuota")
       .doc(new Date().toISOString().slice(0, 10))
+      .get(),
+    db
+      .collection("platforms/gdg/mailTemplates")
+      .orderBy("updatedAt", "desc")
+      .limit(50)
       .get(),
   ]);
   const rows: SubscriberRow[] = subscribers.docs.map((doc) => {
@@ -53,10 +58,24 @@ export default async function AdminSubscribersPage() {
     sent: Number(doc.data().totals?.sent ?? 0),
     failed: Number(doc.data().totals?.failed ?? 0),
   }));
+  const templateRows = templates.docs.map((doc) => {
+    const data = doc.data();
+    return {
+      id: doc.id,
+      name: String(data.name ?? "Saved template"),
+      subject: String(data.subject ?? ""),
+      heading: String(data.heading ?? ""),
+      body: String(data.body ?? ""),
+      buttonText: String(data.buttonText ?? ""),
+      buttonLink: String(data.buttonLink ?? ""),
+      headerColor: String(data.headerColor ?? "#1a73e8"),
+    };
+  });
   return (
     <SubscriberAdmin
       initialRows={rows}
       campaigns={campaignRows}
+      templates={templateRows}
       stats={{ sent, limit }}
     />
   );
