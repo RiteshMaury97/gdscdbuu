@@ -3,7 +3,11 @@ import { FieldValue } from "firebase-admin/firestore";
 import { serverEnv } from "@/lib/env";
 import { getAuth } from "firebase-admin/auth";
 import { isSuperadmin } from "@/lib/admin-access";
-import { getAdminFirestore, requireRole } from "@/lib/auth/server";
+import {
+  getAdminFirestore,
+  requireRecentRole,
+  requireRole,
+} from "@/lib/auth/server";
 import { revalidatePath } from "next/cache";
 import {
   slugifyTeamName,
@@ -65,7 +69,8 @@ async function record(
   }
 }
 export async function updateMemberRole(uid: string, nextRole: string) {
-  const actor = await staff();
+  const actor = await requireRecentRole(["admin", "lead"]);
+  if (!actor) throw new Error("Admin or lead access is required.");
   if (isSuperadmin(uid))
     throw new Error("The configured superadmin role cannot be changed.");
   if (uid === actor.uid) throw new Error("You cannot change your own role.");
@@ -120,7 +125,8 @@ export async function updateMemberStatus(
   status: "active" | "suspended",
   reason = "",
 ) {
-  const actor = await staff();
+  const actor = await requireRecentRole(["admin", "lead"]);
+  if (!actor) throw new Error("Admin or lead access is required.");
   if (isSuperadmin(uid))
     throw new Error("The configured superadmin account cannot be suspended.");
   if (uid === actor.uid && status === "suspended")

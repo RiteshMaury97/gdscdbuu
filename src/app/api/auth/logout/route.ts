@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import {
+  getSessionCookieHash,
   getAdminFirestore,
+  revokeManagedSession,
   verifySessionCookie,
   activeSessionCookieName,
 } from "@/lib/auth/server";
@@ -10,8 +12,11 @@ import {
   currentSessionRuntime,
   revokeRedisSession,
 } from "@/lib/sso/sessions.server";
+import { hasSameOrigin } from "@/lib/request-security";
 
 export async function POST(request: Request) {
+  if (!hasSameOrigin(request))
+    return NextResponse.json({ error: "Request rejected." }, { status: 403 });
   const runtime = currentSessionRuntime();
   const cookieName = activeSessionCookieName();
   const rawCookie = request.headers
@@ -20,13 +25,22 @@ export async function POST(request: Request) {
     .map((part) => part.trim())
     .find((part) => part.startsWith(`${cookieName}=`))
     ?.slice(cookieName.length + 1);
-  const token = await verifySessionCookie(
-    rawCookie,
-  );
+  const token = await verifySessionCookie(rawCookie);
   let revoked = true;
   if (runtime.backend === "redis" && rawCookie) {
     try {
       await revokeRedisSession(rawCookie);
+    } catch {
+      revoked = false;
+    }
+  }
+  if (runtime.backend === "firebase" && token && rawCookie) {
+    try {
+      await revokeManagedSession(
+        token.uid,
+        runtime.platform,
+        getSessionCookieHash(rawCookie),
+      );
     } catch {
       revoked = false;
     }

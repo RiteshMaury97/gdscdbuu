@@ -9,6 +9,8 @@ export type AuthorizationCodeRecord = {
   redirectUri: string;
   codeChallenge: string;
   nonce: string;
+  secondFactor?: string;
+  authTime?: number;
   scopes: string[];
   createdAt: number;
   expiresAt: number;
@@ -62,6 +64,9 @@ export async function consumeAuthorizationCode(
     typeof record.redirectUri !== "string" ||
     typeof record.codeChallenge !== "string" ||
     typeof record.nonce !== "string" ||
+    (record.secondFactor !== undefined &&
+      typeof record.secondFactor !== "string") ||
+    (record.authTime !== undefined && typeof record.authTime !== "number") ||
     !Array.isArray(record.scopes) ||
     typeof record.createdAt !== "number" ||
     typeof record.expiresAt !== "number" ||

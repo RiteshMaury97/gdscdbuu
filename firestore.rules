@@ -134,6 +134,9 @@ service cloud.firestore {
         allow write: if false;
       }
 
+      // Session records are managed only by the authenticated server.
+      match /sessions/{sessionId} { allow read, write: if false; }
+
       match /applications/{applicationId} {
         allow read: if platformId == 'gdg' && gdgStaff();
         allow write: if false;

@@ -1,7 +1,15 @@
-import { randomOpaqueValue, createPkceChallenge } from "@/lib/sso/protocol";
-import { storeOAuthState } from "@/lib/sso/transactions.server";
+import {
+  hashOpaqueValue,
+  randomOpaqueValue,
+  createPkceChallenge,
+} from "@/lib/sso/protocol";
+import {
+  checkSsoRateLimit,
+  storeOAuthState,
+} from "@/lib/sso/transactions.server";
 import { currentSessionRuntime } from "@/lib/sso/sessions.server";
 import { serverEnv } from "@/lib/env";
+import { requestIdentity } from "@/lib/request-security";
 import { NextResponse } from "next/server";
 
 export const runtime = "nodejs";
@@ -9,6 +17,15 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   try {
+    const allowed = await checkSsoRateLimit(
+      hashOpaqueValue(`start:${requestIdentity(request)}`),
+      60,
+    );
+    if (!allowed)
+      return NextResponse.json(
+        { error: "Too many sign-in attempts. Try again shortly." },
+        { status: 429, headers: { "Retry-After": "60" } },
+      );
     const config = currentSessionRuntime();
     if (config.backend !== "redis" || config.platform === "broker")
       return NextResponse.redirect(new URL("/login", request.url));

@@ -4,7 +4,11 @@ import {
   InvitationCodeInvalidError,
 } from "@/lib/invitations";
 import { verifyFirebaseIdToken } from "@/lib/auth/server";
-import { hasSameOrigin, requestIdentity } from "@/lib/request-security";
+import {
+  hasSameOrigin,
+  readJsonBody,
+  requestIdentity,
+} from "@/lib/request-security";
 
 export async function POST(request: Request) {
   if (!hasSameOrigin(request))
@@ -15,11 +19,19 @@ export async function POST(request: Request) {
   const bearer = request.headers
     .get("authorization")
     ?.match(/^Bearer (.+)$/i)?.[1];
-  const body = (await request.json().catch(() => null)) as {
+  const parsed = await readJsonBody(request, 2048);
+  if (!parsed.ok)
+    return Response.json(
+      { error: "Invitation is invalid or unavailable." },
+      { status: parsed.status },
+    );
+  const body = parsed.value as {
     token?: unknown;
     code?: unknown;
   } | null;
   if (
+    !body ||
+    Object.keys(body).length !== 2 ||
     !bearer ||
     typeof body?.token !== "string" ||
     body.token.length < 32 ||

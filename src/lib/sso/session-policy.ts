@@ -39,3 +39,28 @@ export function sessionRedisKeys(
     platformIndex: `sso:v1:platform-sessions:${platform}:${uid}`,
   };
 }
+
+export function describeSessionDevice(userAgent: string | null | undefined) {
+  const value = (userAgent ?? "").slice(0, 512);
+  const browser = /Edg\//.test(value)
+    ? "Edge"
+    : /Firefox\//.test(value)
+      ? "Firefox"
+      : /Chrome\//.test(value)
+        ? "Chrome"
+        : /Safari\//.test(value)
+          ? "Safari"
+          : "Browser";
+  const operatingSystem = /Windows/.test(value)
+    ? "Windows"
+    : /Android/.test(value)
+      ? "Android"
+      : /iPhone|iPad|iPod/.test(value)
+        ? "iOS"
+        : /Mac OS/.test(value)
+          ? "macOS"
+          : /Linux/.test(value)
+            ? "Linux"
+            : "device";
+  return `${browser} on ${operatingSystem}`;
+}

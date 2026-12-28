@@ -140,6 +140,8 @@ export async function GET(request: Request) {
       redirectUri,
       codeChallenge: challenge,
       nonce,
+      ...(session.secondFactor ? { secondFactor: session.secondFactor } : {}),
+      authTime: Math.floor((session.authTime ?? session.createdAt) / 1000),
       scopes: requestedScopes,
       createdAt: now,
       expiresAt: now + ttl * 1000,

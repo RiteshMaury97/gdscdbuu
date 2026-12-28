@@ -1,7 +1,12 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { cert, getApps, initializeApp } from "firebase-admin/app";
 import { getAuth, type DecodedIdToken } from "firebase-admin/auth";
-import { getFirestore } from "firebase-admin/firestore";
+import {
+  FieldValue,
+  getFirestore,
+  Timestamp,
+} from "firebase-admin/firestore";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { isSuperadmin } from "@/lib/admin-access";
@@ -12,6 +17,11 @@ import {
 } from "@/lib/team-documents";
 import { globalIdentityPath } from "@/lib/firestore-paths";
 import {
+  hasSecondFactor,
+  isRecentAuthentication,
+  requiresAdminMfa,
+} from "@/lib/auth/security-policy";
+import {
   clientEnv,
   MissingEnvError,
   requiredServerEnv,
@@ -19,9 +29,187 @@ import {
 } from "@/lib/env";
 import {
   currentSessionRuntime,
+  revokeAllRedisSessions,
+  revokeRedisSessionByHash,
+  listRedisSessions,
   sessionCookieName,
   verifyRedisSession,
 } from "@/lib/sso/sessions.server";
+import { describeSessionDevice } from "@/lib/sso/session-policy";
+
+export type ManagedSession = {
+  idHash: string;
+  uid: string;
+  platform: string;
+  createdAt: number;
+  lastActivityAt: number;
+  expiresAt: number;
+  device: string;
+  mfaEnabled: boolean;
+  current: boolean;
+};
+
+const sessionHash = (cookie: string) =>
+  createHash("sha256").update(cookie).digest("hex");
+
+export function getSessionCookieHash(cookie: string) {
+  return sessionHash(cookie);
+}
+
+function millis(value: unknown, fallback: number) {
+  if (value instanceof Date) return value.getTime();
+  if (
+    value &&
+    typeof value === "object" &&
+    "toMillis" in value &&
+    typeof value.toMillis === "function"
+  )
+    return (value.toMillis as () => number)();
+  return fallback;
+}
+
+function firebaseSessionRef(platform: string, idHash: string) {
+  return getAdminFirestore().doc(`platforms/${platform}/sessions/${idHash}`);
+}
+
+export async function registerFirebaseSession(
+  cookie: string,
+  token: DecodedIdToken,
+  platform: string,
+  userAgent?: string | null,
+) {
+  const now = Date.now();
+  const idHash = sessionHash(cookie);
+  await firebaseSessionRef(platform, idHash).set({
+    uid: token.uid,
+    platform,
+    createdAt: Timestamp.fromMillis(token.iat * 1000),
+    lastActivityAt: FieldValue.serverTimestamp(),
+    expiresAt: Timestamp.fromMillis(token.exp * 1000),
+    device: describeSessionDevice(userAgent),
+    mfaEnabled: hasSecondFactor(token.firebase?.sign_in_second_factor),
+    revoked: false,
+    updatedAt: Timestamp.fromMillis(now),
+  });
+}
+
+async function verifyFirebaseSessionRecord(
+  cookie: string,
+  token: DecodedIdToken,
+  platform: string,
+  userAgent?: string | null,
+) {
+  const ref = firebaseSessionRef(platform, sessionHash(cookie));
+  let snapshot = await ref.get();
+  if (!snapshot.exists) {
+    try {
+      await registerFirebaseSession(cookie, token, platform, userAgent);
+    } catch {
+      // A concurrent first request may have created this session record.
+    }
+    snapshot = await ref.get();
+  }
+  const record = snapshot.data();
+  if (!record || record.uid !== token.uid || record.revoked === true) return false;
+  const lastActivityAt = millis(record.lastActivityAt, 0);
+  if (Date.now() - lastActivityAt >= 5 * 60_000) {
+    await ref.update({
+      lastActivityAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+  }
+  return true;
+}
+
+export async function listManagedSessions(
+  uid: string,
+  platform: string,
+  currentIdHash: string,
+): Promise<ManagedSession[]> {
+  const runtime = currentSessionRuntime();
+  if (runtime.backend === "redis") {
+    return (await listRedisSessions(uid, platform)).map((session) => ({
+      idHash: session.idHash,
+      uid: session.uid,
+      platform: session.platform,
+      createdAt: session.createdAt,
+      lastActivityAt: session.lastActivityAt,
+      expiresAt: session.expiresAt,
+      device: session.device ?? "Unknown device",
+      mfaEnabled: hasSecondFactor(session.secondFactor),
+      current: session.idHash === currentIdHash,
+    }));
+  }
+  const snapshot = await getAdminFirestore()
+    .collection(`platforms/${platform}/sessions`)
+    .where("uid", "==", uid)
+    .limit(100)
+    .get();
+  return snapshot.docs
+    .filter(
+      (document) =>
+        document.data().revoked !== true &&
+        millis(document.data().expiresAt, 0) > Date.now(),
+    )
+    .map((document) => {
+      const data = document.data();
+      return {
+        idHash: document.id,
+        uid,
+        platform,
+        createdAt: millis(data.createdAt, 0),
+        lastActivityAt: millis(data.lastActivityAt, 0),
+        expiresAt: millis(data.expiresAt, 0),
+        device: String(data.device ?? "Unknown device"),
+        mfaEnabled: data.mfaEnabled === true,
+        current: document.id === currentIdHash,
+      };
+    })
+    .sort((left, right) => right.lastActivityAt - left.lastActivityAt);
+}
+
+export async function revokeManagedSession(
+  uid: string,
+  platform: string,
+  idHash: string,
+) {
+  if (!/^[a-f0-9]{64}$/.test(idHash)) return false;
+  if (currentSessionRuntime().backend === "redis") {
+    const sessions = await listRedisSessions(uid, platform);
+    if (!sessions.some((session) => session.idHash === idHash)) return false;
+    return revokeRedisSessionByHash(idHash);
+  }
+  const ref = firebaseSessionRef(platform, idHash);
+  const snapshot = await ref.get();
+  if (!snapshot.exists || snapshot.data()?.uid !== uid) return false;
+  await ref.update({
+    revoked: true,
+    revokedAt: FieldValue.serverTimestamp(),
+    updatedAt: FieldValue.serverTimestamp(),
+  });
+  return true;
+}
+
+export async function revokeAllManagedSessions(uid: string, platform: string) {
+  if (currentSessionRuntime().backend === "redis")
+    return revokeAllRedisSessions(uid);
+  const collection = getAdminFirestore().collection(
+    `platforms/${platform}/sessions`,
+  );
+  const snapshot = await collection.where("uid", "==", uid).get();
+  for (let offset = 0; offset < snapshot.docs.length; offset += 450) {
+    const batch = getAdminFirestore().batch();
+    for (const document of snapshot.docs.slice(offset, offset + 450))
+      batch.update(document.ref, {
+        revoked: true,
+        revokedAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+    await batch.commit();
+  }
+  await getAuth(getAdminApp()).revokeRefreshTokens(uid);
+  return snapshot.size;
+}
 
 export const SESSION_COOKIE = "gdg_session";
 const sessionMaxAge = 5 * 24 * 60 * 60 * 1000;
@@ -57,6 +245,7 @@ export async function verifyFirebaseIdToken(idToken: string) {
 
 export async function verifySessionCookie(
   cookie?: string,
+  userAgent?: string | null,
 ): Promise<DecodedIdToken | null> {
   if (!cookie) return null;
   if (currentSessionRuntime().backend === "redis") {
@@ -79,7 +268,14 @@ export async function verifySessionCookie(
           typeof data.displayName === "string" ? data.displayName : undefined,
         picture: typeof data.photoURL === "string" ? data.photoURL : undefined,
         email_verified: data.emailVerified === true,
-        auth_time: Math.floor(session.createdAt / 1000),
+        firebase: {
+          sign_in_provider: "custom",
+          identities: {},
+          ...(session.secondFactor
+            ? { sign_in_second_factor: session.secondFactor }
+            : {}),
+        },
+        auth_time: Math.floor((session.authTime ?? session.createdAt) / 1000),
         iat: Math.floor(session.createdAt / 1000),
         exp: Math.floor(session.expiresAt / 1000),
       } as unknown as DecodedIdToken;
@@ -89,7 +285,19 @@ export async function verifySessionCookie(
     }
   }
   try {
-    return await getAuth(getAdminApp()).verifySessionCookie(cookie, true);
+    const token = await getAuth(getAdminApp()).verifySessionCookie(cookie, true);
+    const runtime = currentSessionRuntime();
+    if (
+      runtime.platform === "broker" ||
+      !(await verifyFirebaseSessionRecord(
+        cookie,
+        token,
+        runtime.platform,
+        userAgent,
+      ))
+    )
+      return null;
+    return token;
   } catch (error) {
     if (error instanceof MissingEnvError)
       console.error(`Missing required environment variable: ${error.envName}`);
@@ -102,6 +310,7 @@ export async function requireUser() {
   const requestPath = (await headers()).get("x-gdg-path") || "/dashboard";
   const token = await verifySessionCookie(
     (await cookies()).get(activeSessionCookieName())?.value,
+    (await headers()).get("user-agent"),
   );
   if (!token)
     redirect(
@@ -207,6 +416,8 @@ export async function requireUser() {
       token.picture ||
       "",
     role,
+    authTime: token.auth_time,
+    secondFactor: token.firebase?.sign_in_second_factor,
     profile,
   };
 }
@@ -225,6 +436,20 @@ export async function requireRole(roles: string[]) {
   return user;
 }
 
+export async function requireRecentRole(roles: string[]) {
+  const user = await requireRole(roles);
+  if (!user) return null;
+  const requestPath = (await headers()).get("x-gdg-path") || "/dashboard";
+  const needsStepUp =
+    !isRecentAuthentication(user.authTime) ||
+    (requiresAdminMfa(user.role) && !hasSecondFactor(user.secondFactor));
+  if (needsStepUp)
+    redirect(
+      `/settings/security?stepUp=required&returnTo=${encodeURIComponent(requestPath)}`,
+    );
+  return user;
+}
+
 export async function verifyRequestUser(request: Request) {
   const runtime = currentSessionRuntime();
   const cookie = request.headers
@@ -233,7 +458,10 @@ export async function verifyRequestUser(request: Request) {
     .map((part) => part.trim())
     .find((part) => part.startsWith(`${activeSessionCookieName()}=`))
     ?.slice(activeSessionCookieName().length + 1);
-  const token = await verifySessionCookie(cookie);
+  const token = await verifySessionCookie(
+    cookie,
+    request.headers.get("user-agent"),
+  );
   if (!token) return null;
   const db = getFirestore(getAdminApp());
   const [profile, access] = await Promise.all([

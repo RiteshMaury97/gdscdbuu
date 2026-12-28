@@ -3,15 +3,36 @@ import {
   checkPublicRateLimit,
   requestSubscription,
 } from "@/lib/mail/subscriptions";
-import { requestIdentity } from "@/lib/request-security";
+import { readJsonBody, requestIdentity } from "@/lib/request-security";
 export const runtime = "nodejs";
 export async function POST(request: Request) {
   try {
-    const body = (await request.json()) as {
+    const parsed = await readJsonBody(request, 2048);
+    if (!parsed.ok)
+      return NextResponse.json(
+        { error: "Request is invalid or too large." },
+        { status: parsed.status },
+      );
+    if (
+      !parsed.value ||
+      typeof parsed.value !== "object" ||
+      Array.isArray(parsed.value)
+    )
+      return NextResponse.json(
+        { error: "Enter a valid email address." },
+        { status: 400 },
+      );
+    const body = parsed.value as {
       email?: unknown;
       name?: unknown;
       website?: unknown;
     };
+    if (
+      Object.keys(body).some(
+        (key) => !["email", "name", "website"].includes(key),
+      )
+    )
+      return NextResponse.json({ error: "Invalid request." }, { status: 400 });
     if (typeof body.website === "string" && body.website.trim())
       return NextResponse.json({
         message: "Check your inbox for a confirmation link.",

@@ -3,10 +3,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
+  getMultiFactorResolver,
   GoogleAuthProvider,
   onAuthStateChanged,
   signInWithEmailAndPassword,
   signInWithPopup,
+  TotpMultiFactorGenerator,
+  type MultiFactorError,
+  type MultiFactorResolver,
 } from "firebase/auth";
 import { ArrowLeft } from "lucide-react";
 import { auth, isFirebaseConfigured } from "@/lib/firebase";
@@ -32,7 +36,54 @@ export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [mfaResolver, setMfaResolver] = useState<MultiFactorResolver | null>(null);
+  const [mfaCode, setMfaCode] = useState("");
   const sessionInProgress = useRef(false);
+
+  function captureMfaChallenge(cause: unknown) {
+    if (
+      cause &&
+      typeof cause === "object" &&
+      "code" in cause &&
+      cause.code === "auth/multi-factor-auth-required"
+    ) {
+      const resolver = getMultiFactorResolver(auth, cause as MultiFactorError);
+      if (
+        resolver.hints.some(
+          (hint) => hint.factorId === TotpMultiFactorGenerator.FACTOR_ID,
+        )
+      ) {
+        setMfaResolver(resolver);
+        setError("Enter the current code from your authenticator app.");
+        return true;
+      }
+    }
+    return false;
+  }
+
+  async function verifyMfa(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const resolver = mfaResolver;
+    const hint = resolver?.hints.find(
+      (item) => item.factorId === TotpMultiFactorGenerator.FACTOR_ID,
+    );
+    if (!resolver || !hint || !/^\d{6}$/.test(mfaCode)) {
+      setError("Enter a valid six-digit authenticator code.");
+      return;
+    }
+    setSigningIn(true);
+    setError("");
+    try {
+      const credential = await resolver.resolveSignIn(
+        TotpMultiFactorGenerator.assertionForSignIn(hint.uid, mfaCode),
+      );
+      setMfaResolver(null);
+      await finishSignIn(credential.user);
+    } catch {
+      setError("That code was not accepted. Check the code and try again.");
+      setSigningIn(false);
+    }
+  }
 
   const finishSignIn = useCallback(async (user: User) => {
     if (sessionInProgress.current) return;
@@ -90,8 +141,9 @@ export default function Login() {
     try {
       const credential = await signInWithPopup(auth, new GoogleAuthProvider());
       await finishSignIn(credential.user);
-    } catch {
-      setError("Sign-in failed. Allow pop-ups and try again.");
+    } catch (cause) {
+      if (!captureMfaChallenge(cause))
+        setError("Sign-in failed. Allow pop-ups and try again.");
       setSigningIn(false);
     }
   }
@@ -108,7 +160,7 @@ export default function Login() {
       );
       await finishSignIn(credential.user);
     } catch (cause) {
-      setError(getLoginErrorMessage(cause));
+      if (!captureMfaChallenge(cause)) setError(getLoginErrorMessage(cause));
       setSigningIn(false);
     }
   }
@@ -156,7 +208,7 @@ export default function Login() {
               Use your email and password or your Google account.
             </p>
           </div>
-          <form onSubmit={signInWithEmail} className="mt-7 space-y-4 text-left">
+          {!mfaResolver && <form onSubmit={signInWithEmail} className="mt-7 space-y-4 text-left">
             <div className={styles.rise} style={{ animationDelay: "120ms" }}>
               <label
                 className="mb-1.5 block text-sm font-medium"
@@ -221,8 +273,8 @@ export default function Login() {
             >
               {signingIn ? "Signing in…" : "Log in with email"}
             </button>
-          </form>
-          <div
+          </form>}
+          {!mfaResolver && <div
             className={`${styles.rise} mt-5`}
             style={{ animationDelay: "360ms" }}
           >
@@ -239,7 +291,39 @@ export default function Login() {
             >
               {signingIn ? "Signing in…" : "Continue with Google"}
             </button>
-          </div>
+          </div>}
+          {mfaResolver && (
+            <form onSubmit={verifyMfa} className="mt-7 space-y-4 text-left">
+              <label className="block text-sm font-medium" htmlFor="login-mfa-code">
+                Authenticator code
+              </label>
+              <input
+                id="login-mfa-code"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="[0-9]{6}"
+                maxLength={6}
+                required
+                value={mfaCode}
+                onChange={(event) => setMfaCode(event.target.value.replace(/\D/g, ""))}
+                className="w-full rounded-xl border border-line bg-card px-4 py-3 text-ink"
+              />
+              <button
+                type="submit"
+                disabled={signingIn || mfaCode.length !== 6}
+                className="w-full rounded-full bg-gblue px-7 py-3 font-medium text-on-blue disabled:opacity-60"
+              >
+                {signingIn ? "Verifying…" : "Verify and sign in"}
+              </button>
+              <button
+                type="button"
+                onClick={() => { setMfaResolver(null); setMfaCode(""); setError(""); }}
+                className="w-full rounded-full border border-line bg-card px-7 py-3 font-medium text-ink"
+              >
+                Use another sign-in method
+              </button>
+            </form>
+          )}
           {!isFirebaseConfigured && (
             <p role="status" className="mt-3 text-sm text-mute">
               Sign-in is temporarily unavailable. Please contact the chapter

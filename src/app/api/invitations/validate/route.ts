@@ -2,7 +2,11 @@ import {
   applyInvitationRateLimit,
   firestoreInvitationStore,
 } from "@/lib/invitations";
-import { hasSameOrigin, requestIdentity } from "@/lib/request-security";
+import {
+  hasSameOrigin,
+  readJsonBody,
+  requestIdentity,
+} from "@/lib/request-security";
 
 export async function POST(request: Request) {
   if (!hasSameOrigin(request))
@@ -16,10 +20,19 @@ export async function POST(request: Request) {
     ))
   )
     return Response.json({ valid: false }, { status: 429 });
-  const body = (await request.json().catch(() => null)) as {
+  const parsed = await readJsonBody(request, 2048);
+  if (!parsed.ok)
+    return Response.json({ valid: false }, { status: parsed.status });
+  const body = parsed.value as {
     token?: unknown;
   } | null;
-  if (typeof body?.token !== "string")
+  if (
+    !body ||
+    Object.keys(body).length !== 1 ||
+    typeof body.token !== "string" ||
+    body.token.length < 32 ||
+    body.token.length > 100
+  )
     return Response.json({ valid: false }, { status: 400 });
   const result = await firestoreInvitationStore.validate(body.token);
   return Response.json(result, {

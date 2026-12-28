@@ -5,6 +5,12 @@ import {
   UploadPolicyError,
   validateImageKitUpload,
 } from "@/lib/imagekit/upload-policy";
+import { checkRateLimit } from "@/lib/rate-limit.server";
+import {
+  hasSameOrigin,
+  readRequestBytes,
+  requestIdentity,
+} from "@/lib/request-security";
 
 export const runtime = "nodejs";
 const MiB = 1024 * 1024;
@@ -15,9 +21,32 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export async function POST(request: Request) {
+  if (!hasSameOrigin(request))
+    return NextResponse.json({ error: "Request rejected." }, { status: 403 });
   const user = await authorizeImageKitRequest(request);
   if (!user.ok)
     return NextResponse.json({ error: user.error }, { status: user.status });
+  const [uidAllowed, ipAllowed] = await Promise.all([
+    checkRateLimit({
+      prefix: "gdg:v1:image-upload-uid",
+      identifier: user.uid,
+      maximum: 80,
+      windowMs: 60 * 60_000,
+      algorithm: "sliding",
+    }),
+    checkRateLimit({
+      prefix: "gdg:v1:image-upload-ip",
+      identifier: requestIdentity(request),
+      maximum: 200,
+      windowMs: 60 * 60_000,
+      algorithm: "sliding",
+    }),
+  ]);
+  if (!uidAllowed || !ipAllowed)
+    return NextResponse.json(
+      { error: "Too many uploads. Try again later." },
+      { status: 429, headers: { "Retry-After": "3600" } },
+    );
 
   const privateKey = serverEnv("IMAGEKIT_PRIVATE_KEY");
   if (!privateKey)
@@ -26,23 +55,26 @@ export async function POST(request: Request) {
       { status: 500 },
     );
 
-  const contentLength = request.headers.get("content-length");
-  if (contentLength !== null) {
-    if (!/^\d+$/.test(contentLength))
-      return NextResponse.json(
-        { error: "Invalid request size." },
-        { status: 400 },
-      );
-    if (Number(contentLength) > maxRequestBytes)
-      return NextResponse.json(
-        { error: "Upload is too large." },
-        { status: 413 },
-      );
-  }
-
+  const boundedBody = await readRequestBytes(request, maxRequestBytes);
+  if (!boundedBody.ok)
+    return NextResponse.json(
+      {
+        error:
+          boundedBody.status === 413
+            ? "Upload is too large."
+            : "Invalid upload request.",
+      },
+      { status: boundedBody.status },
+    );
   let form: FormData;
   try {
-    form = await request.formData();
+    const headers = new Headers(request.headers);
+    headers.delete("content-length");
+    form = await new Request(request.url, {
+      method: "POST",
+      headers,
+      body: boundedBody.bytes,
+    }).formData();
   } catch {
     return NextResponse.json(
       { error: "Invalid upload request." },

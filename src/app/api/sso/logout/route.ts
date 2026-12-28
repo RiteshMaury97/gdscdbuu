@@ -8,9 +8,14 @@ import {
   currentSessionRuntime,
   revokeAllRedisSessions,
 } from "@/lib/sso/sessions.server";
+import { checkSsoRateLimit } from "@/lib/sso/transactions.server";
+import { hashOpaqueValue } from "@/lib/sso/protocol";
+import { hasSameOrigin, requestIdentity } from "@/lib/request-security";
 
 export const runtime = "nodejs";
 export async function POST(request: Request) {
+  if (!hasSameOrigin(request))
+    return NextResponse.json({ error: "Request rejected." }, { status: 403 });
   const config = currentSessionRuntime();
   const name = activeSessionCookieName();
   const raw = request.headers
@@ -19,9 +24,21 @@ export async function POST(request: Request) {
     .map((part) => part.trim())
     .find((part) => part.startsWith(`${name}=`))
     ?.slice(name.length + 1);
-  const token = await verifySessionCookie(
-    raw,
-  );
+  const token = await verifySessionCookie(raw);
+  if (
+    token &&
+    !(await checkSsoRateLimit(
+      hashOpaqueValue(`logout:${token.uid}:${requestIdentity(request)}`),
+      60,
+    ))
+  )
+    return NextResponse.json(
+      { error: "Too many sign-out requests." },
+      {
+        status: 429,
+        headers: { "Retry-After": "60", "Cache-Control": "no-store" },
+      },
+    );
   let ok = config.backend !== "redis";
   if (config.backend === "redis" && token) {
     try {

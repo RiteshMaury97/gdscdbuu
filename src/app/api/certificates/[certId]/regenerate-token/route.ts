@@ -3,6 +3,12 @@ import { NextResponse } from "next/server";
 import { verifyRequestUser, getAdminFirestore } from "@/lib/auth/server";
 import { isSuperadmin } from "@/lib/admin-access";
 import { serverEnv } from "@/lib/env";
+import { checkRateLimit } from "@/lib/rate-limit.server";
+import { hasSameOrigin, requestIdentity } from "@/lib/request-security";
+import {
+  hasSecondFactor,
+  isRecentAuthentication,
+} from "@/lib/auth/security-policy";
 
 export const runtime = "nodejs";
 
@@ -10,6 +16,8 @@ export async function POST(
   _request: Request,
   { params }: { params: Promise<{ certId: string }> },
 ) {
+  if (!hasSameOrigin(_request))
+    return NextResponse.json({ error: "Request rejected." }, { status: 403 });
   const user = await verifyRequestUser(_request);
   if (!user)
     return NextResponse.json(
@@ -23,7 +31,39 @@ export async function POST(
     : String(roleDoc.data()?.organizations?.gdg?.role ?? "member");
   if (role !== "admin" && role !== "lead")
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (
+    !isRecentAuthentication(user.auth_time) ||
+    !hasSecondFactor(user.firebase?.sign_in_second_factor)
+  )
+    return NextResponse.json(
+      {
+        error: "Recent sign-in with MFA is required to rotate this token.",
+        stepUpUrl: "/settings/security?stepUp=required",
+      },
+      { status: 403 },
+    );
   try {
+    const [uidAllowed, ipAllowed] = await Promise.all([
+      checkRateLimit({
+        prefix: "gdg:v1:certificate-token-uid",
+        identifier: user.uid,
+        maximum: 5,
+        windowMs: 60 * 60_000,
+        algorithm: "sliding",
+      }),
+      checkRateLimit({
+        prefix: "gdg:v1:certificate-token-ip",
+        identifier: requestIdentity(_request),
+        maximum: 15,
+        windowMs: 60 * 60_000,
+        algorithm: "sliding",
+      }),
+    ]);
+    if (!uidAllowed || !ipAllowed)
+      return NextResponse.json(
+        { error: "Too many certificate token changes. Try again later." },
+        { status: 429, headers: { "Retry-After": "3600" } },
+      );
     const siteUrl = serverEnv("NEXT_PUBLIC_SITE_URL");
     if (!siteUrl)
       return NextResponse.json(

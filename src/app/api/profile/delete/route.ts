@@ -3,10 +3,13 @@ import { FieldValue } from "firebase-admin/firestore";
 import { NextResponse } from "next/server";
 import { getAdminFirestore, verifyRequestUser } from "@/lib/auth/server";
 import { isSuperadmin } from "@/lib/admin-access";
+import { hasSameOrigin } from "@/lib/request-security";
 
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
+  if (!hasSameOrigin(request))
+    return NextResponse.json({ error: "Request rejected." }, { status: 403 });
   const user = await verifyRequestUser(request);
   if (!user)
     return NextResponse.json(

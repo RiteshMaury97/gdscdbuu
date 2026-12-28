@@ -13,6 +13,7 @@ import {
 } from "@/lib/sso/transactions.server";
 import { hashOpaqueValue, verifyClientIdToken } from "@/lib/sso/protocol";
 import { requestIdentity } from "@/lib/request-security";
+import { describeSessionDevice } from "@/lib/sso/session-policy";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -114,7 +115,13 @@ export async function GET(request: Request) {
       access.data()?.organizations?.[config.platform]?.status === "suspended"
     )
       return clear();
-    const session = await createRedisSession(claims.sub, config.platform);
+    const session = await createRedisSession(
+      claims.sub,
+      config.platform,
+      claims.amr?.includes("totp") ? "totp" : undefined,
+      describeSessionDevice(request.headers.get("user-agent")),
+      claims.auth_time ? claims.auth_time * 1000 : Date.now(),
+    );
     const response = NextResponse.redirect(
       new URL(stateRecord.nextPath, request.url),
       302,

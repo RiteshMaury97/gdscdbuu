@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { checkPublicRateLimit } from "@/lib/mail/subscriptions";
 import { MailSendError, sendMail } from "@/lib/mail/send";
 import { contactEmail, contactInquiryForms, contactTopics } from "@/lib/data";
-import { requestIdentity } from "@/lib/request-security";
+import { readRequestBytes, requestIdentity } from "@/lib/request-security";
 
 export const runtime = "nodejs";
 
@@ -29,16 +29,27 @@ function validWebUrl(value: string) {
 }
 
 export async function POST(request: Request) {
-  const contentLength = Number(request.headers.get("content-length") ?? "0");
-  if (Number.isFinite(contentLength) && contentLength > 5_750_000)
+  const boundedBody = await readRequestBytes(request, 5_750_000);
+  if (!boundedBody.ok)
     return NextResponse.json(
-      { error: "Supporting proof must be 5 MB or smaller." },
-      { status: 413 },
+      {
+        error:
+          boundedBody.status === 413
+            ? "Supporting proof must be 5 MB or smaller."
+            : "Invalid form submission.",
+      },
+      { status: boundedBody.status },
     );
 
   let formData: FormData;
   try {
-    formData = await request.formData();
+    const headers = new Headers(request.headers);
+    headers.delete("content-length");
+    formData = await new Request(request.url, {
+      method: "POST",
+      headers,
+      body: boundedBody.bytes,
+    }).formData();
   } catch {
     return NextResponse.json(
       { error: "Invalid form submission." },
@@ -147,6 +158,31 @@ export async function POST(request: Request) {
         { error: "Upload a PDF, PNG, JPG, or WebP file up to 5 MB." },
         { status: 400 },
       );
+    const proofBytes = new Uint8Array(await proofValue.arrayBuffer());
+    const startsWith = (signature: number[]) =>
+      signature.every((byte, index) => proofBytes[index] === byte);
+    const isPng =
+      proofBytes.length >= 8 &&
+      startsWith([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const isJpeg = startsWith([0xff, 0xd8, 0xff]);
+    const isWebp =
+      proofBytes.length >= 12 &&
+      String.fromCharCode(...proofBytes.subarray(0, 4)) === "RIFF" &&
+      String.fromCharCode(...proofBytes.subarray(8, 12)) === "WEBP";
+    const isPdf = String.fromCharCode(...proofBytes.subarray(0, 5)) === "%PDF-";
+    if (
+      (proofValue.type === "application/pdf" && !isPdf) ||
+      (proofValue.type === "image/png" && !isPng) ||
+      (proofValue.type === "image/jpeg" && !isJpeg) ||
+      (proofValue.type === "image/webp" && !isWebp)
+    )
+      return NextResponse.json(
+        {
+          error:
+            "The uploaded file contents do not match the selected file type.",
+        },
+        { status: 400 },
+      );
     const baseName = proofValue.name
       .replace(/[^a-zA-Z0-9._-]+/g, "_")
       .slice(0, 80);
@@ -154,7 +190,7 @@ export async function POST(request: Request) {
       filename: baseName.endsWith(extension)
         ? baseName
         : `supporting-proof${extension}`,
-      content: Buffer.from(await proofValue.arrayBuffer()),
+      content: Buffer.from(proofBytes),
       contentType: proofValue.type,
     };
   }

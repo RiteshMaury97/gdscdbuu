@@ -8,11 +8,14 @@ import {
   promoteWaitlistedCount,
   type RegistrationPolicyEvent,
 } from "@/lib/event-registration-policy";
+import { hasSameOrigin } from "@/lib/request-security";
 
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  if (!hasSameOrigin(request))
+    return NextResponse.json({ error: "Request rejected." }, { status: 403 });
   const token = await verifyRequestUser(request);
   if (!token)
     return NextResponse.json(
@@ -74,6 +77,8 @@ export async function DELETE(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  if (!hasSameOrigin(request))
+    return NextResponse.json({ error: "Request rejected." }, { status: 403 });
   const token = await verifyRequestUser(request);
   if (!token)
     return NextResponse.json(

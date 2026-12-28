@@ -5,26 +5,34 @@ import { getAdminFirestore } from "@/lib/auth/server";
 import { gdgPaths } from "@/lib/firestore-paths";
 import { hashToken, verifyMailToken } from "@/lib/mail/tokens";
 import { completePasswordReset } from "@/lib/password-reset-completion";
-import {
-  currentSessionRuntime,
-  revokeAllRedisSessions,
-} from "@/lib/sso/sessions.server";
+import { currentSessionRuntime } from "@/lib/sso/sessions.server";
+import { revokeAllManagedSessions } from "@/lib/auth/server";
+import { sendMail } from "@/lib/mail/send";
+import { readJsonBody } from "@/lib/request-security";
 
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
-  let token = "";
-  let password = "";
-  try {
-    const body = await request.json();
-    token = typeof body.token === "string" ? body.token : "";
-    password = typeof body.password === "string" ? body.password : "";
-  } catch {
+  const parsed = await readJsonBody(request, 4096);
+  if (
+    !parsed.ok ||
+    !parsed.value ||
+    typeof parsed.value !== "object" ||
+    Array.isArray(parsed.value)
+  ) {
+    return NextResponse.json(
+      { error: "The reset link or password is invalid." },
+      { status: parsed.ok ? 400 : parsed.status },
+    );
+  }
+  const body = parsed.value as Record<string, unknown>;
+  if (Object.keys(body).some((key) => key !== "token" && key !== "password"))
     return NextResponse.json(
       { error: "The reset link or password is invalid." },
       { status: 400 },
     );
-  }
+  const token = typeof body.token === "string" ? body.token : "";
+  const password = typeof body.password === "string" ? body.password : "";
   if (password.length < 6 || password.length > 128)
     return NextResponse.json(
       { error: "Choose a password between 6 and 128 characters." },
@@ -65,13 +73,17 @@ export async function POST(request: Request) {
         await getAuth().updateUser(uid, { password: newPassword });
       },
       revokeSessions: async (uid) => {
-        if (runtime.backend === "redis") {
-          await revokeAllRedisSessions(uid);
-          return;
-        }
-        await getAuth().revokeRefreshTokens(uid);
+        await revokeAllManagedSessions(uid, runtime.platform);
       },
     });
+    const account = await getAuth().getUser(result);
+    if (account.email)
+      await sendMail({
+        to: account.email,
+        subject: "Your GDG DBUU password was changed",
+        text: "The password for your GDG on Campus DBUU account was changed. If you did not make this change, reset your password again and contact the chapter team.",
+        html: "<p>The password for your GDG on Campus DBUU account was changed.</p><p>If you did not make this change, reset your password again and contact the chapter team.</p>",
+      }).catch(() => undefined);
     return NextResponse.json({
       message: "Your password has been updated. You can now log in.",
     });

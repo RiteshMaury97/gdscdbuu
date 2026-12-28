@@ -11,6 +11,7 @@ const collections = [
   "legalDocumentVersions",
   "documentAcceptances",
   "documentCounters",
+  "sessions",
 ];
 
 for (const collection of collections) {
