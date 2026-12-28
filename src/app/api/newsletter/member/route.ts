@@ -1,10 +1,10 @@
-import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { verifyRequestUser } from "@/lib/auth/server";
 import {
   removeMemberSubscriber,
   setMemberSubscription,
 } from "@/lib/mail/subscriptions";
+import { requestIdentity } from "@/lib/request-security";
 
 export async function POST(request: Request) {
   const user = await verifyRequestUser(request);
@@ -20,8 +20,7 @@ export async function POST(request: Request) {
       { status: 400 },
     );
   try {
-    const ip =
-      (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() ?? "";
+    const ip = requestIdentity(request);
     const message = await setMemberSubscription(
       user.email ?? "",
       user.uid,

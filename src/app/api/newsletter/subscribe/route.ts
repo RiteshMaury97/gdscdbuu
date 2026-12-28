@@ -3,6 +3,7 @@ import {
   checkPublicRateLimit,
   requestSubscription,
 } from "@/lib/mail/subscriptions";
+import { requestIdentity } from "@/lib/request-security";
 export const runtime = "nodejs";
 export async function POST(request: Request) {
   try {
@@ -20,9 +21,7 @@ export async function POST(request: Request) {
         { error: "Enter a valid email address." },
         { status: 400 },
       );
-    const ip =
-      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-      "unknown";
+    const ip = requestIdentity(request);
     await checkPublicRateLimit(ip, "subscribe", 5, 60 * 60 * 1000);
     const message = await requestSubscription(
       body.email,

@@ -12,6 +12,7 @@ import {
   checkSsoRateLimit,
 } from "@/lib/sso/transactions.server";
 import { hashOpaqueValue, verifyClientIdToken } from "@/lib/sso/protocol";
+import { requestIdentity } from "@/lib/request-security";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -67,7 +68,7 @@ export async function GET(request: Request) {
     if (
       !(await checkSsoRateLimit(
         hashOpaqueValue(
-          `callback:${clientId}:${request.headers.get("x-forwarded-for") ?? "unknown"}`,
+          `callback:${clientId}:${requestIdentity(request)}`,
         ),
         60,
       ))

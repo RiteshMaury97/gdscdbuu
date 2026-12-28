@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { checkPublicRateLimit } from "@/lib/mail/subscriptions";
 import { MailSendError, sendMail } from "@/lib/mail/send";
 import { contactEmail, contactInquiryForms, contactTopics } from "@/lib/data";
+import { requestIdentity } from "@/lib/request-security";
 
 export const runtime = "nodejs";
 
@@ -39,7 +40,10 @@ export async function POST(request: Request) {
   try {
     formData = await request.formData();
   } catch {
-    return NextResponse.json({ error: "Invalid form submission." }, { status: 400 });
+    return NextResponse.json(
+      { error: "Invalid form submission." },
+      { status: 400 },
+    );
   }
 
   if (textValue(formData.get("website")))
@@ -84,7 +88,10 @@ export async function POST(request: Request) {
     if (field.kind === "file") continue;
     const values =
       field.kind === "checkboxes"
-        ? formData.getAll(field.name).filter((value): value is string => typeof value === "string").map((value) => value.trim())
+        ? formData
+            .getAll(field.name)
+            .filter((value): value is string => typeof value === "string")
+            .map((value) => value.trim())
         : [textValue(formData.get(field.name))];
     if (field.required && values.every((value) => !value))
       return NextResponse.json(
@@ -119,7 +126,8 @@ export async function POST(request: Request) {
           { error: `Keep “${field.label}” under 1,000 characters.` },
           { status: 400 },
         );
-    if (values.some(Boolean)) answers.push([field.label, values.filter(Boolean).join(", ")]);
+    if (values.some(Boolean))
+      answers.push([field.label, values.filter(Boolean).join(", ")]);
   }
 
   const proofValue = formData.get("supportingProof");
@@ -143,14 +151,15 @@ export async function POST(request: Request) {
       .replace(/[^a-zA-Z0-9._-]+/g, "_")
       .slice(0, 80);
     attachment = {
-      filename: baseName.endsWith(extension) ? baseName : `supporting-proof${extension}`,
+      filename: baseName.endsWith(extension)
+        ? baseName
+        : `supporting-proof${extension}`,
       content: Buffer.from(await proofValue.arrayBuffer()),
       contentType: proofValue.type,
     };
   }
 
-  const ip =
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+  const ip = requestIdentity(request);
 
   try {
     await checkPublicRateLimit(ip, "contact", 5, 60 * 60 * 1000);
@@ -162,7 +171,10 @@ export async function POST(request: Request) {
     const safePhone = escapeHtml(phone);
     const safeMessage = escapeHtml(message).replaceAll("\n", "<br>");
     const detailHtml = answers
-      .map(([label, value]) => `<p><strong>${escapeHtml(label)}:</strong> ${escapeHtml(value).replaceAll("\n", "<br>")}</p>`)
+      .map(
+        ([label, value]) =>
+          `<p><strong>${escapeHtml(label)}:</strong> ${escapeHtml(value).replaceAll("\n", "<br>")}</p>`,
+      )
       .join("");
     await sendMail({
       to: contactEmail,

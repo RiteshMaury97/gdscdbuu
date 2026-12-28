@@ -12,6 +12,7 @@ import {
 import { hashOpaqueValue } from "@/lib/sso/protocol";
 import { currentSessionRuntime } from "@/lib/sso/sessions.server";
 import { recordVerifiedSsoPlatform } from "@/lib/sso/sources.server";
+import { requestIdentity } from "@/lib/request-security";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -39,7 +40,7 @@ export async function POST(request: Request) {
     const grantType = String(form.get("grant_type") ?? "");
     const allowed = await checkSsoRateLimit(
       hashOpaqueValue(
-        `token:${clientId}:${request.headers.get("x-forwarded-for") ?? "unknown"}`,
+        `token:${clientId}:${requestIdentity(request)}`,
       ),
       60,
     );

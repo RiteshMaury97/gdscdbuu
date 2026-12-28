@@ -13,6 +13,7 @@ import { auth, isFirebaseConfigured } from "@/lib/firebase";
 import Brackets from "@/components/Brackets";
 import type { User } from "firebase/auth";
 import styles from "@/components/AuthFormMotion.module.css";
+import { getLoginErrorMessage } from "@/lib/login-error";
 
 function getSafeNext() {
   const next =
@@ -107,16 +108,7 @@ export default function Login() {
       );
       await finishSignIn(credential.user);
     } catch (cause) {
-      const code = (cause as { code?: string }).code;
-      setError(
-        code === "auth/user-not-found" || code === "auth/invalid-credential"
-          ? "No account was found for these details. Please create an account first."
-          : code === "auth/wrong-password"
-            ? "Incorrect email or password."
-            : cause instanceof Error
-              ? cause.message
-              : "Could not sign in. Please try again.",
-      );
+      setError(getLoginErrorMessage(cause));
       setSigningIn(false);
     }
   }
@@ -132,7 +124,10 @@ export default function Login() {
   return (
     <div className="grid min-h-dvh w-full lg:grid-cols-2">
       <section className="flex flex-col items-center justify-center bg-wash px-6 py-8 text-center sm:py-12 lg:min-h-dvh lg:px-12">
-        <Brackets animated className={`h-20 sm:h-28 lg:h-32 ${styles.brandMark}`} />
+        <Brackets
+          animated
+          className={`h-20 sm:h-28 lg:h-32 ${styles.brandMark}`}
+        />
         <h2 className="mt-5 text-xl font-semibold sm:mt-7 sm:text-2xl">
           GDG on Campus DBUU
         </h2>
@@ -227,17 +222,6 @@ export default function Login() {
               {signingIn ? "Signing in…" : "Log in with email"}
             </button>
           </form>
-          {error.includes("create an account first") && (
-            <p className="mt-3 text-sm text-mute">
-              New to GDG DBUU?{" "}
-              <Link
-                href={`/register?next=${encodeURIComponent(getSafeNext())}`}
-                className="font-medium text-gblue hover:underline"
-              >
-                Create an account
-              </Link>
-            </p>
-          )}
           <div
             className={`${styles.rise} mt-5`}
             style={{ animationDelay: "360ms" }}

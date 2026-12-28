@@ -1,6 +1,13 @@
 import { FieldValue } from "firebase-admin/firestore";
 import { NextResponse } from "next/server";
 import { getAdminFirestore, verifyRequestUser } from "@/lib/auth/server";
+import {
+  assertRegistrationIsNew,
+  decideEventRegistration,
+  decrementRegistrationCounts,
+  promoteWaitlistedCount,
+  type RegistrationPolicyEvent,
+} from "@/lib/event-registration-policy";
 
 export async function POST(
   request: Request,
@@ -24,58 +31,16 @@ export async function POST(
         tx.get(db.collection("platforms/gdg/users").doc(token.uid)),
       ]);
       if (!eventSnap.exists) throw new Error("Event not found.");
-      if (regSnap.exists)
-        throw new Error("You already have a registration for this event.");
+      assertRegistrationIsNew(regSnap.exists);
       const event = eventSnap.data()!;
-      const now = Date.now();
-      const start =
-        event.startAt?.toDate?.().getTime?.() ??
-        new Date(event.startAt).getTime();
-      const registration = event.registration ?? {};
-      if (event.status !== "published")
-        throw new Error("Registration is not available.");
-      if (
-        registration.open === false ||
-        (registration.opensAt &&
-          registration.opensAt.toDate().getTime() > now) ||
-        (registration.closesAt &&
-          registration.closesAt.toDate().getTime() < now) ||
-        start < now
-      )
-        throw new Error("Registration is closed.");
       const profile = userSnap.data() ?? {};
       const year = Number(profile.year) || 0;
-      const email = String(token.email ?? "").toLowerCase();
-      if (
-        registration.eligibility === "dbuu_only" &&
-        !email.endsWith("@dbuu.ac.in")
-      )
-        throw new Error("Only DBUU student accounts may register.");
-      if (
-        registration.eligibility === "restricted" &&
-        ((registration.allowedYears?.length &&
-          !registration.allowedYears.includes(year)) ||
-          (registration.allowedBranches?.length &&
-            !registration.allowedBranches.includes(profile.branch)))
-      )
-        throw new Error(
-          "Your profile does not meet the event eligibility requirements.",
-        );
-      const counts = event.counts ?? {
-        registered: 0,
-        waitlisted: 0,
-        attended: 0,
-      };
-      const full = Boolean(
-        registration.capacity && counts.registered >= registration.capacity,
-      );
-      if (full && !registration.waitlist)
-        throw new Error("This event is full.");
-      const status = full
-        ? "waitlisted"
-        : registration.requireApproval
-          ? "pending"
-          : "registered";
+      const decision = decideEventRegistration({
+        event: event as RegistrationPolicyEvent,
+        email: String(token.email ?? ""),
+        profile: { year, branch: profile.branch },
+        now: Date.now(),
+      });
       tx.create(registrationRef, {
         organizationId: "gdg",
         uid: token.uid,
@@ -85,18 +50,14 @@ export async function POST(
         course: profile.course ?? "",
         branch: profile.branch ?? "",
         year,
-        status,
+        status: decision.status,
         answers: {},
         registeredAt: FieldValue.serverTimestamp(),
       });
       tx.update(eventRef, {
-        counts: {
-          registered: counts.registered + (full ? 0 : 1),
-          waitlisted: counts.waitlisted + (full ? 1 : 0),
-          attended: counts.attended ?? 0,
-        },
+        counts: decision.counts,
       });
-      return status;
+      return decision.status;
     });
     return NextResponse.json({ status: result });
   } catch (error) {
@@ -137,23 +98,8 @@ export async function DELETE(
       if (["attended", "no_show"].includes(status))
         throw new Error("An attendance record cannot be cancelled.");
       const event = eventSnap.data()!;
-      const counts = event.counts ?? {
-        registered: 0,
-        waitlisted: 0,
-        attended: 0,
-      };
       const wasWaitlisted = status === "waitlisted";
-      let next = {
-        registered: Math.max(
-          0,
-          Number(counts.registered ?? 0) - (wasWaitlisted ? 0 : 1),
-        ),
-        waitlisted: Math.max(
-          0,
-          Number(counts.waitlisted ?? 0) - (wasWaitlisted ? 1 : 0),
-        ),
-        attended: Math.max(0, Number(counts.attended ?? 0)),
-      };
+      let next = decrementRegistrationCounts(event.counts ?? {}, status);
       let promoted: { ref: typeof ownRef } | undefined;
       if (
         !wasWaitlisted &&
@@ -169,11 +115,7 @@ export async function DELETE(
         );
         if (!waiting.empty) {
           promoted = waiting.docs[0];
-          next = {
-            ...next,
-            registered: next.registered + 1,
-            waitlisted: Math.max(0, next.waitlisted - 1),
-          };
+          next = promoteWaitlistedCount(next);
         }
       }
       tx.update(ownRef, {

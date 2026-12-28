@@ -146,16 +146,9 @@ service cloud.firestore {
 
         match /registrations/{uid} {
           allow read: if platformId == 'gdg' && (gdgStaff() || signedInAs(uid));
-          allow create: if platformId == 'gdg' && signedInAs(uid)
-            && request.resource.data.uid == uid
-            && request.resource.data.organizationId == 'gdg'
-            && request.resource.data.status in ['registered', 'waitlisted', 'pending']
-            && request.resource.data.registeredAt is timestamp;
-          allow update: if platformId == 'gdg' && (gdgStaff()
-            || (signedInAs(uid) && resource.data.uid == uid
-              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
-              && request.resource.data.status == 'cancelled'));
-          allow delete: if platformId == 'gdg' && gdgStaff();
+          // All registration lifecycle writes use authenticated server
+          // transactions so policy checks and event counts stay consistent.
+          allow create, update, delete: if false;
         }
 
         match /activity/{activityId} {

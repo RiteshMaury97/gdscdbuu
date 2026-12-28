@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { after } from "next/server";
 import { headers } from "next/headers";
+import { requestIdentity } from "@/lib/request-security";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import {
@@ -81,11 +82,7 @@ export default async function VerifyPage({
     cookies(),
   ]);
   const userAgent = requestHeaders.get("user-agent") ?? "";
-  const forwarded = requestHeaders
-    .get("x-forwarded-for")
-    ?.split(",")[0]
-    ?.trim();
-  const ip = forwarded || requestHeaders.get("x-real-ip") || "unknown";
+  const ip = requestIdentity(requestHeaders);
   let rate: Awaited<ReturnType<typeof allowVerifyRequest>>;
   try {
     rate = await allowVerifyRequest(ip);

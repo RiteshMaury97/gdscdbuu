@@ -3,6 +3,7 @@ import {
   checkPublicRateLimit,
   unsubscribeWithToken,
 } from "@/lib/mail/subscriptions";
+import { requestIdentity } from "@/lib/request-security";
 export const runtime = "nodejs";
 export async function POST(request: Request) {
   try {
@@ -18,9 +19,7 @@ export async function POST(request: Request) {
           .token ?? "",
       );
     if (!token) return new Response("Missing token", { status: 400 });
-    const ip =
-      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-      "unknown";
+    const ip = requestIdentity(request);
     await checkPublicRateLimit(ip, "unsubscribe", 20, 60 * 60 * 1000);
     const result = await unsubscribeWithToken(token);
     return new Response(result.ok ? "Unsubscribed" : result.message, {

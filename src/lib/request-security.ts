@@ -1,4 +1,5 @@
-import { clientEnv } from "@/lib/env";
+import { clientEnv, serverEnv } from "@/lib/env";
+import { trustedProxyAddress } from "@/lib/proxy-identity";
 
 export function hasSameOrigin(request: Request) {
   const origin = request.headers.get("origin");
@@ -10,13 +11,8 @@ export function hasSameOrigin(request: Request) {
   }
 }
 
-export function requestIdentity(request: Request) {
-  const forwarded = request.headers
-    .get("x-forwarded-for")
-    ?.split(",")[0]
-    ?.trim();
-  return (forwarded || request.headers.get("x-real-ip") || "unknown").slice(
-    0,
-    80,
-  );
+export function requestIdentity(source: Request | Headers) {
+  const headers = source instanceof Request ? source.headers : source;
+  const configured = serverEnv("TRUSTED_PROXY_IP_HEADER")?.trim().toLowerCase();
+  return trustedProxyAddress(headers, configured);
 }
