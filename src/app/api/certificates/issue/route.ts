@@ -12,6 +12,12 @@ import { createQrField } from "@/lib/certificates/types";
 import { qrColorPassesContrast } from "@/lib/certificates/render";
 import { DEFAULT_CERTIFICATE_PUBLIC_FIELDS } from "@/lib/certificates/privacy";
 import { sendMail } from "@/lib/mail/send";
+import { checkRateLimit } from "@/lib/rate-limit.server";
+import { hasSameOrigin, readJsonBody, requestIdentity } from "@/lib/request-security";
+import {
+  hasSecondFactor,
+  isRecentAuthentication,
+} from "@/lib/auth/security-policy";
 
 export const runtime = "nodejs";
 
@@ -53,6 +59,8 @@ function withQr(template: CertificateTemplate): CertificateField[] {
 }
 
 export async function POST(request: Request) {
+  if (!hasSameOrigin(request))
+    return NextResponse.json({ error: "Request rejected." }, { status: 403 });
   const sessionUser = await verifyRequestUser(request);
   if (!sessionUser)
     return NextResponse.json(
@@ -67,9 +75,47 @@ export async function POST(request: Request) {
     : String(roleDoc.data()?.organizations?.gdg?.role ?? "member");
   if (role !== "admin" && role !== "lead")
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (
+    !isRecentAuthentication(sessionUser.auth_time) ||
+    !hasSecondFactor(sessionUser.firebase?.sign_in_second_factor)
+  )
+    return NextResponse.json(
+      {
+        error: "Recent sign-in with MFA is required to issue certificates.",
+        stepUpUrl: "/settings/security?stepUp=required",
+      },
+      { status: 403 },
+    );
   try {
+    const [uidAllowed, ipAllowed] = await Promise.all([
+      checkRateLimit({
+        prefix: "gdg:v1:certificate-issue-uid",
+        identifier: sessionUser.uid,
+        maximum: 20,
+        windowMs: 60 * 60_000,
+        algorithm: "sliding",
+      }),
+      checkRateLimit({
+        prefix: "gdg:v1:certificate-issue-ip",
+        identifier: requestIdentity(request),
+        maximum: 40,
+        windowMs: 60 * 60_000,
+        algorithm: "sliding",
+      }),
+    ]);
+    if (!uidAllowed || !ipAllowed)
+      return NextResponse.json(
+        { error: "Too many certificate issuance requests. Try again later." },
+        { status: 429, headers: { "Retry-After": "3600" } },
+      );
     const origin = canonicalSiteUrl();
-    const body = (await request.json()) as {
+    const parsedBody = await readJsonBody(request, 64 * 1024);
+    if (!parsedBody.ok)
+      return NextResponse.json(
+        { error: "Certificate request is invalid or too large." },
+        { status: parsedBody.status },
+      );
+    const body = parsedBody.value as {
       templateId?: string;
       recipient?: {
         name?: string;

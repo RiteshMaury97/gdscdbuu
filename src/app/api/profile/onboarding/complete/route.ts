@@ -1,6 +1,6 @@
 import { FieldValue } from "firebase-admin/firestore";
 import { getAdminFirestore, verifyRequestUser } from "@/lib/auth/server";
-import { hasSameOrigin } from "@/lib/request-security";
+import { hasSameOrigin, readJsonBody } from "@/lib/request-security";
 import { gdgPaths } from "@/lib/firestore-paths";
 import { logInvitationActivity } from "@/lib/invitations";
 
@@ -18,7 +18,13 @@ export async function POST(request: Request) {
   const data = profile.data()!;
   if (data.onboardingStatus !== "profile-incomplete")
     return Response.json({ ok: true });
-  const body = (await request.json().catch(() => null)) as {
+  const parsed = await readJsonBody(request, 8192);
+  if (!parsed.ok)
+    return Response.json(
+      { error: "Profile fields are invalid." },
+      { status: parsed.status },
+    );
+  const body = parsed.value as {
     bio?: unknown;
     skills?: unknown;
     linkedin?: unknown;

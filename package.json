@@ -6,10 +6,11 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "node --experimental-strip-types tests/invitation-policy.test.ts && node --experimental-strip-types tests/team-documents.test.ts && node --experimental-strip-types tests/profile.test.ts && node --experimental-strip-types tests/sso.test.ts",
-    "test:phase3-rules": "firebase emulators:exec --only firestore --project demo-gdgdbuu-phase3 --config firebase.phase3-test.json \"node scripts/phase3-firestore-rules-check.mjs\"",
-    "test:phase4-rules": "firebase emulators:exec --only firestore --project demo-gdgdbuu-phase4 --config firebase.phase4-test.json \"node scripts/phase4-firestore-rules-check.mjs\"",
-    "test:phase5-rules": "firebase emulators:exec --only firestore --project demo-gdgdbuu-phase5 --config firebase.phase5-test.json \"node scripts/phase5-firestore-rules-check.mjs\"",
+    "test": "node --experimental-strip-types tests/invitation-policy.test.ts && node --experimental-strip-types tests/team-documents.test.ts && node --experimental-strip-types tests/profile.test.ts && node --experimental-strip-types tests/sso.test.ts && node --experimental-strip-types tests/password-reset-request.test.ts && node --experimental-strip-types tests/password-reset-completion.test.ts && node --experimental-strip-types tests/security-policy.test.ts && node --experimental-strip-types tests/login-error.test.ts && node --experimental-strip-types tests/event-registration-policy.test.ts && node --experimental-strip-types tests/imagekit-upload-policy.test.ts && node --experimental-strip-types tests/subscriber-spreadsheet.test.ts && node --experimental-strip-types tests/proxy-identity.test.ts",
+    "test:phase3-rules": "firebase emulators:exec --only firestore --project demo-gdgdbuu-phase3 --config firebase.json \"node scripts/phase3-firestore-rules-check.mjs\"",
+    "test:phase4-rules": "firebase emulators:exec --only firestore --project demo-gdgdbuu-phase4 --config firebase.json \"node scripts/phase4-firestore-rules-check.mjs\"",
+    "test:phase5-rules": "firebase emulators:exec --only firestore --project demo-gdgdbuu-phase5 --config firebase.json \"node scripts/phase5-firestore-rules-check.mjs\"",
+    "test:registration-rules": "firebase emulators:exec --only firestore --project demo-gdgdbuu-registration --config firebase.json \"node scripts/registration-firestore-rules-check.mjs\"",
     "lint": "eslint .",
     "migrate:firestore-platforms": "node --env-file=.env.local --import tsx scripts/migrate-firestore-platforms.ts",
     "migrate:global-identities": "node --env-file=.env.local --import tsx scripts/migrate-global-identities.ts",
@@ -17,11 +18,11 @@
   },
   "dependencies": {
     "@imagekit/next": "^2.1.6",
-    "@imgly/background-removal": "^1.7.0",
     "@upstash/ratelimit": "^2.2.4",
     "@upstash/redis": "^1.41.1",
     "firebase": "^11.0.0",
     "firebase-admin": "^14.5.1",
+    "isomorphic-dompurify": "^4.11.0",
     "jspdf": "^4.2.1",
     "jszip": "^3.10.2",
     "lucide-react": "^1.88.0",
@@ -31,7 +32,7 @@
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "three": "^0.187.0",
-    "xlsx": "^0.18.5"
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.0.0",
@@ -48,13 +49,11 @@
     "typescript": "^5"
   },
   "overrides": {
+    "@grpc/grpc-js": "^1.14.7",
     "jwks-rsa": {
       "jose": "4.15.9"
-    }
-  },
-  "allowScripts": {
-    "@firebase/util@1.12.1": true,
-    "core-js@3.51.0": true,
-    "protobufjs@7.6.6": true
+    },
+    "postcss": "^8.5.34",
+    "zod": "^4.6.6"
   }
 }

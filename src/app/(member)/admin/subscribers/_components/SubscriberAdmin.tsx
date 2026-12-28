@@ -4,6 +4,11 @@ import { useMemo, useRef, useState } from "react";
 import * as XLSX from "xlsx";
 import { formatDate } from "@/lib/date";
 import {
+  spreadsheetCellForExport,
+  subscriberImportLimits,
+  validateSubscriberSheetShape,
+} from "@/lib/subscriber-spreadsheet";
+import {
   addSubscriber,
   changeSubscriberStatus,
   deleteSubscriber,
@@ -145,12 +150,12 @@ export function SubscriberAdmin({
 
   function downloadExcel() {
     const data = filtered.map((row) => ({
-      Email: row.email,
-      Name: row.name,
-      Status: row.status,
-      Source: row.source,
-      Subscribed: row.createdAt ?? "",
-      "Last emailed": row.lastEmailedAt ?? "",
+      Email: spreadsheetCellForExport(row.email),
+      Name: spreadsheetCellForExport(row.name),
+      Status: spreadsheetCellForExport(row.status),
+      Source: spreadsheetCellForExport(row.source),
+      Subscribed: spreadsheetCellForExport(row.createdAt ?? ""),
+      "Last emailed": spreadsheetCellForExport(row.lastEmailedAt ?? ""),
     }));
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(
@@ -168,15 +173,21 @@ export function SubscriberAdmin({
       setNotice("Choose an .xlsx, .xls or .csv file.");
       return;
     }
-    if (file.size > 10 * 1024 * 1024) {
-      setNotice("Choose a file smaller than 10 MB.");
+    if (file.size > subscriberImportLimits.bytes) {
+      setNotice("Choose a file smaller than 2 MB.");
       return;
     }
     setNotice("");
     setFileName(file.name);
     setPreviewRows([]);
     try {
-      const workbook = XLSX.read(await file.arrayBuffer(), { type: "array" });
+      const workbook = XLSX.read(await file.arrayBuffer(), {
+        type: "array",
+        sheetRows: 1002,
+        bookSheets: true,
+      });
+      if (workbook.SheetNames.length > subscriberImportLimits.sheets)
+        throw new Error("The workbook has too many worksheets.");
       const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
       if (!firstSheet) throw new Error("The workbook has no worksheets.");
       const matrix = XLSX.utils.sheet_to_json<unknown[]>(firstSheet, {
@@ -184,13 +195,24 @@ export function SubscriberAdmin({
         raw: false,
         defval: "",
       });
+      if (
+        !validateSubscriberSheetShape(
+          matrix.length,
+          matrix.map((row) => row.length),
+        )
+      )
+        throw new Error("Use at most 1,000 rows and 20 columns.");
+      if (matrix[0]?.some((value) => typeof value !== "string"))
+        throw new Error("Column headers must be plain text.");
       const header = (matrix[0] ?? []).map((value) =>
-        String(value).trim().toLowerCase(),
+        (value as string).trim().toLowerCase(),
       );
       const emailColumn = header.indexOf("email");
       const nameColumn = header.indexOf("name");
       if (emailColumn < 0)
         throw new Error('The first sheet needs an "email" column.');
+      if (new Set(header).size !== header.length)
+        throw new Error("Column headers must be unique.");
       const seen = new Set<string>();
       const ready: ImportRow[] = [];
       let skippedCount = 0;
@@ -199,6 +221,10 @@ export function SubscriberAdmin({
       );
       for (const values of matrix.slice(1)) {
         const cells = values as unknown[];
+        if (cells.some((cell) => cell !== "" && typeof cell !== "string")) {
+          skippedCount++;
+          continue;
+        }
         const address = String(cells[emailColumn] ?? "")
           .trim()
           .toLowerCase();
@@ -208,6 +234,8 @@ export function SubscriberAdmin({
         if (
           !emailPattern.test(address) ||
           address.length > 320 ||
+          personName.length > 80 ||
+          /[\r\n\0]/.test(address) ||
           existing.has(address) ||
           seen.has(address)
         ) {

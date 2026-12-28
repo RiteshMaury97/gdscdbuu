@@ -39,7 +39,8 @@ export type ServerEnvName =
   | "AUTH_CLIENT_ID"
   | "AUTH_CLIENT_SECRET"
   | "AUTH_REDIRECT_URI"
-  | "AUTH_BROKER_URL";
+  | "AUTH_BROKER_URL"
+  | "TRUSTED_PROXY_IP_HEADER";
 
 export class MissingEnvError extends Error {
   constructor(readonly envName: ServerEnvName) {

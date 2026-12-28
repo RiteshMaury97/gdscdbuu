@@ -4,6 +4,7 @@ import {
   checkPublicRateLimit,
   confirmSubscription,
 } from "@/lib/mail/subscriptions";
+import { requestIdentity } from "@/lib/request-security";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Confirm newsletter subscription" };
 export default async function ConfirmNewsletter({
@@ -17,9 +18,7 @@ export default async function ConfirmNewsletter({
     message: "This confirmation link is invalid or expired.",
   };
   try {
-    const ip =
-      (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() ??
-      "unknown";
+    const ip = requestIdentity(await headers());
     await checkPublicRateLimit(ip, "confirm", 20, 60 * 60 * 1000);
     result = await confirmSubscription(token);
   } catch (error) {

@@ -1,6 +1,9 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { requireUser, getAdminFirestore } from "@/lib/auth/server";
+import {
+  requireRecentRole,
+  getAdminFirestore,
+} from "@/lib/auth/server";
 import { serverEnv } from "@/lib/env";
 import { isSuperadmin } from "@/lib/admin-access";
 import { recordCentralActivity } from "@/lib/identity.server";
@@ -16,7 +19,8 @@ import {
 } from "@/lib/sso/sessions.server";
 
 async function requireSuperadmin() {
-  const user = await requireUser();
+  const user = await requireRecentRole(["admin"]);
+  if (!user) throw new Error("Admin access is required.");
   if (!isSuperadmin(user.uid)) throw new Error("Superadmin access required.");
   return user;
 }

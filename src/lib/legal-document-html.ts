@@ -22,8 +22,6 @@ const allowedTags = new Set([
   "u",
   "ul",
 ]);
-const blockedContentTags =
-  /<(script|style|iframe|object|embed|svg|math|template)\b[^>]*>[\s\S]*?<\/\1\s*>/gi;
 const colorPattern =
   /^(?:#[\da-f]{3,8}|rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\))$/i;
 
@@ -81,8 +79,13 @@ function safeAttributes(tag: string, name: string) {
 
 /** Keep the small formatting subset supported by the legal document editor. */
 export function sanitizeLegalHtml(value: string) {
-  const withoutBlockedContent = value.replace(blockedContentTags, "");
-  return withoutBlockedContent.replace(/<[^>]*>/g, (tag) => {
+  const parsed = DOMPurify.sanitize(value, {
+    ALLOWED_TAGS: [...allowedTags],
+    ALLOWED_ATTR: ["href", "style", "color"],
+    ALLOW_DATA_ATTR: false,
+    ALLOW_ARIA_ATTR: false,
+  });
+  return parsed.replace(/<[^>]*>/g, (tag) => {
     const match = tag.match(/^<\s*(\/?)\s*([a-z][a-z\d-]*)\b/i);
     if (!match) return "";
     const closing = match[1] === "/";
@@ -102,3 +105,4 @@ export function legalHtmlText(value: string) {
     .replace(/&(?:amp|lt|gt|quot|#39);/gi, " ")
     .trim();
 }
+import DOMPurify from "isomorphic-dompurify";

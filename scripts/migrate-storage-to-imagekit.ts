@@ -1,6 +1,7 @@
 import { cert, getApps, initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 
+async function main() {
 const dryRun =
   process.argv.includes("--dry-run") || !process.argv.includes("--execute");
 const projectId = process.env.FIREBASE_ADMIN_PROJECT_ID;
@@ -149,3 +150,13 @@ if (dryRun)
   console.log(
     "No data was changed. Run with --execute only after reviewing this output.",
   );
+}
+
+void main().catch((error: unknown) => {
+  console.error(
+    error instanceof Error
+      ? error.message
+      : "Storage-to-ImageKit migration failed.",
+  );
+  process.exitCode = 1;
+});

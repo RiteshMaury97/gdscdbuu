@@ -6,6 +6,7 @@ import { useState } from "react";
 import {
   createUserWithEmailAndPassword,
   GoogleAuthProvider,
+  sendEmailVerification,
   signInWithPopup,
   updateProfile,
 } from "firebase/auth";
@@ -20,6 +21,8 @@ export default function RegisterForm({ nextPath }: { nextPath: string }) {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
+  const [verificationPending, setVerificationPending] = useState(false);
+  const [verificationMessage, setVerificationMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const passwordStrength =
     password.length === 0
@@ -150,17 +153,9 @@ export default function RegisterForm({ nextPath }: { nextPath: string }) {
         updatedAt: serverTimestamp(),
       });
       await batch.commit();
-      const token = await credential.user.getIdToken();
-      const response = await fetch("/api/auth/session", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { authorization: `Bearer ${token}` },
-      });
-      if (!response.ok)
-        throw new Error(
-          "Your account was created, but we could not start your session. Please log in.",
-        );
-      window.location.replace(nextPath);
+      await sendEmailVerification(credential.user);
+      setVerificationPending(true);
+      setVerificationMessage(`Verification link sent to ${credential.user.email}.`);
     } catch (cause) {
       const code = (cause as { code?: string }).code;
       setError(
@@ -207,7 +202,13 @@ export default function RegisterForm({ nextPath }: { nextPath: string }) {
               Use your email or continue with Google.
             </p>
           </div>
-          <form onSubmit={register} className="mt-7 space-y-4 text-left">
+          {verificationPending ? (
+            <section className="mt-7 rounded-2xl border border-line bg-card p-5" aria-labelledby="verify-email-title">
+              <h2 id="verify-email-title" className="text-lg font-semibold text-ink">Verify your email</h2>
+              <p role="status" className="mt-2 text-sm text-mute">{verificationMessage} Open the link in that message, then log in to continue.</p>
+              <Link href={`/login?next=${encodeURIComponent(nextPath)}`} className="mt-4 inline-flex rounded-full bg-gblue px-5 py-2.5 text-sm font-medium text-on-blue">Go to log in</Link>
+            </section>
+          ) : <form onSubmit={register} className="mt-7 space-y-4 text-left">
             <div className={styles.rise} style={{ animationDelay: "120ms" }}>
               <label
                 htmlFor="register-name"
@@ -300,8 +301,8 @@ export default function RegisterForm({ nextPath }: { nextPath: string }) {
             >
               {busy ? "Creating account…" : "Create account"}
             </button>
-          </form>
-          <div
+          </form>}
+          {!verificationPending && <div
             className={`${styles.rise} mt-5`}
             style={{ animationDelay: "360ms" }}
           >
@@ -318,7 +319,7 @@ export default function RegisterForm({ nextPath }: { nextPath: string }) {
             >
               Continue with Google
             </button>
-          </div>
+          </div>}
           {!isFirebaseConfigured && (
             <p role="status" className="mt-3 text-sm text-mute">
               Account creation is temporarily unavailable. Please contact the

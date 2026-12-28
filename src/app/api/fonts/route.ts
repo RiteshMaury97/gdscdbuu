@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { serverEnv } from "@/lib/env";
 
-export const revalidate = 86400;
+export const dynamic = "force-dynamic";
 
 const FALLBACK = [
   ["Outfit", "sans-serif"],
@@ -33,7 +33,7 @@ export async function GET() {
     const response = await fetch(
       `https://www.googleapis.com/webfonts/v1/webfonts?key=${encodeURIComponent(key)}&sort=popularity`,
       {
-        next: { revalidate: 86400 },
+        cache: "no-store",
       },
     );
     if (!response.ok)

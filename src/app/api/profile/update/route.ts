@@ -1,10 +1,8 @@
 import { FieldValue } from "firebase-admin/firestore";
 import { getAdminFirestore, verifyRequestUser } from "@/lib/auth/server";
 import { gdgPaths } from "@/lib/firestore-paths";
-import { hasSameOrigin } from "@/lib/request-security";
-import {
-  applyInvitationRateLimit,
-} from "@/lib/invitations";
+import { hasSameOrigin, readJsonBody } from "@/lib/request-security";
+import { applyInvitationRateLimit } from "@/lib/invitations";
 import { parsePersonalProfileInput } from "@/lib/profile-update";
 import { recordCentralActivity } from "@/lib/identity.server";
 import { randomUUID } from "node:crypto";
@@ -21,9 +19,10 @@ export async function GET(request: Request) {
     .get();
   const entry = team.docs[0]?.data();
   const slug = entry?.visible === true ? entry.slug : null;
-  const profileUrl = typeof slug === "string" && /^[a-z0-9-]{1,70}$/.test(slug)
-    ? `/team/${slug}`
-    : null;
+  const profileUrl =
+    typeof slug === "string" && /^[a-z0-9-]{1,70}$/.test(slug)
+      ? `/team/${slug}`
+      : null;
   return Response.json({ profileUrl });
 }
 
@@ -45,10 +44,15 @@ export async function PUT(request: Request) {
       { error: "Please wait before updating your profile again." },
       { status: 429 },
     );
-  const body = await request.json().catch(() => null);
+  const parsed = await readJsonBody(request, 16 * 1024);
+  if (!parsed.ok)
+    return Response.json(
+      { error: "Profile request is invalid or too large." },
+      { status: parsed.status },
+    );
   let profile;
   try {
-    profile = parsePersonalProfileInput(body, identity.uid);
+    profile = parsePersonalProfileInput(parsed.value, identity.uid);
   } catch (error) {
     return Response.json(
       {
@@ -78,7 +82,10 @@ export async function PUT(request: Request) {
       if (!user.exists || user.data()?.status === "suspended")
         throw new Error("Profile unavailable.");
       previousLinkedin = String(user.data()?.linkedin ?? "");
-      visibilityChanged = profile.hasProfessionalFields && JSON.stringify(user.data()?.professionalVisibility ?? {}) !== JSON.stringify(profile.professionalVisibility);
+      visibilityChanged =
+        profile.hasProfessionalFields &&
+        JSON.stringify(user.data()?.professionalVisibility ?? {}) !==
+          JSON.stringify(profile.professionalVisibility);
       const patch = {
         bio: profile.bio,
         skills: profile.skills,
@@ -100,8 +107,7 @@ export async function PUT(request: Request) {
         updatedAt: FieldValue.serverTimestamp(),
       };
       transaction.update(userRef, patch);
-      if (!team.empty)
-        publicTeamSlug = String(team.docs[0].data().slug ?? "");
+      if (!team.empty) publicTeamSlug = String(team.docs[0].data().slug ?? "");
       if (!team.empty)
         transaction.update(team.docs[0].ref, {
           bio: profile.bio.slice(0, 160),
@@ -138,7 +144,8 @@ export async function PUT(request: Request) {
       targetType: "member_profile",
       targetId: identity.uid,
       targetMemberUid: identity.uid,
-      correlationId: request.headers.get("x-request-id")?.slice(0, 128) ?? randomUUID(),
+      correlationId:
+        request.headers.get("x-request-id")?.slice(0, 128) ?? randomUUID(),
       success: true,
     });
     if (previousLinkedin !== profile.linkedin)
@@ -147,11 +154,14 @@ export async function PUT(request: Request) {
         platform: "gdg",
         website: "gdgdbuu",
         type: "LINKEDIN_PROFILE_LINK_UPDATED",
-        description: profile.linkedin ? "Member added or changed their LinkedIn profile link." : "Member removed their LinkedIn profile link.",
+        description: profile.linkedin
+          ? "Member added or changed their LinkedIn profile link."
+          : "Member removed their LinkedIn profile link.",
         targetType: "member_profile",
         targetId: identity.uid,
         targetMemberUid: identity.uid,
-        correlationId: request.headers.get("x-request-id")?.slice(0, 128) ?? randomUUID(),
+        correlationId:
+          request.headers.get("x-request-id")?.slice(0, 128) ?? randomUUID(),
         success: true,
       });
     if (visibilityChanged)
@@ -164,7 +174,8 @@ export async function PUT(request: Request) {
         targetType: "member_profile",
         targetId: identity.uid,
         targetMemberUid: identity.uid,
-        correlationId: request.headers.get("x-request-id")?.slice(0, 128) ?? randomUUID(),
+        correlationId:
+          request.headers.get("x-request-id")?.slice(0, 128) ?? randomUUID(),
         success: true,
       });
     revalidatePath("/team");

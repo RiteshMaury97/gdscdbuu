@@ -105,7 +105,42 @@ export default function SettingsForm({ initial, account }: Props) {
   const [active, setActive] = useState("account");
   const [messages, setMessages] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
+  const [exportBusy, setExportBusy] = useState(false);
+  const [exportMessage, setExportMessage] = useState("");
   const dirty = JSON.stringify(saved) !== JSON.stringify(draft);
+
+  async function downloadData() {
+    setExportBusy(true);
+    setExportMessage("");
+    try {
+      const response = await fetch("/api/profile/export", {
+        cache: "no-store",
+        credentials: "same-origin",
+      });
+      if (!response.ok) {
+        const result = (await response.json().catch(() => null)) as
+          | { error?: string }
+          | null;
+        throw new Error(result?.error || "Could not download your data.");
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `gdg-dbuu-data-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setExportMessage("Your data export has downloaded.");
+    } catch (cause) {
+      setExportMessage(
+        cause instanceof Error ? cause.message : "Could not download your data.",
+      );
+    } finally {
+      setExportBusy(false);
+    }
+  }
 
   useEffect(() => {
     const beforeUnload = (event: BeforeUnloadEvent) => {
@@ -493,19 +528,24 @@ export default function SettingsForm({ initial, account }: Props) {
             <div>
               <p className="font-medium text-ink">Download my data</p>
               <p className="text-sm text-mute">
-                Profile, settings and registrations as JSON.
+              Profile, registrations, certificates and newsletter status as JSON.
               </p>
             </div>
             <button
               type="button"
-              disabled
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-line px-4 py-2.5 text-sm font-medium text-ink opacity-50"
-              title="Data export is not available yet"
+              onClick={() => void downloadData()}
+              disabled={exportBusy}
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-line px-4 py-2.5 text-sm font-medium text-ink disabled:opacity-50"
             >
               <Download aria-hidden="true" className="size-4" />
-              Download
+              {exportBusy ? "Preparing…" : "Download"}
             </button>
           </div>
+          {exportMessage && (
+            <p role="status" className="mt-3 text-sm text-mute">
+              {exportMessage}
+            </p>
+          )}
           <p className="mt-3 text-xs text-mute">
             Stored data includes your member profile, event registrations,
             certificate metadata and newsletter preference.

@@ -4,6 +4,7 @@ import {
   checkPublicRateLimit,
   unsubscribeWithToken,
 } from "@/lib/mail/subscriptions";
+import { requestIdentity } from "@/lib/request-security";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Unsubscribe" };
 export default async function UnsubscribePage({
@@ -15,9 +16,7 @@ export default async function UnsubscribePage({
   let message = "This unsubscribe link is invalid or expired.";
   let ok = false;
   try {
-    const ip =
-      (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() ??
-      "unknown";
+    const ip = requestIdentity(await headers());
     await checkPublicRateLimit(ip, "unsubscribe-page", 20, 60 * 60 * 1000);
     const result = await unsubscribeWithToken(token);
     ok = result.ok;

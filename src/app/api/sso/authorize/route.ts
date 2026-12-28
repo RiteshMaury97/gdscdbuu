@@ -15,6 +15,7 @@ import {
   validateSsoScopes,
 } from "@/lib/sso/protocol";
 import { checkSsoRateLimit, storeAuthorizationCode } from "@/lib/sso/transactions.server";
+import { requestIdentity } from "@/lib/request-security";
 
 export const runtime = "nodejs";
 
@@ -33,7 +34,7 @@ export async function GET(request: Request) {
   const nonce = params.get("nonce") ?? "";
   const challenge = params.get("code_challenge") ?? "";
   const challengeMethod = params.get("code_challenge_method") ?? "";
-  const remote = request.headers.get("x-forwarded-for")?.split(",", 1)[0]?.trim() ?? "unknown";
+  const remote = requestIdentity(request);
   const allowed = await checkSsoRateLimit(hashOpaqueValue(`authorize:${clientId}:${remote}`), 60);
   if (!allowed) {
     await recordCentralActivity({ uid: "sso-system", platform: "gdg", website: runtimeConfig.issuer, type: "SSO_RATE_LIMITED", description: "An SSO authorization request exceeded its rate limit.", targetType: "sso_client", targetId: clientId.slice(0, 64), success: false });
@@ -139,6 +140,8 @@ export async function GET(request: Request) {
       redirectUri,
       codeChallenge: challenge,
       nonce,
+      ...(session.secondFactor ? { secondFactor: session.secondFactor } : {}),
+      authTime: Math.floor((session.authTime ?? session.createdAt) / 1000),
       scopes: requestedScopes,
       createdAt: now,
       expiresAt: now + ttl * 1000,

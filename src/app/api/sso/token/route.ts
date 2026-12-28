@@ -12,6 +12,7 @@ import {
 import { hashOpaqueValue } from "@/lib/sso/protocol";
 import { currentSessionRuntime } from "@/lib/sso/sessions.server";
 import { recordVerifiedSsoPlatform } from "@/lib/sso/sources.server";
+import { readRequestBytes, requestIdentity } from "@/lib/request-security";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,23 +25,65 @@ export async function POST(request: Request) {
       { status: 503 },
     );
   try {
-    const contentLength = Number(request.headers.get("content-length") ?? "0");
-    if (Number.isFinite(contentLength) && contentLength > 16_384)
+    const boundedBody = await readRequestBytes(request, 16_384);
+    if (!boundedBody.ok)
       return NextResponse.json(
         { error: "Token request is too large." },
-        { status: 413 },
+        { status: boundedBody.status },
       );
-    const form = await request.formData();
-    const clientId = String(form.get("client_id") ?? "");
-    const clientSecret = String(form.get("client_secret") ?? "");
-    const code = String(form.get("code") ?? "");
-    const redirectUri = String(form.get("redirect_uri") ?? "");
-    const verifier = String(form.get("code_verifier") ?? "");
-    const grantType = String(form.get("grant_type") ?? "");
+    const headers = new Headers(request.headers);
+    headers.delete("content-length");
+    const form = await new Request(request.url, {
+      method: "POST",
+      headers,
+      body: boundedBody.bytes as BodyInit,
+    }).formData();
+    const allowedFields = new Set([
+      "grant_type",
+      "client_id",
+      "client_secret",
+      "code",
+      "redirect_uri",
+      "code_verifier",
+    ]);
+    const formKeys = [...form.keys()];
+    if (
+      formKeys.length !== allowedFields.size ||
+      formKeys.some((key) => !allowedFields.has(key)) ||
+      new Set(formKeys).size !== allowedFields.size
+    )
+      return NextResponse.json(
+        { error: "Client or token request is invalid." },
+        { status: 400 },
+      );
+    const values = Object.fromEntries(
+      [...allowedFields].map((key) => [key, form.get(key)]),
+    );
+    if (Object.values(values).some((value) => typeof value !== "string"))
+      return NextResponse.json(
+        { error: "Client or token request is invalid." },
+        { status: 400 },
+      );
+    const clientId = values.client_id as string;
+    const clientSecret = values.client_secret as string;
+    const code = values.code as string;
+    const redirectUri = values.redirect_uri as string;
+    const verifier = values.code_verifier as string;
+    const grantType = values.grant_type as string;
+    if (
+      clientId.length > 128 ||
+      clientSecret.length > 512 ||
+      code.length > 100 ||
+      redirectUri.length > 2048 ||
+      verifier.length > 128 ||
+      grantType.length > 40
+    )
+      return NextResponse.json(
+        { error: "Client or token request is invalid." },
+        { status: 400 },
+      );
     const allowed = await checkSsoRateLimit(
-      hashOpaqueValue(
-        `token:${clientId}:${request.headers.get("x-forwarded-for") ?? "unknown"}`,
-      ),
+      hashOpaqueValue(`token:${clientId}:${requestIdentity(request)}`),
       60,
     );
     if (!allowed) {
@@ -119,6 +162,10 @@ export async function POST(request: Request) {
         iat: now,
         exp: now + 300,
         nonce: transaction.nonce,
+        auth_time: transaction.authTime ?? now,
+        ...(transaction.secondFactor
+          ? { amr: [transaction.secondFactor] }
+          : {}),
         ...(transaction.scopes.includes("email") &&
         typeof identity.data()?.email === "string"
           ? {

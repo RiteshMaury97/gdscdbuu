@@ -2,6 +2,11 @@ import { NextResponse } from "next/server";
 import { checkPublicRateLimit } from "@/lib/mail/subscriptions";
 import { MailSendError, sendMail } from "@/lib/mail/send";
 import { contactEmail, contactInquiryForms, contactTopics } from "@/lib/data";
+import {
+  hasSameOrigin,
+  readRequestBytes,
+  requestIdentity,
+} from "@/lib/request-security";
 
 export const runtime = "nodejs";
 
@@ -28,21 +33,38 @@ function validWebUrl(value: string) {
 }
 
 export async function POST(request: Request) {
-  const contentLength = Number(request.headers.get("content-length") ?? "0");
-  if (Number.isFinite(contentLength) && contentLength > 5_750_000)
+  if (!hasSameOrigin(request))
+    return NextResponse.json({ error: "Request rejected." }, { status: 403 });
+
+  const boundedBody = await readRequestBytes(request, 5_750_000);
+  if (!boundedBody.ok)
     return NextResponse.json(
-      { error: "Supporting proof must be 5 MB or smaller." },
-      { status: 413 },
+      {
+        error:
+          boundedBody.status === 413
+            ? "Supporting proof must be 5 MB or smaller."
+            : "Invalid form submission.",
+      },
+      { status: boundedBody.status },
     );
 
   let formData: FormData;
   try {
-    formData = await request.formData();
+    const headers = new Headers(request.headers);
+    headers.delete("content-length");
+    formData = await new Request(request.url, {
+      method: "POST",
+      headers,
+      body: boundedBody.bytes as BodyInit,
+    }).formData();
   } catch {
-    return NextResponse.json({ error: "Invalid form submission." }, { status: 400 });
+    return NextResponse.json(
+      { error: "Invalid form submission." },
+      { status: 400 },
+    );
   }
 
-  if (textValue(formData.get("website")))
+  if (textValue(formData.get("websiteConfirm")))
     return NextResponse.json({ message: "Your message has been sent." });
 
   const topicValue = textValue(formData.get("topic"));
@@ -53,6 +75,33 @@ export async function POST(request: Request) {
     );
   const topic = topicValue as keyof typeof contactInquiryForms;
   const inquiry = contactInquiryForms[topic];
+  const allowedFields = new Set([
+    "topic",
+    "name",
+    "email",
+    "phone",
+    "message",
+    "consent",
+    "websiteConfirm",
+    ...inquiry.fields.map((field) => field.name),
+  ]);
+  if (
+    [...formData.keys()].some((key) => !allowedFields.has(key)) ||
+    ["topic", "name", "email", "phone", "message", "consent", "websiteConfirm"]
+      .some((key) => formData.getAll(key).length > 1) ||
+    inquiry.fields.some(
+      (field) =>
+        (field.kind !== "checkboxes" &&
+          formData.getAll(field.name).length > 1) ||
+        (field.kind === "checkboxes" &&
+          new Set(formData.getAll(field.name)).size !==
+            formData.getAll(field.name).length),
+    )
+  )
+    return NextResponse.json(
+      { error: "Invalid form submission." },
+      { status: 400 },
+    );
   const name = textValue(formData.get("name"));
   const email = textValue(formData.get("email"));
   const phone = textValue(formData.get("phone"));
@@ -84,7 +133,10 @@ export async function POST(request: Request) {
     if (field.kind === "file") continue;
     const values =
       field.kind === "checkboxes"
-        ? formData.getAll(field.name).filter((value): value is string => typeof value === "string").map((value) => value.trim())
+        ? formData
+            .getAll(field.name)
+            .filter((value): value is string => typeof value === "string")
+            .map((value) => value.trim())
         : [textValue(formData.get(field.name))];
     if (field.required && values.every((value) => !value))
       return NextResponse.json(
@@ -119,10 +171,16 @@ export async function POST(request: Request) {
           { error: `Keep “${field.label}” under 1,000 characters.` },
           { status: 400 },
         );
-    if (values.some(Boolean)) answers.push([field.label, values.filter(Boolean).join(", ")]);
+    if (values.some(Boolean))
+      answers.push([field.label, values.filter(Boolean).join(", ")]);
   }
 
   const proofValue = formData.get("supportingProof");
+  if (proofValue && typeof proofValue === "string")
+    return NextResponse.json(
+      { error: "Invalid supporting proof file." },
+      { status: 400 },
+    );
   let attachment:
     | { filename: string; content: Buffer; contentType: string }
     | undefined;
@@ -139,18 +197,44 @@ export async function POST(request: Request) {
         { error: "Upload a PDF, PNG, JPG, or WebP file up to 5 MB." },
         { status: 400 },
       );
+    const proofBytes = new Uint8Array(await proofValue.arrayBuffer());
+    const startsWith = (signature: number[]) =>
+      signature.every((byte, index) => proofBytes[index] === byte);
+    const isPng =
+      proofBytes.length >= 8 &&
+      startsWith([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const isJpeg = startsWith([0xff, 0xd8, 0xff]);
+    const isWebp =
+      proofBytes.length >= 12 &&
+      String.fromCharCode(...proofBytes.subarray(0, 4)) === "RIFF" &&
+      String.fromCharCode(...proofBytes.subarray(8, 12)) === "WEBP";
+    const isPdf = String.fromCharCode(...proofBytes.subarray(0, 5)) === "%PDF-";
+    if (
+      (proofValue.type === "application/pdf" && !isPdf) ||
+      (proofValue.type === "image/png" && !isPng) ||
+      (proofValue.type === "image/jpeg" && !isJpeg) ||
+      (proofValue.type === "image/webp" && !isWebp)
+    )
+      return NextResponse.json(
+        {
+          error:
+            "The uploaded file contents do not match the selected file type.",
+        },
+        { status: 400 },
+      );
     const baseName = proofValue.name
       .replace(/[^a-zA-Z0-9._-]+/g, "_")
       .slice(0, 80);
     attachment = {
-      filename: baseName.endsWith(extension) ? baseName : `supporting-proof${extension}`,
-      content: Buffer.from(await proofValue.arrayBuffer()),
+      filename: baseName.endsWith(extension)
+        ? baseName
+        : `supporting-proof${extension}`,
+      content: Buffer.from(proofBytes),
       contentType: proofValue.type,
     };
   }
 
-  const ip =
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+  const ip = requestIdentity(request);
 
   try {
     await checkPublicRateLimit(ip, "contact", 5, 60 * 60 * 1000);
@@ -162,7 +246,10 @@ export async function POST(request: Request) {
     const safePhone = escapeHtml(phone);
     const safeMessage = escapeHtml(message).replaceAll("\n", "<br>");
     const detailHtml = answers
-      .map(([label, value]) => `<p><strong>${escapeHtml(label)}:</strong> ${escapeHtml(value).replaceAll("\n", "<br>")}</p>`)
+      .map(
+        ([label, value]) =>
+          `<p><strong>${escapeHtml(label)}:</strong> ${escapeHtml(value).replaceAll("\n", "<br>")}</p>`,
+      )
       .join("");
     await sendMail({
       to: contactEmail,

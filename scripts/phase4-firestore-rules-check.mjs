@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 
 const projectId = "demo-gdgdbuu-phase4";
-const base = `http://127.0.0.1:8181/v1/projects/${projectId}/databases/(default)/documents/platforms/gdg`;
+const emulatorHost = process.env.FIRESTORE_EMULATOR_HOST ?? "127.0.0.1:8080";
+const base = `http://${emulatorHost}/v1/projects/${projectId}/databases/(default)/documents/platforms/gdg`;
 const collections = [
   "tasks",
   "taskAssignments",

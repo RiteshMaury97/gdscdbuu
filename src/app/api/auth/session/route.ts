@@ -16,12 +16,22 @@ import {
   createRedisSession,
   sessionCookieMaxAgeSeconds,
 } from "@/lib/sso/sessions.server";
+import { describeSessionDevice } from "@/lib/sso/session-policy";
+import {
+  listManagedSessions,
+  registerFirebaseSession,
+} from "@/lib/auth/server";
+import { sendMail } from "@/lib/mail/send";
+import { checkRateLimit } from "@/lib/rate-limit.server";
+import { hasSameOrigin, requestIdentity } from "@/lib/request-security";
 
 export const runtime = "nodejs";
 export async function POST(request: Request) {
+  if (!hasSameOrigin(request))
+    return NextResponse.json({ error: "Request rejected." }, { status: 403 });
   const authorization = request.headers.get("authorization");
   const token = authorization?.match(/^Bearer\s+(.+)$/i)?.[1];
-  if (!token)
+  if (!token || token.length > 8192)
     return NextResponse.json(
       { error: "Sign in is required." },
       { status: 401 },
@@ -40,6 +50,37 @@ export async function POST(request: Request) {
       );
     const db = getAdminFirestore();
     const decoded = await getAuth().verifyIdToken(token, true);
+    if (runtime.platform === "gdg" && decoded.email_verified !== true) {
+      return NextResponse.json(
+        {
+          error:
+            "Verify your email address before using your GDG DBUU account.",
+          code: "EMAIL_VERIFICATION_REQUIRED",
+        },
+        { status: 403 },
+      );
+    }
+    const [uidAllowed, ipAllowed] = await Promise.all([
+      checkRateLimit({
+        prefix: "gdg:v1:auth-session-uid",
+        identifier: decoded.uid,
+        maximum: 30,
+        windowMs: 60 * 60_000,
+        algorithm: "sliding",
+      }),
+      checkRateLimit({
+        prefix: "gdg:v1:auth-session-ip",
+        identifier: requestIdentity(request),
+        maximum: 120,
+        windowMs: 60 * 60_000,
+        algorithm: "sliding",
+      }),
+    ]);
+    if (!uidAllowed || !ipAllowed)
+      return NextResponse.json(
+        { error: "Too many sign-in attempts. Try again later." },
+        { status: 429, headers: { "Retry-After": "3600" } },
+      );
     const profileRef =
       runtime.platform === "broker"
         ? db.doc(`globalUsers/${decoded.uid}`)
@@ -96,6 +137,15 @@ export async function POST(request: Request) {
       );
     }
     const profileData = profile.data();
+    const device = describeSessionDevice(request.headers.get("user-agent"));
+    const knownSessions = await listManagedSessions(
+      decoded.uid,
+      runtime.platform,
+      "",
+    );
+    const newDevice = !knownSessions.some(
+      (session) => session.device === device,
+    );
     if (
       runtime.platform === "gdg" &&
       accessRef &&
@@ -124,8 +174,23 @@ export async function POST(request: Request) {
     }
     const cookie =
       runtime.backend === "redis"
-        ? (await createRedisSession(decoded.uid, runtime.platform)).cookie
+        ? (
+            await createRedisSession(
+              decoded.uid,
+              runtime.platform,
+              decoded.firebase?.sign_in_second_factor,
+              device,
+              decoded.auth_time * 1000,
+            )
+          ).cookie
         : await createSessionCookie(token);
+    if (runtime.backend === "firebase")
+      await registerFirebaseSession(
+        cookie,
+        decoded,
+        runtime.platform,
+        request.headers.get("user-agent"),
+      );
     const name = String(
       profileData?.displayName ?? decoded.name ?? "Member",
     ).slice(0, 100);
@@ -167,6 +232,16 @@ export async function POST(request: Request) {
         { error: "Could not finish preparing your account session." },
         { status: 503 },
       );
+    }
+    if (newDevice) {
+      const email = String(profileData?.email ?? decoded.email ?? "");
+      if (email.includes("@"))
+        await sendMail({
+          to: email,
+          subject: "New sign-in to your GDG DBUU account",
+          text: `A new sign-in to your GDG on Campus DBUU account was recorded from ${device}. If this was not you, reset your password and review active sessions in Settings > Security.`,
+          html: `<p>A new sign-in to your GDG on Campus DBUU account was recorded from <strong>${device}</strong>.</p><p>If this was not you, reset your password and review active sessions in Settings &gt; Security.</p>`,
+        }).catch(() => undefined);
     }
     const response = NextResponse.json({ ok: true });
     response.cookies.set(activeSessionCookieName(), cookie, {

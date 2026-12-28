@@ -110,6 +110,8 @@ export type IdTokenClaims = {
   iat: number;
   exp: number;
   nonce: string;
+  auth_time?: number;
+  amr?: string[];
   email?: string;
   email_verified?: boolean;
   name?: string;
@@ -172,6 +174,7 @@ export function verifyClientIdToken(
     data.iss !== expected.issuer ||
     data.aud !== expected.audience ||
     data.nonce !== expected.nonce ||
+    (data.auth_time !== undefined && typeof data.auth_time !== "number") ||
     typeof data.sub !== "string" ||
     !data.sub ||
     typeof data.exp !== "number" ||
@@ -179,6 +182,12 @@ export function verifyClientIdToken(
     typeof data.iat !== "number" ||
     data.iat > nowSeconds + 60 ||
     data.exp - data.iat > 600
+  )
+    return null;
+  if (
+    data.amr !== undefined &&
+    (!Array.isArray(data.amr) ||
+      data.amr.some((item) => typeof item !== "string"))
   )
     return null;
   return data as unknown as IdTokenClaims;

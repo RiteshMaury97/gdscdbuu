@@ -13,6 +13,9 @@ export type RedisSession = {
   lastActivityAt: number;
   expiresAt: number;
   absoluteExpiresAt: number;
+  authTime?: number;
+  secondFactor?: string;
+  device?: string;
   revoked: false;
 };
 
@@ -52,6 +55,9 @@ function parseRecord(parsed: unknown): RedisSession | null {
     typeof record.lastActivityAt !== "number" ||
     typeof record.expiresAt !== "number" ||
     typeof record.absoluteExpiresAt !== "number" ||
+    (record.secondFactor !== undefined &&
+      typeof record.secondFactor !== "string") ||
+    (record.device !== undefined && typeof record.device !== "string") ||
     record.revoked !== false
   )
     return null;
@@ -61,6 +67,9 @@ function parseRecord(parsed: unknown): RedisSession | null {
 export async function createRedisSession(
   uid: string,
   platform = runtimeConfig().platform,
+  secondFactor?: string,
+  device?: string,
+  authTime = Date.now(),
 ) {
   if (!uid || uid.length > 160) throw new Error("Session identity is invalid.");
   const config = runtimeConfig();
@@ -86,6 +95,9 @@ export async function createRedisSession(
     lastActivityAt: now,
     expiresAt,
     absoluteExpiresAt,
+    authTime: Math.min(authTime, now),
+    ...(secondFactor ? { secondFactor } : {}),
+    ...(device ? { device: device.slice(0, 80) } : {}),
     revoked: false,
   };
   const redis = await getRedisClient();
@@ -136,15 +148,15 @@ export async function verifyRedisSession(
   const redis = await getRedisClient();
   const preliminary = parseRecord(await redis.get<unknown>(sessionKey(idHash)));
   if (!preliminary || preliminary.platform !== expectedPlatform) return null;
-  const raw = await redis.eval<string[], unknown>(touchScript, [
+  const raw = await redis.eval<string[], unknown>(
+    touchScript,
+    [
       sessionKey(idHash),
       userIndexKey(preliminary.uid),
       platformIndexKey(preliminary.platform, preliminary.uid),
-    ], [
-      String(Date.now()),
-      String(config.idleTimeoutSeconds),
-      expectedPlatform,
-    ]);
+    ],
+    [String(Date.now()), String(config.idleTimeoutSeconds), expectedPlatform],
+  );
   return parseRecord(raw);
 }
 
@@ -164,11 +176,15 @@ export async function revokeRedisSession(token: string) {
   const redis = await getRedisClient();
   const record = parseRecord(await redis.get<unknown>(sessionKey(hash)));
   if (!record) return false;
-  const result = await redis.eval<[], number>(revokeScript, [
+  const result = await redis.eval<[], number>(
+    revokeScript,
+    [
       sessionKey(hash),
       userIndexKey(record.uid),
       platformIndexKey(record.platform, record.uid),
-    ], []);
+    ],
+    [],
+  );
   return Number(result) === 1;
 }
 
@@ -191,7 +207,11 @@ return count
 
 export async function revokeAllRedisSessions(uid: string) {
   const redis = await getRedisClient();
-  const result = await redis.eval<[], number>(revokeAllScript, [userIndexKey(uid)], []);
+  const result = await redis.eval<[], number>(
+    revokeAllScript,
+    [userIndexKey(uid)],
+    [],
+  );
   return Number(result);
 }
 
@@ -216,6 +236,7 @@ export async function listRedisSessions(
         lastActivityAt: record.lastActivityAt,
         expiresAt: record.expiresAt,
         absoluteExpiresAt: record.absoluteExpiresAt,
+        ...(record.device ? { device: record.device } : {}),
       },
     ];
   });
@@ -226,11 +247,15 @@ export async function revokeRedisSessionByHash(idHash: string) {
   const redis = await getRedisClient();
   const record = parseRecord(await redis.get<unknown>(sessionKey(idHash)));
   if (!record) return false;
-  const result = await redis.eval<[], number>(revokeScript, [
+  const result = await redis.eval<[], number>(
+    revokeScript,
+    [
       sessionKey(idHash),
       userIndexKey(record.uid),
       platformIndexKey(record.platform, record.uid),
-    ], []);
+    ],
+    [],
+  );
   return Number(result) === 1;
 }
 

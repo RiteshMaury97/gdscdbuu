@@ -4,6 +4,9 @@ import { globalIdentityPath } from "@/lib/firestore-paths";
 import { getSsoClient } from "@/lib/sso/clients.server";
 import { readOpaqueAccessToken } from "@/lib/sso/transactions.server";
 import { currentSessionRuntime } from "@/lib/sso/sessions.server";
+import { checkSsoRateLimit } from "@/lib/sso/transactions.server";
+import { hashOpaqueValue } from "@/lib/sso/protocol";
+import { requestIdentity } from "@/lib/request-security";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,6 +24,17 @@ export async function GET(request: Request) {
     const record = await readOpaqueAccessToken(token);
     if (!record)
       return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
+    const allowed = await checkSsoRateLimit(
+      hashOpaqueValue(
+        `userinfo:${record.clientId}:${requestIdentity(request)}`,
+      ),
+      60,
+    );
+    if (!allowed)
+      return NextResponse.json(
+        { error: "Too many userinfo requests." },
+        { status: 429, headers: { "Retry-After": "60" } },
+      );
     const client = await getSsoClient(record.clientId);
     if (!client?.active)
       return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
