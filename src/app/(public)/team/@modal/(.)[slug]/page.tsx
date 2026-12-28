@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { redirect } from "next/navigation";
 import TeamModal from "../../_components/TeamModal";
 import TeamMemberDetail from "../../_components/TeamMemberDetail";
 import { getPublicTeamMember, getPublicTeamMembers } from "@/lib/team.server";
@@ -17,7 +17,10 @@ export default async function TeamMemberModalPage({
     getMasterData("team-groups"),
     getMasterData("team-sessions"),
   ]);
-  if (!member) notFound();
+  // A soft navigation from /team can match this profile interceptor before a
+  // sibling route such as /team/todo. A hard navigation lets Next resolve the
+  // canonical static route (or the full profile page's 404) correctly.
+  if (!member) redirect(`/team/${encodeURIComponent(slug)}`);
   const sessionMembers = members.filter(
     (candidate) => candidate.session === member.session,
   );

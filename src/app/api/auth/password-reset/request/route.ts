@@ -54,14 +54,7 @@ export async function POST(request: Request) {
       .catch(() => null);
     // Email ownership is proved by consuming the one-time link. This also lets
     // Google-only members set an email/password credential for the first time.
-    if (!user)
-      return NextResponse.json(
-        {
-          error:
-            "No account was found for this email. Please create an account first.",
-        },
-        { status: 404 },
-      );
+    if (!user) return NextResponse.json(generic);
 
     const emailHash = hashEmail(email);
     const allowed = await checkRateLimit({

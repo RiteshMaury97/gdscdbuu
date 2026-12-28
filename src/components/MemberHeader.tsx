@@ -29,8 +29,8 @@ export default function MemberHeader({
 }) {
   const { theme, setTheme } = useTheme();
   return (
-    <header className="sticky top-3 z-40 mx-3 mt-3 rounded-[24px] border border-border bg-card shadow-sm sm:mx-5 lg:mx-8">
-      <div className="flex h-[62px] min-w-0 items-center gap-2 px-2.5 sm:gap-3 sm:px-4">
+    <header className="sticky top-3 z-40 mx-3 mt-3 rounded-[24px] border border-line bg-card shadow-sm sm:mx-5 lg:mx-8">
+      <div className="flex h-16 min-w-0 items-center gap-2 px-2.5 sm:gap-3 sm:px-4">
         <button
           ref={sidebarToggleRef}
           type="button"
@@ -82,6 +82,7 @@ export default function MemberHeader({
             type="button"
             onClick={() => void setTheme(theme === "dark" ? "light" : "dark")}
             aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
+            title={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
             className="grid size-10 shrink-0 place-items-center rounded-full border border-border text-mute hover:bg-wash hover:text-ink"
           >
             {theme === "dark" ? (
@@ -96,7 +97,7 @@ export default function MemberHeader({
       </div>
       <div
         aria-hidden="true"
-        className="mx-4 mb-1 flex h-1 overflow-hidden rounded-full"
+        className="mx-0 mb-0 flex h-[3px] overflow-hidden rounded-b-[24px]"
       >
         <span className="flex-1 bg-gblue" />
         <span className="flex-1 bg-gred" />

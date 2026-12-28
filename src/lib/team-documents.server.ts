@@ -706,14 +706,28 @@ export async function saveLegalDocumentDraft(input: {
   if (input.type !== "privacy-policy" && input.type !== "terms-and-conditions")
     throw new Error("Choose a supported legal document.");
   const title = text(input.title, 160, "Document title");
-  if (!title || !isValidIsoDate(input.effectiveDate))
-    throw new Error("Enter a title and valid effective date.");
+  if (
+    !title ||
+    (input.effectiveDate !== "" && !isValidIsoDate(input.effectiveDate))
+  )
+    throw new Error(
+      "Enter a title and valid effective date, or leave it blank for a draft.",
+    );
   const sections = validateLegalSections(input.sections);
   const db = getAdminFirestore();
   const docRef = db.collection(legalDocuments).doc(input.type);
   const versionRef = db.collection(legalVersions).doc();
   const result = await db.runTransaction(async (tx) => {
     const current = await tx.get(docRef);
+    const currentData = current.data();
+    if (
+      !current.exists ||
+      (!String(currentData?.draftVersionId ?? "") &&
+        !String(currentData?.publishedVersionId ?? ""))
+    )
+      throw new Error(
+        "This policy is not initialized. Existing privacy and terms policies can be updated, but new policies cannot be created here.",
+      );
     const version = Math.max(1, Number(current.data()?.nextVersion ?? 1));
     tx.create(versionRef, {
       documentId: input.type,
@@ -770,6 +784,10 @@ export async function publishLegalDocument(input: {
     if (!versionSnap.exists || version?.documentId !== input.type)
       throw new Error("The policy version was not found.");
     const sections = validateLegalSections(version.sections);
+    if (!isValidIsoDate(String(version.effectiveDate ?? "")))
+      throw new Error(
+        "Set a valid effective date before publishing this policy.",
+      );
     const placeholder = sections.some((section) =>
       /\[\s*draft\b|replace with approved|\btodo\b/i.test(section.body),
     );
@@ -856,26 +874,30 @@ export async function archiveLegalDocument(type: LegalDocumentType) {
 
 export async function getLegalDocumentAdminData() {
   const db = getAdminFirestore();
-  const snapshot = await db.collection(legalDocuments).get();
+  const [snapshot, historySnapshot] = await Promise.all([
+    db.collection(legalDocuments).get(),
+    db.collection(legalVersions).get(),
+  ]);
   return Promise.all(
     snapshot.docs.map(async (doc) => {
       const data = doc.data();
       const draftId = String(data.draftVersionId ?? "");
       const publishedId = String(data.publishedVersionId ?? "");
-      const [draftSnap, publishedSnap, historySnap] = await Promise.all([
+      const [draftSnap, publishedSnap] = await Promise.all([
         draftId
           ? db.collection(legalVersions).doc(draftId).get()
           : Promise.resolve(null),
         publishedId
           ? db.collection(legalVersions).doc(publishedId).get()
           : Promise.resolve(null),
-        db
-          .collection(legalVersions)
-          .where("documentId", "==", doc.id)
-          .orderBy("version", "desc")
-          .limit(50)
-          .get(),
       ]);
+      const history = historySnapshot.docs
+        .filter((item) => item.data().documentId === doc.id)
+        .sort(
+          (a, b) =>
+            Number(b.data().version ?? 1) - Number(a.data().version ?? 1),
+        )
+        .slice(0, 50);
       const getVersion = (snap: FirebaseFirestore.DocumentSnapshot | null) =>
         snap?.exists
           ? {
@@ -883,6 +905,7 @@ export async function getLegalDocumentAdminData() {
               version: Number(snap.data()?.version ?? 1),
               title: String(snap.data()?.title ?? data.title ?? "Policy"),
               effectiveDate: String(snap.data()?.effectiveDate ?? ""),
+              createdAt: dateIso(snap.data()?.createdAt),
               sections: Array.isArray(snap.data()?.sections)
                 ? (snap.data()?.sections as DocumentSection[])
                 : [],
@@ -896,11 +919,12 @@ export async function getLegalDocumentAdminData() {
         active: data.active !== false,
         draft: getVersion(draftSnap),
         published: getVersion(publishedSnap),
-        history: historySnap.docs.map((item) => ({
+        history: history.map((item) => ({
           id: item.id,
           version: Number(item.data().version ?? 1),
           title: String(item.data().title ?? "Policy"),
           effectiveDate: String(item.data().effectiveDate ?? ""),
+          createdAt: dateIso(item.data().createdAt),
           contentHash: String(item.data().contentHash ?? ""),
           sections: Array.isArray(item.data().sections)
             ? (item.data().sections as DocumentSection[])

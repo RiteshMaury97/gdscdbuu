@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { checkPublicRateLimit } from "@/lib/mail/subscriptions";
 import { MailSendError, sendMail } from "@/lib/mail/send";
-import { contactEmail, contactTopics } from "@/lib/data";
+import { contactEmail, contactInquiryForms, contactTopics } from "@/lib/data";
 
 export const runtime = "nodejs";
 
@@ -14,41 +14,139 @@ function escapeHtml(value: string) {
     .replaceAll("'", "&#39;");
 }
 
-export async function POST(request: Request) {
-  let body: {
-    topic?: unknown;
-    name?: unknown;
-    email?: unknown;
-    message?: unknown;
-    website?: unknown;
-  };
+function textValue(value: FormDataEntryValue | null) {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function validWebUrl(value: string) {
   try {
-    body = (await request.json()) as typeof body;
+    const url = new URL(value);
+    return url.protocol === "https:" || url.protocol === "http:";
   } catch {
-    return NextResponse.json({ error: "Invalid request." }, { status: 400 });
+    return false;
+  }
+}
+
+export async function POST(request: Request) {
+  const contentLength = Number(request.headers.get("content-length") ?? "0");
+  if (Number.isFinite(contentLength) && contentLength > 5_750_000)
+    return NextResponse.json(
+      { error: "Supporting proof must be 5 MB or smaller." },
+      { status: 413 },
+    );
+
+  let formData: FormData;
+  try {
+    formData = await request.formData();
+  } catch {
+    return NextResponse.json({ error: "Invalid form submission." }, { status: 400 });
   }
 
-  if (typeof body.website === "string" && body.website.trim())
+  if (textValue(formData.get("website")))
     return NextResponse.json({ message: "Your message has been sent." });
 
-  const topic = typeof body.topic === "string" ? body.topic : "";
-  const name = typeof body.name === "string" ? body.name.trim() : "";
-  const email = typeof body.email === "string" ? body.email.trim() : "";
-  const message = typeof body.message === "string" ? body.message.trim() : "";
-
-  if (
-    !(contactTopics as readonly string[]).includes(topic) ||
-    name.length < 2 ||
-    name.length > 80 ||
-    email.length > 320 ||
-    !/^\S+@\S+\.\S+$/.test(email) ||
-    message.length < 10 ||
-    message.length > 1000
-  ) {
+  const topicValue = textValue(formData.get("topic"));
+  if (!(contactTopics as readonly string[]).includes(topicValue))
     return NextResponse.json(
-      { error: "Check your name, email and message, then try again." },
+      { error: "Choose an inquiry type and try again." },
       { status: 400 },
     );
+  const topic = topicValue as keyof typeof contactInquiryForms;
+  const inquiry = contactInquiryForms[topic];
+  const name = textValue(formData.get("name"));
+  const email = textValue(formData.get("email"));
+  const phone = textValue(formData.get("phone"));
+  const message = textValue(formData.get("message"));
+  const consent = textValue(formData.get("consent"));
+  const commonValid =
+    name.length >= 2 &&
+    name.length <= 80 &&
+    email.length <= 320 &&
+    /^\S+@\S+\.\S+$/.test(email) &&
+    phone.length >= 7 &&
+    phone.length <= 30 &&
+    /^[+()\d.\s-]+$/.test(phone) &&
+    phone.replace(/\D/g, "").length >= 7 &&
+    message.length >= 10 &&
+    message.length <= 1000 &&
+    consent === "yes";
+  if (!commonValid)
+    return NextResponse.json(
+      {
+        error:
+          "Check the required contact details, message, and privacy consent, then try again.",
+      },
+      { status: 400 },
+    );
+
+  const answers: Array<[string, string]> = [];
+  for (const field of inquiry.fields) {
+    if (field.kind === "file") continue;
+    const values =
+      field.kind === "checkboxes"
+        ? formData.getAll(field.name).filter((value): value is string => typeof value === "string").map((value) => value.trim())
+        : [textValue(formData.get(field.name))];
+    if (field.required && values.every((value) => !value))
+      return NextResponse.json(
+        { error: `Please answer “${field.label}”.` },
+        { status: 400 },
+      );
+    if (field.kind === "select") {
+      const selected = values[0];
+      const options: readonly string[] = field.options;
+      if (selected && !options.includes(selected))
+        return NextResponse.json(
+          { error: `Choose a valid answer for “${field.label}”.` },
+          { status: 400 },
+        );
+    }
+    if (field.kind === "checkboxes") {
+      const options: readonly string[] = field.options;
+      if (values.some((value) => !options.includes(value)))
+        return NextResponse.json(
+          { error: `Choose valid answers for “${field.label}”.` },
+          { status: 400 },
+        );
+    }
+    if (field.kind === "url" && values[0] && !validWebUrl(values[0]))
+      return NextResponse.json(
+        { error: `Enter a valid web address for “${field.label}”.` },
+        { status: 400 },
+      );
+    for (const value of values)
+      if (value.length > 1000)
+        return NextResponse.json(
+          { error: `Keep “${field.label}” under 1,000 characters.` },
+          { status: 400 },
+        );
+    if (values.some(Boolean)) answers.push([field.label, values.filter(Boolean).join(", ")]);
+  }
+
+  const proofValue = formData.get("supportingProof");
+  let attachment:
+    | { filename: string; content: Buffer; contentType: string }
+    | undefined;
+  if (proofValue && typeof proofValue !== "string" && proofValue.size > 0) {
+    const allowedTypes: Record<string, string> = {
+      "application/pdf": ".pdf",
+      "image/png": ".png",
+      "image/jpeg": ".jpg",
+      "image/webp": ".webp",
+    };
+    const extension = allowedTypes[proofValue.type];
+    if (!extension || proofValue.size > 5 * 1024 * 1024)
+      return NextResponse.json(
+        { error: "Upload a PDF, PNG, JPG, or WebP file up to 5 MB." },
+        { status: 400 },
+      );
+    const baseName = proofValue.name
+      .replace(/[^a-zA-Z0-9._-]+/g, "_")
+      .slice(0, 80);
+    attachment = {
+      filename: baseName.endsWith(extension) ? baseName : `supporting-proof${extension}`,
+      content: Buffer.from(await proofValue.arrayBuffer()),
+      contentType: proofValue.type,
+    };
   }
 
   const ip =
@@ -56,17 +154,25 @@ export async function POST(request: Request) {
 
   try {
     await checkPublicRateLimit(ip, "contact", 5, 60 * 60 * 1000);
+    const detailText = answers
+      .map(([label, value]) => `${label}: ${value}`)
+      .join("\n");
     const safeName = escapeHtml(name);
     const safeEmail = escapeHtml(email);
+    const safePhone = escapeHtml(phone);
     const safeMessage = escapeHtml(message).replaceAll("\n", "<br>");
+    const detailHtml = answers
+      .map(([label, value]) => `<p><strong>${escapeHtml(label)}:</strong> ${escapeHtml(value).replaceAll("\n", "<br>")}</p>`)
+      .join("");
     await sendMail({
       to: contactEmail,
       replyTo: email,
       subject: `[Contact] ${topic}: ${name.slice(0, 60).replace(/[\r\n]+/g, " ")}`,
-      text: `New contact message\n\nTopic: ${topic}\nName: ${name}\nEmail: ${email}\n\n${message}`,
-      html: `<h2>New contact message</h2><p><strong>Topic:</strong> ${escapeHtml(topic)}</p><p><strong>Name:</strong> ${safeName}</p><p><strong>Email:</strong> ${safeEmail}</p><p>${safeMessage}</p>`,
+      text: `New contact inquiry\n\nInquiry: ${topic}\nName: ${name}\nEmail: ${email}\nPhone: ${phone}\nPrivacy consent: yes\n\n${detailText}\n\n${inquiry.messageLabel}:\n${message}${attachment ? `\n\nSupporting proof attached: ${attachment.filename}` : ""}`,
+      html: `<h2>New contact inquiry: ${escapeHtml(topic)}</h2><p><strong>Name:</strong> ${safeName}</p><p><strong>Email:</strong> ${safeEmail}</p><p><strong>Phone:</strong> ${safePhone}</p><p><strong>Privacy consent:</strong> Yes</p>${detailHtml}<h3>${escapeHtml(inquiry.messageLabel)}</h3><p>${safeMessage}</p>`,
+      attachments: attachment ? [attachment] : undefined,
     });
-    return NextResponse.json({ message: "Your message has been sent." });
+    return NextResponse.json({ message: "Your inquiry has been sent." });
   } catch (error) {
     if (error instanceof Error && error.message.startsWith("Too many requests"))
       return NextResponse.json(

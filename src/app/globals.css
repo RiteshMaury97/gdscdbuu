@@ -92,6 +92,100 @@
   --font-sans: Outfit, "Segoe UI", Arial, sans-serif;
 }
 
+#theme-wave {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  overflow: hidden;
+  pointer-events: none;
+}
+#theme-wave[hidden] {
+  display: none;
+}
+#theme-wave > div {
+  position: absolute;
+  top: 0;
+  left: -10%;
+  width: 120%;
+  height: 140vh;
+  color: var(--wave-color, #fff);
+  transform: translateY(100vh);
+}
+#theme-wave > div > svg {
+  width: 100%;
+  height: 100%;
+  fill: currentColor;
+}
+.theme-wave-eye {
+  position: absolute;
+  top: 44%;
+  width: 13vmin;
+  height: 5vmin;
+  border-radius: 50%;
+  background: #ff2a2a;
+  box-shadow: 0 0 40px 12px rgb(255 42 42 / 0.55);
+}
+.theme-wave-eye-left {
+  left: 32%;
+  rotate: 16deg;
+}
+.theme-wave-eye-right {
+  right: 32%;
+  rotate: -16deg;
+}
+.member-sidebar-nav {
+  scrollbar-width: none;
+}
+.member-sidebar-nav::-webkit-scrollbar {
+  display: none;
+}
+#theme-wave[data-mode="light"] .theme-wave-eye {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes public-nav-enter {
+    from {
+      opacity: 0;
+      transform: translateY(-14px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .public-nav-shell {
+    animation: public-nav-enter 420ms ease-out both;
+  }
+
+  .public-mobile-menu {
+    animation: public-nav-enter 220ms ease-out both;
+  }
+
+  .public-nav-join {
+    transition:
+      transform 150ms ease,
+      box-shadow 180ms ease,
+      background-color 180ms ease;
+  }
+
+  .public-nav-join:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px color-mix(in srgb, var(--gblue) 28%, transparent);
+  }
+
+  .nav-active-pill {
+    transition:
+      transform 280ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      width 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-active-pill {
+    transition: none !important;
+  }
+}
+
 .legal-document-content p,
 .legal-document-content div {
   margin-block: 0.5rem;
@@ -153,6 +247,13 @@ body {
 ::placeholder {
   color: var(--mute);
   opacity: 1;
+}
+.contact-control:user-invalid {
+  border-color: color-mix(in srgb, var(--gred) 72%, var(--line));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--gred) 18%, transparent);
+}
+.contact-control:user-invalid:focus-visible {
+  outline-color: var(--gred);
 }
 input:-webkit-autofill,
 input:-webkit-autofill:hover,
