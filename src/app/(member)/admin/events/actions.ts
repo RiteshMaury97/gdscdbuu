@@ -65,20 +65,16 @@ export async function saveEvent(form: FormData) {
     throw new Error("End date and time must be after the start.");
   if (status === "published" && !dbCover)
     throw new Error("Upload a cover image before publishing.");
-  if (
-    status === "published" &&
-    eventTypes.length &&
-    !eventTypes.some((item) => item.value === type) &&
-    existing?.data()?.type !== type
-  )
-    throw new Error("Choose an event type from master data.");
-  if (
-    status === "published" &&
-    eventModes.length &&
-    !eventModes.some((item) => item.value === mode) &&
-    existing?.data()?.mode !== mode
-  )
-    throw new Error("Choose an event mode from master data.");
+  const typeIsVisible = eventTypes.some(
+    (item) => item.value === type && item.on !== false,
+  );
+  if (!typeIsVisible && existing?.data()?.type !== type)
+    throw new Error("Choose a visible event type from master data.");
+  const modeIsVisible = eventModes.some(
+    (item) => item.value === mode && item.on !== false,
+  );
+  if (!modeIsVisible && existing?.data()?.mode !== mode)
+    throw new Error("Choose a visible event mode from master data.");
   const collisions = await db
     .collection("platforms/gdg/events")
     .where("slug", "==", safeSlug)

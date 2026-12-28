@@ -52,8 +52,10 @@ export default async function TeamMemberPage({
       <TeamMemberDetail
         member={member}
         groupLabel={
-          groups.find((group) => group.value === member.group)?.label ??
-          member.group
+          groups.find((group) => group.value === member.group)?.on === false
+            ? "Other team members"
+            : (groups.find((group) => group.value === member.group)?.label ??
+              member.group)
         }
         sessionLabel={
           sessions.find((session) => session.value === member.session)?.label ??

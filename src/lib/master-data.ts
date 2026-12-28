@@ -8,7 +8,7 @@ export type MasterDataCategory =
   | "profile-interests"
   | "study-years";
 
-export type MasterDataItem = { value: string; label: string };
+export type MasterDataItem = { value: string; label: string; on?: boolean };
 
 export const masterDataCategories: Record<
   MasterDataCategory,

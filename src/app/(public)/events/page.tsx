@@ -92,5 +92,16 @@ export default async function EventsPage() {
     day: "2-digit",
   }).format(new Date());
 
-  return <EventsExplorer events={eventsWithLabels} today={today} />;
+  const filterableTypes = eventTypes
+    .filter((eventType) => eventType.on !== false)
+    .map(
+      (eventType) => eventTypeLabels.get(eventType.value) ?? eventType.label,
+    );
+  return (
+    <EventsExplorer
+      events={eventsWithLabels}
+      today={today}
+      filterableTypes={filterableTypes}
+    />
+  );
 }

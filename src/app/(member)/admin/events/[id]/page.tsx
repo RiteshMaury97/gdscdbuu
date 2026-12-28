@@ -76,6 +76,12 @@ export default async function EditEventPage({
     },
     featured: Boolean(data.featured),
   };
+  const availableEventModes = eventModes.filter(
+    (item) => item.on !== false || item.value === initial.mode,
+  );
+  const availableEventTypes = eventTypes.filter(
+    (item) => item.on !== false || item.value === initial.type,
+  );
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -100,16 +106,26 @@ export default async function EditEventPage({
         id={id}
         initial={initial}
         eventTypes={[
-          ...eventTypes,
-          ...(eventTypes.some((item) => item.value === initial.type)
+          ...availableEventTypes,
+          ...(availableEventTypes.some((item) => item.value === initial.type)
             ? []
-            : [{ value: String(initial.type), label: String(initial.type) }]),
+            : [
+                {
+                  value: String(initial.type),
+                  label: `${String(initial.type)} (hidden)`,
+                },
+              ]),
         ]}
         eventModes={[
-          ...eventModes,
-          ...(eventModes.some((item) => item.value === initial.mode)
+          ...availableEventModes,
+          ...(availableEventModes.some((item) => item.value === initial.mode)
             ? []
-            : [{ value: String(initial.mode), label: String(initial.mode) }]),
+            : [
+                {
+                  value: String(initial.mode),
+                  label: `${String(initial.mode)} (hidden)`,
+                },
+              ]),
         ]}
       />
     </div>

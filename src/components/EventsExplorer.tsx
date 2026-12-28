@@ -23,16 +23,27 @@ function localDateKey(value: string) {
 export default function EventsExplorer({
   events,
   today,
+  filterableTypes,
 }: {
   events: EventItem[];
   today: string;
+  filterableTypes?: string[];
 }) {
   const [when, setWhen] = useState<When>("upcoming");
   const [type, setType] = useState("All");
-  const types = useMemo(
-    () => ["All", ...Array.from(new Set(events.map((event) => event.tag)))],
-    [events],
-  );
+  const types = useMemo(() => {
+    const available = filterableTypes ? new Set(filterableTypes) : null;
+    return [
+      "All",
+      ...Array.from(
+        new Set(
+          events
+            .map((event) => event.tag)
+            .filter((tag) => !available || available.has(tag)),
+        ),
+      ),
+    ];
+  }, [events, filterableTypes]);
 
   const list = useMemo(() => {
     const isPast = (event: EventItem) =>

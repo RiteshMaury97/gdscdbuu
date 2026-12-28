@@ -44,6 +44,12 @@ export async function saveMasterData(
     label: String(item.label ?? "")
       .trim()
       .slice(0, 80),
+    ...(category === "profile-interests" ||
+    category === "team-groups" ||
+    category === "event-modes" ||
+    category === "event-types"
+      ? { on: item.on !== false }
+      : {}),
   }));
   if (items.some((item) => !item.value || !item.label))
     return {
@@ -55,6 +61,17 @@ export async function saveMasterData(
     return {
       success: false as const,
       error: "Option values must be unique, ignoring letter case.",
+    };
+  if (
+    (category === "profile-interests" ||
+      category === "team-groups" ||
+      category === "event-modes" ||
+      category === "event-types") &&
+    new Set(items.map((item) => item.label.toLowerCase())).size !== items.length
+  )
+    return {
+      success: false as const,
+      error: "Profile interest labels must be unique, ignoring letter case.",
     };
   if (
     category === "study-years" &&
@@ -80,6 +97,26 @@ export async function saveMasterData(
       success: false as const,
       error:
         "Event modes must use the supported values offline, online or hybrid.",
+    };
+  if (
+    category === "event-modes" &&
+    (items.length !== EVENT_MODES.length ||
+      EVENT_MODES.some((mode) => !items.some((item) => item.value === mode)))
+  )
+    return {
+      success: false as const,
+      error:
+        "Keep all three supported event modes: offline, online and hybrid.",
+    };
+  if (category === "event-modes" && items.every((item) => item.on === false))
+    return {
+      success: false as const,
+      error: "Keep at least one event mode visible in the event editor.",
+    };
+  if (category === "event-types" && items.every((item) => item.on === false))
+    return {
+      success: false as const,
+      error: "Keep at least one event type visible in the event editor.",
     };
 
   const firestore = getAdminFirestore();

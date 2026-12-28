@@ -267,7 +267,9 @@ export default function ProfileOverview({
             <ul className="flex flex-wrap gap-2">
               {(profile.interests.length
                 ? profile.interests
-                : interestOptions.map((item) => item.value)
+                : interestOptions
+                    .filter((item) => item.on !== false)
+                    .map((item) => item.value)
               ).map((interest) => (
                 <li
                   key={interest}
