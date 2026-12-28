@@ -4,7 +4,11 @@ The official community website for the Google Developer Group on Campus chapter
 at Dev Bhoomi Uttarakhand University. The site includes public chapter pages,
 member accounts, event registration, member and team administration, invitations,
 newsletter operations, and certificates.
+## 💖 Support My Work
 
+If you find my projects useful, consider supporting my open-source work.
+
+[![Sponsor](https://img.shields.io/badge/Sponsor-GitHub-EA4AAA?logo=githubsponsors)](https://github.com/sponsors/RiteshMaury97)
 ## Table of contents
 
 - [Overview](#overview)
