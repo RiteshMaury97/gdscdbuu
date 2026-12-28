@@ -2,6 +2,7 @@ import "server-only";
 import { FieldValue } from "firebase-admin/firestore";
 import { getAdminFirestore } from "@/lib/auth/server";
 import { globalActivityPath, globalIdentityPath } from "@/lib/firestore-paths";
+import type { PlatformId } from "@/lib/firestore-paths";
 import {
   buildCentralActivityRecord,
   type CentralActivityValue,
@@ -84,12 +85,16 @@ export async function syncGlobalIdentity(input: {
   displayName: string;
   photoURL: string;
   emailVerified: boolean;
+  platform?: PlatformId;
 }) {
   const db = getAdminFirestore();
   const ref = db.doc(globalIdentityPath(input.uid));
+  const sourceRef = db.doc(`memberSources/${input.uid}`);
   await db.runTransaction(async (transaction) => {
     const snapshot = await transaction.get(ref);
+    const source = await transaction.get(sourceRef);
     const previousCreatedAt = snapshot.data()?.createdAt;
+    const createdAt = previousCreatedAt ?? FieldValue.serverTimestamp();
     transaction.set(
       ref,
       {
@@ -98,11 +103,32 @@ export async function syncGlobalIdentity(input: {
         displayName: input.displayName,
         photoURL: input.photoURL,
         emailVerified: input.emailVerified,
-        createdAt: previousCreatedAt ?? FieldValue.serverTimestamp(),
+        createdAt,
         updatedAt: FieldValue.serverTimestamp(),
       },
       { merge: true },
     );
+    if (source.exists) {
+      if (input.platform) {
+        transaction.set(
+          sourceRef,
+          {
+            platforms: FieldValue.arrayUnion(input.platform),
+            updatedAt: FieldValue.serverTimestamp(),
+          },
+          { merge: true },
+        );
+      }
+      return;
+    }
+    transaction.create(sourceRef, {
+      firstPlatform:
+        !snapshot.exists && input.platform ? input.platform : "Unknown",
+      firstRegisteredAt: createdAt,
+      firstPlatformPending: !snapshot.exists && !input.platform,
+      platforms: input.platform ? [input.platform] : [],
+      updatedAt: FieldValue.serverTimestamp(),
+    });
   });
 }
 
