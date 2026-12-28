@@ -23,15 +23,6 @@ const statusLabels: Record<string, string> = {
   completed: "Completed",
   cancelled: "Cancelled",
 };
-const statusColors: Record<string, string> = {
-  assigned: "border-gblue",
-  accepted: "border-gyellow",
-  "in-progress": "border-gyellow",
-  "under-review": "border-gblue",
-  "revision-required": "border-gred",
-  completed: "border-ggreen",
-  cancelled: "border-line",
-};
 const priorityColors: Record<TaskPriority, string> = {
   low: "bg-gblue",
   medium: "bg-gyellow",
