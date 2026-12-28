@@ -6,6 +6,8 @@ import {
   getMultiFactorResolver,
   GoogleAuthProvider,
   onAuthStateChanged,
+  reload,
+  sendEmailVerification,
   signInWithEmailAndPassword,
   signInWithPopup,
   TotpMultiFactorGenerator,
@@ -33,6 +35,8 @@ export default function Login() {
   const [checking, setChecking] = useState(true);
   const [signingIn, setSigningIn] = useState(false);
   const [error, setError] = useState("");
+  const [verificationRequired, setVerificationRequired] = useState(false);
+  const [verificationMessage, setVerificationMessage] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -87,6 +91,13 @@ export default function Login() {
 
   const finishSignIn = useCallback(async (user: User) => {
     if (sessionInProgress.current) return;
+    if (!user.emailVerified) {
+      setVerificationRequired(true);
+      setVerificationMessage("");
+      setChecking(false);
+      setSigningIn(false);
+      return;
+    }
     sessionInProgress.current = true;
     setSigningIn(true);
     setError("");
@@ -120,6 +131,50 @@ export default function Login() {
       setSigningIn(false);
     }
   }, []);
+
+  async function resendVerification() {
+    const user = auth.currentUser;
+    if (!user) {
+      setError("Sign in again to request a verification link.");
+      setVerificationRequired(false);
+      return;
+    }
+    setSigningIn(true);
+    setError("");
+    try {
+      await sendEmailVerification(user);
+      setVerificationMessage(`Verification link sent to ${user.email}.`);
+    } catch {
+      setError("Could not send the verification email. Please try again later.");
+    } finally {
+      setSigningIn(false);
+    }
+  }
+
+  async function continueAfterVerification() {
+    const user = auth.currentUser;
+    if (!user) {
+      setVerificationRequired(false);
+      setError("Log in again after verifying your email.");
+      return;
+    }
+    setSigningIn(true);
+    setError("");
+    try {
+      await reload(user);
+      if (!user.emailVerified) {
+        setVerificationMessage("The email is not verified yet. Open the latest verification link and try again.");
+        return;
+      }
+      await user.getIdToken(true);
+      setVerificationRequired(false);
+      await finishSignIn(user);
+    } catch {
+      setError("Could not check email verification. Please try again.");
+    } finally {
+      setSigningIn(false);
+    }
+  }
 
   useEffect(() => {
     if (!isFirebaseConfigured) {
@@ -208,7 +263,16 @@ export default function Login() {
               Use your email and password or your Google account.
             </p>
           </div>
-          {!mfaResolver && <form onSubmit={signInWithEmail} className="mt-7 space-y-4 text-left">
+          {verificationRequired ? (
+            <section className="mt-7 rounded-2xl border border-line bg-card p-5" aria-labelledby="login-verify-email-title">
+              <h2 id="login-verify-email-title" className="text-lg font-semibold text-ink">Verify your email to continue</h2>
+              <p role="status" className="mt-2 text-sm text-mute">{verificationMessage || "Your email address needs verification before you can use your GDG DBUU account."}</p>
+              <div className="mt-4 flex flex-wrap gap-3">
+                <button type="button" onClick={() => void resendVerification()} disabled={signingIn} className="rounded-full border border-line px-4 py-2 text-sm font-medium text-ink disabled:opacity-60">Resend link</button>
+                <button type="button" onClick={() => void continueAfterVerification()} disabled={signingIn} className="rounded-full bg-gblue px-4 py-2 text-sm font-medium text-on-blue disabled:opacity-60">I verified my email</button>
+              </div>
+            </section>
+          ) : !mfaResolver && <form onSubmit={signInWithEmail} className="mt-7 space-y-4 text-left">
             <div className={styles.rise} style={{ animationDelay: "120ms" }}>
               <label
                 className="mb-1.5 block text-sm font-medium"

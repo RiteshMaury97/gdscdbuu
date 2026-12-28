@@ -50,6 +50,16 @@ export async function POST(request: Request) {
       );
     const db = getAdminFirestore();
     const decoded = await getAuth().verifyIdToken(token, true);
+    if (runtime.platform === "gdg" && decoded.email_verified !== true) {
+      return NextResponse.json(
+        {
+          error:
+            "Verify your email address before using your GDG DBUU account.",
+          code: "EMAIL_VERIFICATION_REQUIRED",
+        },
+        { status: 403 },
+      );
+    }
     const [uidAllowed, ipAllowed] = await Promise.all([
       checkRateLimit({
         prefix: "gdg:v1:auth-session-uid",
