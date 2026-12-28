@@ -428,38 +428,22 @@ export default function TemplateEditor({
     setSelected(field.id);
   }
   return (
-    <div className="mx-auto max-w-[1500px] px-4 py-7 sm:px-6">
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+    <main className="mx-auto max-w-[1500px] space-y-5 px-4 py-7 sm:px-6">
+      <div aria-hidden="true" className="grid h-1.5 grid-cols-4 overflow-hidden rounded-full"><span className="bg-gblue" /><span className="bg-gred" /><span className="bg-gyellow" /><span className="bg-ggreen" /></div>
+      <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-sm font-medium text-gblue">Certificate studio</p>
-          <h1 className="mt-1 text-3xl font-semibold">
-            {templateId ? "Edit template" : "New template"}
-          </h1>
+          <p className="text-xs font-semibold uppercase tracking-[.16em] text-gblue">Certificate studio</p>
+          <h1 className="mt-1 text-3xl font-bold tracking-tight text-ink sm:text-4xl">{templateId ? "Edit template" : "New template"}</h1>
+          <p className="mt-2 text-sm text-mute">Place fields on the certificate, then adjust their style and template settings.</p>
         </div>
-        <div className="flex gap-2">
-          <button
-            className="rounded-full border border-border px-4 py-2 text-sm"
-            onClick={() => void save(true)}
-          >
-            Save as copy
-          </button>
-          <button
-            disabled={saving}
-            className="rounded-full bg-gblue px-5 py-2 text-sm font-semibold text-on-blue disabled:opacity-60"
-            onClick={() => void save()}
-          >
-            {saving ? "Saving…" : "Save template"}
-          </button>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="rounded-full border border-line px-4 py-2.5 text-sm font-semibold text-ink hover:bg-wash" onClick={() => void save(true)}>Save as copy</button>
+          <button type="button" disabled={saving} className="rounded-full bg-gblue px-5 py-2.5 text-sm font-semibold text-on-blue disabled:opacity-60" onClick={() => void save()}>{saving ? "Saving..." : "Save template"}</button>
         </div>
-      </div>
-      <label className="mb-4 block max-w-xl text-sm font-medium">
+      </header>
+      <label className="block max-w-xl text-sm font-semibold text-ink">
         Template name
-        <input
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="Workshop participation 2026"
-          className="mt-1 block w-full rounded-xl border border-border bg-card px-3 py-2"
-        />
+        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Workshop participation 2026" className="mt-1.5 block w-full rounded-xl border border-line bg-card px-3.5 py-2.5 font-normal text-ink" />
       </label>
       {error && (
         <p
@@ -474,15 +458,15 @@ export default function TemplateEditor({
           {message}
         </p>
       )}
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
-        <aside className="hidden rounded-2xl border border-border bg-card p-4">
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <aside className="hidden rounded-2xl border border-line bg-card p-4">
           <h2 className="font-semibold">Fields</h2>
           <div className="mt-3 space-y-2">
             {fields.map((f) => (
               <button
                 key={f.id}
                 onClick={() => setSelected(f.id)}
-                className={`block w-full rounded-xl border px-3 py-2 text-left text-sm ${selected === f.id ? "border-gblue bg-gblue/5" : "border-border"}`}
+                className={`block w-full rounded-xl border px-3 py-2 text-left text-sm ${selected === f.id ? "border-gblue bg-gblue/5" : "border-line"}`}
               >
                 {f.type === "text" ? f.token : f.type}
               </button>
@@ -493,7 +477,7 @@ export default function TemplateEditor({
             <select
               aria-label="Add text field"
               defaultValue=""
-              className="mt-1 w-full rounded-lg border border-border p-2"
+              className="mt-1 w-full rounded-lg border border-line p-2"
               onChange={(e) => {
                 if (e.target.value) {
                   addText(e.target.value);
@@ -513,7 +497,7 @@ export default function TemplateEditor({
             onClick={() => {
               addText("Your Name Here");
             }}
-            className="mt-2 w-full rounded-xl border border-border px-3 py-2 text-sm"
+            className="mt-2 w-full rounded-xl border border-line px-3 py-2 text-sm"
           >
             Add custom text
           </button>
@@ -523,19 +507,19 @@ export default function TemplateEditor({
               changeFields([...fields, f]);
               setSelected(f.id);
             }}
-            className="mt-2 w-full rounded-xl border border-border px-3 py-2 text-sm"
+            className="mt-2 w-full rounded-xl border border-line px-3 py-2 text-sm"
           >
             Add verification QR
           </button>
           <button
             onClick={() => addSignatureField("Organiser signature", 20)}
-            className="mt-2 w-full rounded-xl border border-border px-3 py-2 text-sm"
+            className="mt-2 w-full rounded-xl border border-line px-3 py-2 text-sm"
           >
             Add organiser signature
           </button>
           <button
             onClick={() => addSignatureField("Issuer signature", 62)}
-            className="mt-2 w-full rounded-xl border border-border px-3 py-2 text-sm"
+            className="mt-2 w-full rounded-xl border border-line px-3 py-2 text-sm"
           >
             Add issuer signature
           </button>
@@ -546,14 +530,14 @@ export default function TemplateEditor({
             Reset to starter layout
           </button>
         </aside>
-        <section className="order-1 min-w-0 rounded-2xl border border-border bg-wash p-3">
+        <section className="order-1 min-w-0 rounded-2xl border border-line bg-card p-3 sm:p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
             <div className="flex gap-2">
               <button
                 type="button"
                 onClick={undo}
                 disabled={!history.current.length}
-                className="rounded-full border border-border bg-card px-3 py-2 text-sm disabled:opacity-40"
+                className="rounded-full border border-line bg-card px-3 py-2 text-sm disabled:opacity-40"
                 aria-label="Undo"
               >
                 ↶
@@ -562,7 +546,7 @@ export default function TemplateEditor({
                 type="button"
                 onClick={redo}
                 disabled={!future.current.length}
-                className="rounded-full border border-border bg-card px-3 py-2 text-sm disabled:opacity-40"
+                className="rounded-full border border-line bg-card px-3 py-2 text-sm disabled:opacity-40"
                 aria-label="Redo"
               >
                 ↷
@@ -570,7 +554,7 @@ export default function TemplateEditor({
               <button
                 type="button"
                 onClick={() => setZoom((value) => Math.max(50, value - 10))}
-                className="rounded-full border border-border bg-card px-3 py-2 text-sm"
+                className="rounded-full border border-line bg-card px-3 py-2 text-sm"
               >
                 −
               </button>
@@ -578,14 +562,14 @@ export default function TemplateEditor({
               <button
                 type="button"
                 onClick={() => setZoom((value) => Math.min(200, value + 10))}
-                className="rounded-full border border-border bg-card px-3 py-2 text-sm"
+                className="rounded-full border border-line bg-card px-3 py-2 text-sm"
               >
                 +
               </button>
               <button
                 type="button"
                 onClick={() => setZoom(100)}
-                className="rounded-full border border-border bg-card px-3 py-2 text-sm"
+                className="rounded-full border border-line bg-card px-3 py-2 text-sm"
               >
                 Fit
               </button>
@@ -596,15 +580,10 @@ export default function TemplateEditor({
                 value={storedImage}
                 onUploaded={selectImage}
               />
-              <button
-                onClick={() => setDefaultTemplate((v) => !v)}
-                className={`rounded-full px-4 py-2 text-sm ${defaultTemplate ? "bg-gyellow/30" : "border border-border bg-card"}`}
-              >
-                {defaultTemplate ? "Default template" : "Set as default"}
-              </button>
+
             </div>
             <span className="text-xs text-mute">
-              {size.width} × {size.height} · positions are proportional
+              {size.width} x {size.height} - positions are proportional
             </span>
           </div>
           <div className="mb-3 flex flex-wrap gap-2 text-sm">
@@ -612,7 +591,7 @@ export default function TemplateEditor({
               type="button"
               aria-pressed={showSample}
               onClick={() => setShowSample((value) => !value)}
-              className="rounded-full border border-border px-3 py-1.5"
+              className="rounded-full border border-line px-3 py-1.5 aria-pressed:bg-gblue/10 aria-pressed:text-gblue"
             >
               Sample data
             </button>
@@ -620,7 +599,7 @@ export default function TemplateEditor({
               type="button"
               aria-pressed={showGrid}
               onClick={() => setShowGrid((value) => !value)}
-              className="rounded-full border border-border px-3 py-1.5"
+              className="rounded-full border border-line px-3 py-1.5 aria-pressed:bg-gblue/10 aria-pressed:text-gblue"
             >
               Grid
             </button>
@@ -628,7 +607,7 @@ export default function TemplateEditor({
               type="button"
               aria-pressed={showMargins}
               onClick={() => setShowMargins((value) => !value)}
-              className="rounded-full border border-border px-3 py-1.5"
+              className="rounded-full border border-line px-3 py-1.5 aria-pressed:bg-gblue/10 aria-pressed:text-gblue"
             >
               Margins
             </button>
@@ -636,7 +615,7 @@ export default function TemplateEditor({
               type="button"
               aria-pressed={snap}
               onClick={() => setSnap((value) => !value)}
-              className="rounded-full border border-border px-3 py-1.5"
+              className="rounded-full border border-line px-3 py-1.5 aria-pressed:bg-gblue/10 aria-pressed:text-gblue"
             >
               Snap {snap ? "on" : "off"}
             </button>
@@ -806,11 +785,11 @@ export default function TemplateEditor({
             Delete removes it.
           </p>
         </section>
-        <aside className="order-2 rounded-2xl border border-border bg-card p-4">
+        <aside className="order-2 rounded-2xl border border-line bg-card p-4 xl:sticky xl:top-4">
           <div
             role="tablist"
             aria-label="Certificate editor panels"
-            className="-mx-1 mb-4 grid grid-cols-3 rounded-xl border border-border p-1"
+            className="-mx-1 mb-4 grid grid-cols-3 rounded-xl border border-line p-1"
           >
             {(["Fields", "Style", "Template"] as const).map((tab) => (
               <button
@@ -819,7 +798,7 @@ export default function TemplateEditor({
                 role="tab"
                 aria-selected={sidebarTab === tab}
                 onClick={() => setSidebarTab(tab)}
-                className={`rounded-lg px-2 py-2 text-sm ${sidebarTab === tab ? "bg-wash font-semibold" : "text-mute"}`}
+                className={`rounded-lg px-2 py-2 text-sm ${sidebarTab === tab ? "bg-gblue/10 font-semibold text-gblue" : "text-mute hover:bg-wash"}`}
               >
                 {tab}
               </button>
@@ -844,7 +823,7 @@ export default function TemplateEditor({
                     if (event.target.value) addText(event.target.value);
                     event.currentTarget.value = "";
                   }}
-                  className="mt-1 w-full rounded-lg border border-border bg-card p-2"
+                  className="mt-1 w-full rounded-lg border border-line bg-card p-2"
                 >
                   <option value="" disabled>
                     Select a field…
@@ -857,7 +836,7 @@ export default function TemplateEditor({
               <button
                 type="button"
                 onClick={() => addText("Your Name Here")}
-                className="w-full rounded-lg border border-border px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-line px-3 py-2 text-sm aria-pressed:bg-gblue/10 aria-pressed:text-gblue"
               >
                 Add custom text
               </button>
@@ -868,29 +847,29 @@ export default function TemplateEditor({
                   changeFields([...fields, field]);
                   setSelected(field.id);
                 }}
-                className="w-full rounded-lg border border-border px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-line px-3 py-2 text-sm aria-pressed:bg-gblue/10 aria-pressed:text-gblue"
               >
                 Add verification QR
               </button>
               <button
                 type="button"
                 onClick={() => addSignatureField("Organiser signature", 20)}
-                className="w-full rounded-lg border border-border px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-line px-3 py-2 text-sm aria-pressed:bg-gblue/10 aria-pressed:text-gblue"
               >
                 Add organiser signature
               </button>
               <button
                 type="button"
                 onClick={() => addSignatureField("Issuer signature", 62)}
-                className="w-full rounded-lg border border-border px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-line px-3 py-2 text-sm aria-pressed:bg-gblue/10 aria-pressed:text-gblue"
               >
                 Add issuer signature
               </button>
-              <div className="space-y-1 border-t border-border pt-3">
+              <div className="space-y-1 border-t border-line pt-3">
                 {fields.map((field) => (
                   <div
                     key={field.id}
-                    className={`flex items-center gap-1 rounded-lg border px-2 py-1 ${selected === field.id ? "border-gblue bg-gblue/5" : "border-border"}`}
+                    className={`flex items-center gap-1 rounded-lg border px-2 py-1 ${selected === field.id ? "border-gblue bg-gblue/5" : "border-line"}`}
                   >
                     <button
                       type="button"
@@ -953,8 +932,9 @@ export default function TemplateEditor({
               />
               <button
                 type="button"
+                aria-pressed={defaultTemplate}
                 onClick={() => setDefaultTemplate((value) => !value)}
-                className="w-full rounded-lg border border-border px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-line px-3 py-2 text-sm aria-pressed:bg-gblue/10 aria-pressed:text-gblue"
               >
                 {defaultTemplate ? "Default template" : "Set as default"}
               </button>
@@ -963,7 +943,7 @@ export default function TemplateEditor({
                 <input
                   value={sampleName}
                   onChange={(event) => setSampleName(event.target.value)}
-                  className="mt-1 w-full rounded-lg border border-border bg-card px-3 py-2"
+                  className="mt-1 w-full rounded-lg border border-line bg-card px-3 py-2"
                 />
               </label>
               <label className="block text-sm">
@@ -971,7 +951,7 @@ export default function TemplateEditor({
                 <input
                   value={sampleEvent}
                   onChange={(event) => setSampleEvent(event.target.value)}
-                  className="mt-1 w-full rounded-lg border border-border bg-card px-3 py-2"
+                  className="mt-1 w-full rounded-lg border border-line bg-card px-3 py-2"
                 />
               </label>
               <label className="flex items-center gap-2 text-sm">
@@ -982,7 +962,7 @@ export default function TemplateEditor({
                 />
                 Snap to guides
               </label>
-              <label className="block rounded-xl border border-border p-3 text-sm">
+              <label className="block rounded-xl border border-line p-3 text-sm">
                 <span className="flex items-center gap-2">
                   <input
                     type="checkbox"
@@ -1035,7 +1015,7 @@ export default function TemplateEditor({
                       onChange={(e) =>
                         update(active.id, { w: Number(e.target.value) })
                       }
-                      className="mt-1 w-full rounded-lg border border-border p-2"
+                      className="mt-1 w-full rounded-lg border border-line p-2"
                     />
                   </label>
                   <label>
@@ -1048,7 +1028,7 @@ export default function TemplateEditor({
                       onChange={(e) =>
                         update(active.id, { h: Number(e.target.value) })
                       }
-                      className="mt-1 w-full rounded-lg border border-border p-2"
+                      className="mt-1 w-full rounded-lg border border-line p-2"
                     />
                   </label>
                 </div>
@@ -1067,7 +1047,7 @@ export default function TemplateEditor({
                       onChange={(event) =>
                         update(active.id, { x: Number(event.target.value) })
                       }
-                      className="mt-1 w-full rounded-lg border border-border p-2"
+                      className="mt-1 w-full rounded-lg border border-line p-2"
                     />
                   </label>
                   <label>
@@ -1080,7 +1060,7 @@ export default function TemplateEditor({
                       onChange={(event) =>
                         update(active.id, { y: Number(event.target.value) })
                       }
-                      className="mt-1 w-full rounded-lg border border-border p-2"
+                      className="mt-1 w-full rounded-lg border border-line p-2"
                     />
                   </label>
                 </div>
@@ -1106,7 +1086,7 @@ export default function TemplateEditor({
                       const value = Math.max(9, Number(event.target.value));
                       update(active.id, { w: value, h: value });
                     }}
-                    className="mt-1 w-full rounded-lg border border-border p-2"
+                    className="mt-1 w-full rounded-lg border border-line p-2"
                   />
                 </label>
                 {active.w < 9 && (
@@ -1132,7 +1112,7 @@ export default function TemplateEditor({
                           | "H",
                       })
                     }
-                    className="mt-1 w-full rounded-lg border border-border p-2"
+                    className="mt-1 w-full rounded-lg border border-line p-2"
                   >
                     <option value="L">L</option>
                     <option value="M">M</option>
@@ -1154,7 +1134,7 @@ export default function TemplateEditor({
                           "QR foreground needs at least 7:1 contrast against white.",
                         );
                     }}
-                    className="mt-1 block h-10 w-full rounded-lg border border-border"
+                    className="mt-1 block h-10 w-full rounded-lg border border-line"
                   />
                   <span className="text-xs text-mute">
                     Only colors with at least 7:1 contrast against white are
@@ -1233,7 +1213,7 @@ export default function TemplateEditor({
                         fontSize: Number(event.target.value),
                       })
                     }
-                    className="mt-1 w-full rounded-lg border border-border p-2"
+                    className="mt-1 w-full rounded-lg border border-line p-2"
                   />
                 </label>
                 <label className="flex items-center gap-2">
@@ -1278,7 +1258,7 @@ export default function TemplateEditor({
                     onChange={(e) =>
                       update(active.id, { token: e.target.value })
                     }
-                    className="mt-1 w-full rounded-lg border border-border p-2"
+                    className="mt-1 w-full rounded-lg border border-line p-2"
                   />
                 </label>
                 <FontPicker
@@ -1306,7 +1286,7 @@ export default function TemplateEditor({
                     onChange={(e) =>
                       update(active.id, { fontSize: Number(e.target.value) })
                     }
-                    className="w-full rounded-lg border border-border p-2"
+                    className="w-full rounded-lg border border-line p-2"
                   />
                 </label>
                 <label className="block">
@@ -1316,7 +1296,7 @@ export default function TemplateEditor({
                     onChange={(e) =>
                       update(active.id, { fontWeight: Number(e.target.value) })
                     }
-                    className="mt-1 w-full rounded-lg border border-border p-2"
+                    className="mt-1 w-full rounded-lg border border-line p-2"
                   >
                     {[100, 200, 300, 400, 500, 600, 700, 800, 900].map((w) => (
                       <option key={w}>{w}</option>
@@ -1339,7 +1319,7 @@ export default function TemplateEditor({
                       onChange={(e) =>
                         update(active.id, { color: e.target.value })
                       }
-                      className="min-w-0 flex-1 rounded-lg border border-border px-2"
+                      className="min-w-0 flex-1 rounded-lg border border-line px-2"
                     />
                   </div>
                 </label>
@@ -1368,7 +1348,7 @@ export default function TemplateEditor({
                         align: e.target.value as CertificateField["align"],
                       })
                     }
-                    className="mt-1 w-full rounded-lg border border-border p-2"
+                    className="mt-1 w-full rounded-lg border border-line p-2"
                   >
                     <option>left</option>
                     <option>center</option>
@@ -1385,7 +1365,7 @@ export default function TemplateEditor({
                           .value as CertificateField["textTransform"],
                       })
                     }
-                    className="mt-1 w-full rounded-lg border border-border p-2"
+                    className="mt-1 w-full rounded-lg border border-line p-2"
                   >
                     <option value="none">None</option>
                     <option value="uppercase">Uppercase</option>
@@ -1416,7 +1396,7 @@ export default function TemplateEditor({
                     onChange={(e) =>
                       update(active.id, { rotation: Number(e.target.value) })
                     }
-                    className="mt-1 w-full rounded-lg border border-border p-2"
+                    className="mt-1 w-full rounded-lg border border-line p-2"
                   />
                 </label>
                 <div className="grid grid-cols-2 gap-2">
@@ -1430,7 +1410,7 @@ export default function TemplateEditor({
                       onChange={(e) =>
                         update(active.id, { w: Number(e.target.value) })
                       }
-                      className="mt-1 w-full rounded-lg border border-border p-2"
+                      className="mt-1 w-full rounded-lg border border-line p-2"
                     />
                   </label>
                   <label>
@@ -1443,7 +1423,7 @@ export default function TemplateEditor({
                       onChange={(e) =>
                         update(active.id, { h: Number(e.target.value) })
                       }
-                      className="mt-1 w-full rounded-lg border border-border p-2"
+                      className="mt-1 w-full rounded-lg border border-line p-2"
                     />
                   </label>
                 </div>
@@ -1465,7 +1445,7 @@ export default function TemplateEditor({
                             [key]: Number(event.target.value),
                           })
                         }
-                        className="mt-1 w-full rounded-lg border border-border p-2"
+                        className="mt-1 w-full rounded-lg border border-line p-2"
                       />
                     </label>
                   ))}
@@ -1507,7 +1487,7 @@ export default function TemplateEditor({
                         zIndex: Math.max(...fields.map((f) => f.zIndex)) + 1,
                       })
                     }
-                    className="rounded-lg border border-border px-2 py-1"
+                    className="rounded-lg border border-line px-2 py-1"
                   >
                     Bring forward
                   </button>
@@ -1517,7 +1497,7 @@ export default function TemplateEditor({
                         zIndex: Math.min(...fields.map((f) => f.zIndex)) - 1,
                       })
                     }
-                    className="rounded-lg border border-border px-2 py-1"
+                    className="rounded-lg border border-line px-2 py-1"
                   >
                     Send back
                   </button>
@@ -1547,6 +1527,6 @@ export default function TemplateEditor({
           </div>
         </aside>
       </div>
-    </div>
+    </main>
   );
 }

@@ -89,8 +89,15 @@ export async function importSubscribers(
     seen.add(hash);
     valid.push({ email, name: String(row.name ?? "").slice(0, 80) });
   }
+  const db = getAdminFirestore();
+  const refs = valid.map((row) =>
+    db.collection("platforms/gdg/subscribers").doc(hashEmail(row.email)),
+  );
+  const existing = refs.length ? await db.getAll(...refs) : [];
+  const ready = valid.filter((_, index) => !existing[index]?.exists);
+  duplicate += valid.length - ready.length;
   let imported = 0;
-  for (const row of valid) {
+  for (const row of ready) {
     try {
       await requestSubscription(row.email, row.name, "import");
       imported++;
@@ -102,4 +109,48 @@ export async function importSubscribers(
     }
   }
   return { imported, invalid, duplicate };
+}
+
+export type EmailTemplateInput = {
+  name: string;
+  subject: string;
+  heading: string;
+  body: string;
+  buttonText: string;
+  buttonLink: string;
+  headerColor: string;
+};
+
+export async function saveEmailTemplate(input: EmailTemplateInput) {
+  const actor = await staff();
+  const name = input.name.trim().slice(0, 80);
+  const subject = input.subject.trim().slice(0, 180);
+  const heading = input.heading.trim().slice(0, 120);
+  const body = input.body.trim().slice(0, 5000);
+  const buttonText = input.buttonText.trim().slice(0, 60);
+  const buttonLink = input.buttonLink.trim().slice(0, 2048);
+  const headerColor = input.headerColor;
+  if (!name || !subject || !heading || !body || !buttonText)
+    throw new Error("Complete the template name, subject, heading, message and button text.");
+  if (!/^#[\da-f]{6}$/i.test(headerColor))
+    throw new Error("Choose a valid header colour.");
+  if (buttonLink) {
+    let url: URL;
+    try {
+      url = new URL(buttonLink);
+    } catch {
+      throw new Error("Enter a valid button link.");
+    }
+    if (url.protocol !== "https:")
+      throw new Error("Button links must use HTTPS.");
+  }
+  const ref = await getAdminFirestore()
+    .collection("platforms/gdg/mailTemplates")
+    .add({
+      ...{ name, subject, heading, body, buttonText, buttonLink, headerColor },
+      createdAt: FieldValue.serverTimestamp(),
+      createdBy: actor.uid,
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+  return { id: ref.id, name, subject, heading, body, buttonText, buttonLink, headerColor };
 }

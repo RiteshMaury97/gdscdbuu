@@ -20,9 +20,11 @@ export type EventRecord = {
   slug: string;
   summary: string;
   description: string;
+  registrationLink?: string;
   type: string;
   tags: string[];
   color: EventColor;
+  accent?: string;
   startAt: string;
   endAt: string;
   timeZone: string;

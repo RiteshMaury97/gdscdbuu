@@ -143,6 +143,10 @@ export async function POST(request: Request) {
         displayName: name,
         photoURL,
         emailVerified: decoded.email_verified === true,
+        platform:
+          runtime.platform === "gdg" || runtime.platform === "awsSbgl"
+            ? runtime.platform
+            : undefined,
       });
       await recordCentralActivity({
         uid: decoded.uid,

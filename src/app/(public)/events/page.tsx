@@ -40,6 +40,10 @@ async function getEvents(): Promise<EventItem[]> {
             typeof data.color === "string" && data.color in dot
               ? (data.color as EventItem["color"])
               : "blue",
+          ...(typeof data.accent === "string" &&
+          /^#[\da-f]{6}$/i.test(data.accent)
+            ? { accent: data.accent }
+            : {}),
           ...(cover && typeof cover.url === "string"
             ? {
                 cover: {
@@ -88,5 +92,16 @@ export default async function EventsPage() {
     day: "2-digit",
   }).format(new Date());
 
-  return <EventsExplorer events={eventsWithLabels} today={today} />;
+  const filterableTypes = eventTypes
+    .filter((eventType) => eventType.on !== false)
+    .map(
+      (eventType) => eventTypeLabels.get(eventType.value) ?? eventType.label,
+    );
+  return (
+    <EventsExplorer
+      events={eventsWithLabels}
+      today={today}
+      filterableTypes={filterableTypes}
+    />
+  );
 }

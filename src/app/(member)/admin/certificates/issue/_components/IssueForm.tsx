@@ -392,19 +392,20 @@ export default function IssueForm({
     );
   }
   return (
-    <div className="mx-auto max-w-6xl px-5 py-10">
-      <p className="text-sm font-medium text-gblue">Certificate studio</p>
-      <h1 className="mt-1 text-3xl font-semibold">Issue certificates</h1>
-      <p className="mt-2 text-mute">
-        Issue individually or import a recipient list.
-      </p>
-      <p className="mt-3 rounded-xl border border-gyellow/40 bg-gyellow/10 p-3 text-sm text-mute">
+    <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-7">
+      <div aria-hidden="true" className="grid h-1.5 grid-cols-4 overflow-hidden rounded-full"><span className="bg-gblue" /><span className="bg-gred" /><span className="bg-gyellow" /><span className="bg-ggreen" /></div>
+      <header>
+        <p className="text-xs font-semibold uppercase tracking-[.16em] text-gblue">Certificate studio</p>
+        <h1 className="mt-1 text-3xl font-bold tracking-tight text-ink sm:text-4xl">Issue certificates</h1>
+        <p className="mt-2 text-sm text-mute">Issue individually or import a recipient list.</p>
+      </header>
+      <p className="rounded-2xl border border-gyellow/40 bg-gyellow/10 p-4 text-sm text-ink">
         When link visibility is on, a scanned QR can show the recipient name,
         college, course, branch, event, role, achievement, issuer, certificate
         ID, issue date, status, and masked email/enrollment number. Recipients
         can turn this off in Settings.
       </p>
-      <label className="mt-3 flex items-start gap-2 text-sm">
+      <label className="flex items-start gap-2 text-sm text-ink">
         <input
           type="checkbox"
           checked={publicDetailsEnabled}
@@ -414,14 +415,16 @@ export default function IssueForm({
         Allow this certificate&apos;s QR link to show the selected public
         details, if the recipient&apos;s privacy setting also allows it.
       </label>
-      <div className="mt-7 grid gap-5 lg:grid-cols-[1fr_360px]">
-        <div className="space-y-5 rounded-2xl border border-border bg-card p-5">
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(300px,0.8fr)]">
+        <div className="space-y-5">
+          <fieldset className="space-y-4 rounded-2xl border border-line bg-card p-4 sm:p-5">
+            <legend className="px-2 text-lg font-bold text-ink">Event</legend>
           <label className="block text-sm font-medium">
             Template
             <select
               value={templateId}
               onChange={(e) => setTemplateId(e.target.value)}
-              className="mt-1 block w-full rounded-xl border border-border p-3"
+              className="mt-1 block w-full rounded-xl border border-line bg-card p-3 text-ink"
             >
               {templates.map((t) => (
                 <option key={t.id} value={t.id}>
@@ -447,7 +450,7 @@ export default function IssueForm({
                     setVenue(selected.venue || "");
                   }
                 }}
-                className="mt-1 block w-full rounded-xl border border-border p-3"
+                className="mt-1 block w-full rounded-xl border border-line bg-card p-3 text-ink"
               >
                 <option value="">Enter event manually</option>
                 {eventOptions.map((item) => (
@@ -465,7 +468,7 @@ export default function IssueForm({
                   setEvent(e.target.value);
                   setEventId("");
                 }}
-                className="mt-1 block w-full rounded-xl border border-border p-3"
+                className="mt-1 block w-full rounded-xl border border-line bg-card p-3 text-ink"
               />
             </label>
             <label className="text-sm">
@@ -473,7 +476,7 @@ export default function IssueForm({
               <input
                 value={role}
                 onChange={(e) => setRole(e.target.value)}
-                className="mt-1 block w-full rounded-xl border border-border p-3"
+                className="mt-1 block w-full rounded-xl border border-line bg-card p-3 text-ink"
               />
             </label>
             <label className="text-sm">
@@ -481,7 +484,7 @@ export default function IssueForm({
               <select
                 value={eventType}
                 onChange={(e) => setEventType(e.target.value)}
-                className="mt-1 block w-full rounded-xl border border-border p-3"
+                className="mt-1 block w-full rounded-xl border border-line bg-card p-3 text-ink"
               >
                 {availableEventTypes.map((item) => (
                   <option key={item.value} value={item.value}>
@@ -495,7 +498,7 @@ export default function IssueForm({
               <input
                 value={venue}
                 onChange={(e) => setVenue(e.target.value)}
-                className="mt-1 block w-full rounded-xl border border-border p-3"
+                className="mt-1 block w-full rounded-xl border border-line bg-card p-3 text-ink"
               />
             </label>
             <label className="text-sm">
@@ -504,15 +507,15 @@ export default function IssueForm({
                 type="date"
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className="mt-1 block w-full rounded-xl border border-border p-3"
+                className="mt-1 block w-full rounded-xl border border-line bg-card p-3 text-ink"
               />
             </label>
             <label className="text-sm">
-              Issuer
+              Issuer name
               <input
                 value={issuer}
                 onChange={(e) => setIssuer(e.target.value)}
-                className="mt-1 block w-full rounded-xl border border-border p-3"
+                className="mt-1 block w-full rounded-xl border border-line bg-card p-3 text-ink"
               />
             </label>
             <label className="text-sm">
@@ -520,26 +523,35 @@ export default function IssueForm({
               <input
                 value={issuerDesignation}
                 onChange={(e) => setIssuerDesignation(e.target.value)}
-                className="mt-1 block w-full rounded-xl border border-border p-3"
+                className="mt-1 block w-full rounded-xl border border-line bg-card p-3 text-ink"
               />
             </label>
           </div>
+          </fieldset>
+          <fieldset className="space-y-4 rounded-2xl border border-line bg-card p-4 sm:p-5">
+            <legend className="px-2 text-lg font-bold text-ink">Recipients</legend>
           <div className="flex flex-wrap gap-2">
             <button
+              type="button"
+              aria-pressed={mode === "single"}
               onClick={() => setMode("single")}
-              className={`rounded-full px-4 py-2 text-sm ${mode === "single" ? "bg-gblue text-on-blue" : "border border-border"}`}
+              className={`rounded-full border px-4 py-2.5 text-sm font-semibold ${mode === "single" ? "border-gblue bg-gblue text-on-blue" : "border-line text-ink hover:bg-wash"}`}
             >
               Single recipient
             </button>
             <button
+              type="button"
+              aria-pressed={mode === "multiple"}
               onClick={() => setMode("multiple")}
-              className={`rounded-full px-4 py-2 text-sm ${mode === "multiple" ? "bg-gblue text-on-blue" : "border border-border"}`}
+              className={`rounded-full border px-4 py-2.5 text-sm font-semibold ${mode === "multiple" ? "border-gblue bg-gblue text-on-blue" : "border-line text-ink hover:bg-wash"}`}
             >
               Select members
             </button>
             <button
+              type="button"
+              aria-pressed={mode === "csv"}
               onClick={() => setMode("csv")}
-              className={`rounded-full px-4 py-2 text-sm ${mode === "csv" ? "bg-gblue text-on-blue" : "border border-border"}`}
+              className={`rounded-full border px-4 py-2.5 text-sm font-semibold ${mode === "csv" ? "border-gblue bg-gblue text-on-blue" : "border-line text-ink hover:bg-wash"}`}
             >
               Bulk CSV
             </button>
@@ -561,11 +573,11 @@ export default function IssueForm({
                     }));
                   }}
                   placeholder="Start typing a member name"
-                  className="mt-1 block w-full rounded-xl border border-border p-3"
+                  className="mt-1 block w-full rounded-xl border border-line bg-card p-3 text-ink"
                 />
               </label>
               {searchValue && matches.length > 0 && (
-                <ul className="mt-1 max-h-40 overflow-auto rounded-xl border border-border bg-card">
+                <ul className="mt-1 max-h-40 overflow-auto rounded-xl border border-line bg-card">
                   {matches.map((u) => (
                     <li key={u.uid}>
                       <button
@@ -589,7 +601,7 @@ export default function IssueForm({
                   onChange={(e) =>
                     setRecipient({ ...recipient, name: e.target.value })
                   }
-                  className="mt-1 block w-full rounded-xl border border-border p-3"
+                  className="mt-1 block w-full rounded-xl border border-line bg-card p-3 text-ink"
                 />
               </label>
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -605,7 +617,7 @@ export default function IssueForm({
                         uid: undefined,
                       })
                     }
-                    className="mt-1 block w-full rounded-xl border border-border p-3"
+                    className="mt-1 block w-full rounded-xl border border-line bg-card p-3 text-ink"
                   />
                 </label>
                 <label className="text-sm">
@@ -618,7 +630,7 @@ export default function IssueForm({
                         enrollmentNo: e.target.value,
                       })
                     }
-                    className="mt-1 block w-full rounded-xl border border-border p-3"
+                    className="mt-1 block w-full rounded-xl border border-line bg-card p-3 text-ink"
                   />
                 </label>
                 <label className="text-sm">
@@ -628,7 +640,7 @@ export default function IssueForm({
                     onChange={(e) =>
                       setRecipient({ ...recipient, branch: e.target.value })
                     }
-                    className="mt-1 block w-full rounded-xl border border-border p-3"
+                    className="mt-1 block w-full rounded-xl border border-line bg-card p-3 text-ink"
                   />
                 </label>
                 <label className="text-sm">
@@ -641,7 +653,7 @@ export default function IssueForm({
                     onChange={(e) =>
                       setRecipient({ ...recipient, year: e.target.value })
                     }
-                    className="mt-1 block w-full rounded-xl border border-border p-3"
+                    className="mt-1 block w-full rounded-xl border border-line bg-card p-3 text-ink"
                   />
                 </label>
                 <label className="text-sm sm:col-span-2">
@@ -655,7 +667,7 @@ export default function IssueForm({
                       })
                     }
                     placeholder="Optional, e.g. 1st place"
-                    className="mt-1 block w-full rounded-xl border border-border p-3"
+                    className="mt-1 block w-full rounded-xl border border-line bg-card p-3 text-ink"
                   />
                 </label>
               </div>
@@ -668,7 +680,7 @@ export default function IssueForm({
                   value={searchValue}
                   onChange={(e) => setSearch(e.currentTarget.value ?? "")}
                   placeholder="Name or email"
-                  className="mt-1 block w-full rounded-xl border border-border p-3"
+                  className="mt-1 block w-full rounded-xl border border-line bg-card p-3 text-ink"
                 />
               </label>
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -677,7 +689,7 @@ export default function IssueForm({
                   <select
                     value={yearFilter}
                     onChange={(e) => setYearFilter(e.target.value)}
-                    className="mt-1 block w-full rounded-xl border border-border p-3"
+                    className="mt-1 block w-full rounded-xl border border-line bg-card p-3 text-ink"
                   >
                     <option value="">All years</option>
                     {[1, 2, 3, 4].map((y) => (
@@ -691,11 +703,11 @@ export default function IssueForm({
                     value={branchFilter}
                     onChange={(e) => setBranchFilter(e.target.value)}
                     placeholder="Any branch"
-                    className="mt-1 block w-full rounded-xl border border-border p-3"
+                    className="mt-1 block w-full rounded-xl border border-line bg-card p-3 text-ink"
                   />
                 </label>
               </div>
-              <div className="mt-3 max-h-64 overflow-auto rounded-xl border border-border">
+              <div className="mt-3 max-h-64 overflow-auto rounded-xl border border-line">
                 {users
                   .filter(
                     (u) =>
@@ -715,7 +727,7 @@ export default function IssueForm({
                     return (
                       <label
                         key={u.uid}
-                        className="flex cursor-pointer items-center gap-3 border-b border-border px-3 py-2 text-sm last:border-0 hover:bg-wash"
+                        className="flex cursor-pointer items-center gap-3 border-b border-line px-3 py-2 text-sm last:border-0 hover:bg-wash"
                       >
                         <input
                           type="checkbox"
@@ -752,7 +764,7 @@ export default function IssueForm({
                 <input
                   type="file"
                   accept=".csv,text/csv"
-                  className="mt-2 block w-full rounded-xl border border-border p-3"
+                  className="mt-2 block w-full rounded-xl border border-line bg-card p-3 text-ink"
                   onChange={async (e) => {
                     const f = e.target.files?.[0];
                     if (f) {
@@ -771,11 +783,11 @@ export default function IssueForm({
                 Columns: name, email, enrollmentNo, course, role ·{" "}
                 {recipients.length} valid rows
               </p>
-              <div className="mt-3 max-h-52 overflow-auto rounded-xl border border-border">
+              <div className="mt-3 max-h-52 overflow-auto rounded-xl border border-line">
                 {recipients.map((p, i) => (
                   <div
                     key={`${p.name}-${i}`}
-                    className="border-b border-border px-3 py-2 text-sm last:border-0"
+                    className="border-b border-line px-3 py-2 text-sm last:border-0"
                   >
                     {p.name}
                     <span className="ml-2 text-mute">
@@ -786,6 +798,7 @@ export default function IssueForm({
               </div>
             </div>
           )}
+          </fieldset>
           <label className="flex items-start gap-2 text-sm">
             <input
               type="checkbox"
@@ -816,6 +829,7 @@ export default function IssueForm({
           )}
           <div className="flex gap-2">
             <button
+              type="button"
               disabled={busy}
               onClick={() => void issue()}
               className="rounded-full bg-gblue px-5 py-2.5 text-sm font-medium text-on-blue disabled:opacity-50"
@@ -828,7 +842,7 @@ export default function IssueForm({
                   cancelRef.current = true;
                   setCancel(true);
                 }}
-                className="rounded-full border border-border px-4 py-2 text-sm"
+                className="rounded-full border border-line px-4 py-2 text-sm"
               >
                 Cancel after current certificate
               </button>
@@ -850,12 +864,12 @@ export default function IssueForm({
             </div>
           )}
         </div>
-        <aside className="h-fit rounded-2xl border border-border bg-wash p-4">
-          <h2 className="font-semibold">Preview · first recipient</h2>
+        <aside className="h-fit rounded-2xl border border-gblue/25 bg-gblue/5 p-4 sm:p-5 lg:sticky lg:top-5">
+          <h2 className="font-bold text-ink">Preview - first recipient</h2>
           {template && (
             <>
               <div
-                className="relative mt-3 overflow-hidden rounded-xl bg-certificate"
+                className="relative mt-3 overflow-hidden rounded-xl bg-white"
                 style={{
                   aspectRatio: `${template.width}/${template.height}`,
                   backgroundImage: `url("${template.imageUrl}")`,
@@ -896,11 +910,11 @@ export default function IssueForm({
             </p>
           )}
           <p className="mt-3 text-xs text-mute">
-            {people.length} recipient{people.length === 1 ? "" : "s"} ·{" "}
+            {people.length} recipient{people.length === 1 ? "" : "s"} -{" "}
             {event || "Event title"}
           </p>
         </aside>
       </div>
-    </div>
+    </main>
   );
 }

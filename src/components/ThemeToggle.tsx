@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check } from "lucide-react";
+import { Check, Monitor, Moon, Sun } from "lucide-react";
 import { useTheme, type ThemeChoice } from "@/components/ThemeProvider";
 
 const choices: { value: ThemeChoice; label: string }[] = [
@@ -56,12 +56,12 @@ export default function ThemeToggle({
         <div
           role="radiogroup"
           aria-label="Theme"
-          className={`${compact ? "" : "mt-3"} grid grid-cols-1 gap-3 sm:grid-cols-3`}
+          className={`${compact ? "grid grid-cols-3 gap-1 rounded-full bg-wash p-1" : "mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3"}`}
         >
           {choices.map((choice) => (
             <label
               key={choice.value}
-              className={`flex cursor-pointer items-center gap-2 rounded-xl border border-line bg-card px-4 py-3 ${compact ? "min-h-14" : ""}`}
+              className={`flex min-w-0 cursor-pointer items-center justify-center rounded-full text-xs font-medium ${compact ? "min-h-9 gap-1.5 px-1.5" : "gap-2 rounded-xl border border-line bg-card px-4 py-3"} ${mounted && theme === choice.value ? "bg-gblue/10 text-gblue" : "text-ink hover:bg-card"}`}
             >
               <input
                 type="radio"
@@ -69,23 +69,35 @@ export default function ThemeToggle({
                 value={choice.value}
                 checked={mounted && theme === choice.value}
                 onChange={() => void choose(choice.value)}
-                className="accent-gblue"
+                className="sr-only"
               />
-              {choice.label}
+              <span className="flex min-w-0 items-center gap-1.5">
+                {choice.value === "light" ? (
+                  <Sun aria-hidden="true" className="size-3.5 shrink-0" />
+                ) : choice.value === "dark" ? (
+                  <Moon aria-hidden="true" className="size-3.5 shrink-0" />
+                ) : (
+                  <Monitor aria-hidden="true" className="size-3.5 shrink-0" />
+                )}
+                <span className="truncate">{choice.label}</span>
+              </span>
             </label>
           ))}
         </div>
-        <p
-          role={error ? "status" : undefined}
-          className={`${compact ? "mt-1" : "mt-2"} min-h-5 text-sm text-gred`}
-        >
-          {error
-            ? "Theme changed here, but could not sync it to your account."
-            : ""}
-        </p>
+        {error && (
+          <p role="status" className={`${compact ? "mt-1" : "mt-2"} text-sm text-gred`}>
+            Theme changed here, but could not sync it to your account.
+          </p>
+        )}
       </fieldset>
     );
   }
+
+  const ThemeIcon =
+    theme === "light" ? Sun : theme === "dark" ? Moon : Monitor;
+  const currentLabel = mounted
+    ? `Theme: ${choices.find((choice) => choice.value === theme)?.label}`
+    : "Choose theme";
 
   return (
     <div ref={root} className="relative">
@@ -102,11 +114,15 @@ export default function ThemeToggle({
             setOpen(true);
           }
         }}
-        className="rounded-full border border-line px-3 py-2 text-sm text-ink hover:bg-wash"
+        aria-label={currentLabel}
+        title={currentLabel}
+        className={`flex items-center justify-center rounded-full border border-line text-ink transition-colors hover:bg-wash ${compact ? "size-10 p-0" : "px-3 py-2 text-sm"}`}
       >
-        {mounted
-          ? `Theme: ${choices.find((choice) => choice.value === theme)?.label}`
-          : "Theme"}
+        {compact ? (
+          <ThemeIcon aria-hidden="true" className="size-[18px]" />
+        ) : (
+          currentLabel
+        )}
       </button>
       {open && (
         <div

@@ -76,12 +76,6 @@ export default async function AdminMembersPage({
         actor={{ uid: actor.uid, role: actor.role }}
       />
       <div className="mx-auto flex max-w-7xl justify-between px-4 pb-8 sm:px-7">
-        <Link
-          href="/admin/members"
-          className="rounded-full border border-border px-4 py-2 text-sm"
-        >
-          First page
-        </Link>
         {snapshot.size === 50 && (
           <Link
             href={`/admin/members?cursor=${snapshot.docs.at(-1)?.id}`}

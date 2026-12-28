@@ -117,6 +117,13 @@ export default async function EventDetailPage({
   const startMs = event.startAt ? new Date(event.startAt).getTime() : 0;
   const endMs = event.endAt ? new Date(event.endAt).getTime() : startMs;
   const ended = endMs > 0 ? endMs < now : startMs > 0 ? startMs < now : false;
+  const registrationClosed =
+    ended ||
+    event.status !== "published" ||
+    event.registration?.open === false ||
+    (event.registration?.closesAt
+      ? new Date(event.registration.closesAt).getTime() < now
+      : false);
   const token = await verifySessionCookie(
     (await cookies()).get(activeSessionCookieName())?.value,
   );
@@ -133,6 +140,14 @@ export default async function EventDetailPage({
   const timeZone = event.timeZone || "Asia/Kolkata";
   const registered = event.counts?.registered ?? 0;
   const capacity = event.registration?.capacity ?? undefined;
+  const registrationLink = (() => {
+    try {
+      const link = new URL(event.registrationLink ?? "");
+      return link.protocol === "https:" ? link.toString() : "";
+    } catch {
+      return "";
+    }
+  })();
   const remaining = capacity ? Math.max(capacity - registered, 0) : undefined;
   const fill = capacity ? Math.min((registered / capacity) * 100, 100) : 0;
   const venueName =
@@ -323,7 +338,7 @@ export default async function EventDetailPage({
               <MapPin className="mt-0.5 shrink-0 text-mute" size={21} />
               <p>{venueName}</p>
             </div>
-            {capacity ? (
+            {!registrationLink && capacity ? (
               <div className="mt-5 border-t border-line pt-4">
                 <div className="mb-2 flex justify-between gap-3 text-sm text-mute">
                   <span>
@@ -351,19 +366,33 @@ export default async function EventDetailPage({
               </div>
             ) : null}
             <div className="mt-5">
-              <RegisterButton
-                eventId={event.id}
-                slug={slug}
-                ended={
-                  ended ||
-                  event.status !== "published" ||
-                  event.registration?.open === false ||
-                  (event.registration?.closesAt
-                    ? new Date(event.registration.closesAt).getTime() < now
-                    : false)
-                }
-                initialStatus={registrationStatus}
-              />
+              {registrationLink ? (
+                registrationClosed ? (
+                  <p className="rounded-full border border-line px-4 py-3 text-center text-sm font-semibold text-mute">
+                    Registration is closed
+                  </p>
+                ) : (
+                  <a
+                    href={registrationLink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block rounded-full bg-gblue px-5 py-3 text-center text-sm font-semibold text-on-blue transition-opacity hover:opacity-90"
+                  >
+                    Register for this event
+                    <ArrowUpRight
+                      aria-hidden="true"
+                      className="ml-1 inline size-4"
+                    />
+                  </a>
+                )
+              ) : (
+                <RegisterButton
+                  eventId={event.id}
+                  slug={slug}
+                  ended={registrationClosed}
+                  initialStatus={registrationStatus}
+                />
+              )}
             </div>
             <p className="mt-3 text-center text-sm text-mute">
               {event.registration?.requireApproval

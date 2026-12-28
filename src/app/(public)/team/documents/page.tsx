@@ -1,19 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth/server";
 import { getPendingMemberDocuments } from "@/lib/team-documents.server";
 
 export const metadata: Metadata = { title: "Required team documents" };
 export const dynamic = "force-dynamic";
 
-const legalPath = (id: string) =>
-  id === "privacy-policy"
-    ? "/team/privacy-policy"
-    : "/team/terms-and-conditions";
-
 export default async function MemberDocumentsPage() {
   const user = await requireUser();
-  const pending = await getPendingMemberDocuments(user.uid);
+  const pending = await getPendingMemberDocuments(user.uid, undefined, false);
+  if (user.role === "member" && pending.length === 0) redirect("/dashboard");
   return (
     <main className="mx-auto max-w-3xl space-y-6 px-4 py-10 sm:px-7">
       <header>
@@ -41,10 +38,6 @@ export default async function MemberDocumentsPage() {
       ) : (
         <div className="space-y-3">
           {pending.map((document) => {
-            const href =
-              document.type === "offer-letter"
-                ? "/team/offer-letter"
-                : legalPath(document.id);
             return (
               <article
                 key={`${document.type}-${document.id}-${document.versionId}`}
@@ -53,13 +46,11 @@ export default async function MemberDocumentsPage() {
                 <div>
                   <p className="font-semibold text-ink">{document.title}</p>
                   <p className="mt-1 text-sm text-mute">
-                    {document.type === "offer-letter"
-                      ? `${document.offerLetterNumber} · acceptance pending`
-                      : `Version ${document.version} · effective ${document.effectiveDate}`}
+                    `${document.offerLetterNumber} · acceptance pending`
                   </p>
                 </div>
                 <Link
-                  href={href}
+                  href="/team/offer-letter"
                   className="rounded-full bg-gblue px-5 py-2.5 text-sm font-semibold text-on-blue"
                 >
                   Review document

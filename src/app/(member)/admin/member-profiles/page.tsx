@@ -45,7 +45,7 @@ export default async function AdminProfessionalProfilesPage({
     if (result.docs.length > 50) nextCursor = docs.at(-1)?.id;
   }
 
-  if (actor.role === "admin") {
+  if (actor.role === "admin" || actor.role === "superadmin") {
     const teamCollection = db.collection("platforms/gdg/teamMembers");
     const officialResults = await Promise.all(
       Array.from({ length: Math.ceil(docs.length / 30) }, (_, index) =>
@@ -77,7 +77,7 @@ export default async function AdminProfessionalProfilesPage({
       ].filter(Boolean);
       return {
         name: String(data.displayName ?? "Member"),
-        role: official ? `${String(official.titleRole ?? "Team member")} Â· ${String(official.group ?? "")}` : "Member",
+        role: official ? `${String(official.titleRole ?? "Team member")} · ${String(official.group ?? "")}` : "Member",
         publicUrl: official?.visible === true && typeof official.slug === "string" ? `/team/${encodeURIComponent(official.slug)}` : "",
         headline: String(data.headline ?? ""),
         completion: profileCompletion({
@@ -96,5 +96,36 @@ export default async function AdminProfessionalProfilesPage({
     })
     .filter((member): member is ProfessionalMember => member !== null);
 
-  return <main className="mx-auto max-w-6xl px-5 py-10"><p className="text-xs font-semibold uppercase tracking-[0.2em] text-gblue">Member administration</p><h1 className="mt-2 text-3xl font-semibold">Professional profiles</h1><p className="mt-2 max-w-2xl text-mute">Review profile readiness and missing sections. Personal fields are read-only here; members manage them from their own profile.</p><ProfessionalDirectory members={members} />{actor.role === "admin" && nextCursor && <div className="mt-6 text-right"><Link href={`/admin/member-profiles?cursor=${nextCursor}`} className="rounded-full bg-gblue px-4 py-2 text-sm font-semibold text-on-blue">Next 50 profiles</Link></div>}</main>;
+  return (
+    <main className="mx-auto max-w-6xl space-y-7 px-4 py-8 sm:px-7 lg:py-10">
+      <header className="overflow-hidden rounded-2xl border border-line bg-card">
+        <div aria-hidden="true" className="flex h-1">
+          <span className="flex-1 bg-gblue" />
+          <span className="flex-1 bg-gred" />
+          <span className="flex-1 bg-gyellow" />
+          <span className="flex-1 bg-ggreen" />
+        </div>
+        <div className="px-5 py-6 sm:px-8 sm:py-8">
+          <p className="text-sm font-medium text-gblue">Member administration</p>
+          <h1 className="mt-2 text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
+            Professional profiles
+          </h1>
+          <p className="mt-3 max-w-2xl text-sm leading-6 text-mute sm:text-base">
+            Review profile readiness and help members fill in missing sections. Personal fields remain member-managed.
+          </p>
+        </div>
+      </header>
+      <ProfessionalDirectory members={members} />
+      {(actor.role === "admin" || actor.role === "superadmin") && nextCursor && (
+        <div className="flex justify-end">
+          <Link
+            href={`/admin/member-profiles?cursor=${encodeURIComponent(nextCursor)}`}
+            className="inline-flex min-h-11 items-center rounded-full bg-gblue px-5 py-2.5 text-sm font-semibold text-on-blue hover:opacity-90"
+          >
+            Next 50 profiles
+          </Link>
+        </div>
+      )}
+    </main>
+  );
 }

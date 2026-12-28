@@ -7,6 +7,7 @@ import ProductivityDashboard from "./_components/ProductivityDashboard";
 
 export const metadata = { title: "Team productivity" };
 export const dynamic = "force-dynamic";
+
 export default async function AdminProductivityPage({
   searchParams,
 }: {
@@ -17,7 +18,7 @@ export default async function AdminProductivityPage({
   const { cursor } = await searchParams;
   const data = await getTeamTaskAnalytics(actor.uid, actor.role, cursor);
   return (
-    <main className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-7">
+    <main className="w-full space-y-6 px-4 py-8 sm:px-7 lg:px-9">
       <header>
         <p className="text-xs font-semibold uppercase tracking-widest text-gblue">
           Team overview
@@ -25,30 +26,15 @@ export default async function AdminProductivityPage({
         <h1 className="mt-2 text-3xl font-semibold text-ink">Productivity</h1>
         <p className="mt-2 text-sm text-mute">
           Assignment and status counts for the current page of up to 50 tasks.
-          No task-count member ranking is shown.
+          Members are listed alphabetically.
         </p>
       </header>
-      <section className="space-y-3 rounded-2xl border border-line bg-card p-5">
-        <h2 className="font-semibold">Upcoming deadlines</h2>
-        {data.upcoming.map((task) => (
-          <div
-            key={task.id}
-            className="flex flex-wrap justify-between gap-3 border-t border-line pt-3"
-          >
-            <span>{task.title}</span>
-            <span className="text-sm text-mute">
-              {task.dueDate} · {task.priority}
-            </span>
-          </div>
-        ))}
-        {data.upcoming.length === 0 && (
-          <p className="text-sm text-mute">
-            No upcoming task deadlines on this page.
-          </p>
-        )}
-      </section>
-      <ProductivityDashboard totals={data.totals} rows={data.rows} />
-      <div className="flex gap-2">
+      <ProductivityDashboard
+        totals={data.totals}
+        rows={data.rows}
+        upcoming={data.upcoming}
+      />
+      <div className="flex flex-wrap gap-2">
         {cursor && (
           <Link
             href="/admin/productivity"

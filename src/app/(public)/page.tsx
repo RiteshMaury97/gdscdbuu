@@ -434,10 +434,6 @@ export default async function Home() {
             </Link>
           </div>
         </div>
-        <p className="mx-auto mt-8 max-w-3xl text-center text-xs leading-relaxed text-mute">
-          GDG on Campus DBUU is a student community. Its activities and opinions
-          are independent and should not be attributed to Google as a company.
-        </p>
       </section>
     </div>
   );

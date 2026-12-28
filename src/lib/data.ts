@@ -13,6 +13,7 @@ export type EventItem = {
   desc: string;
   tag: string;
   color: "blue" | "red" | "yellow" | "green";
+  accent?: string;
   cover?: { url: string; width: number; height: number; fileId?: string };
   status?: "published" | "completed";
 };
@@ -92,14 +93,16 @@ export const homeSteps = [
   {
     number: "02",
     title: "Pick an event",
-    description: "Find a workshop, study jam or project session that interests you.",
+    description:
+      "Find a workshop, study jam or project session that interests you.",
     href: "/events",
     action: "Explore events",
   },
   {
     number: "03",
     title: "Show up and build",
-    description: "Bring your curiosity, meet your peers and make something together.",
+    description:
+      "Bring your curiosity, meet your peers and make something together.",
     href: "/about",
     action: "About the chapter",
   },
@@ -154,6 +157,155 @@ export const contactTopics = [
   "Partnership",
   "Certificates",
 ] as const;
+
+export const contactInquiryForms = {
+  Joining: {
+    description:
+      "Interested in joining GDG DBUU and becoming part of our developer community?",
+    nameLabel: "Full name",
+    emailLabel: "Email address",
+    phoneLabel: "Phone / WhatsApp number",
+    messageLabel: "Why do you want to join GDG DBUU?",
+    fields: [
+      { name: "college", label: "College / university", kind: "text", required: true },
+      {
+        name: "studyYear",
+        label: "Current year of study",
+        kind: "select",
+        required: true,
+        options: ["1st year", "2nd year", "3rd year", "4th year", "Postgraduate", "Other"],
+      },
+      { name: "department", label: "Department / branch", kind: "text", required: true },
+      { name: "profile", label: "GitHub / LinkedIn profile", kind: "url", required: false },
+      {
+        name: "interests",
+        label: "What areas are you interested in?",
+        kind: "checkboxes",
+        required: false,
+        options: ["Web development", "Android development", "Cloud computing", "Artificial intelligence & machine learning", "UI/UX design", "Cybersecurity", "Open source", "Other"],
+      },
+      {
+        name: "contribution",
+        label: "How would you like to contribute to the community?",
+        kind: "checkboxes",
+        required: false,
+        options: ["Attend events and workshops", "Participate in technical projects", "Volunteer at events", "Contribute to open source", "Help organize community activities"],
+      },
+      {
+        name: "activeParticipation",
+        label: "Are you willing to actively participate in community activities?",
+        kind: "select",
+        required: true,
+        options: ["Yes", "No", "Maybe"],
+      },
+    ],
+    note: "Joining does not guarantee an organizing-team position. Organizer selection may involve an interview and evaluation of communication, leadership, teamwork, event-management ability, and willingness to learn. Technical expertise is not required.",
+  },
+  Speaking: {
+    description:
+      "Share your knowledge, experience, and expertise with our developer community.",
+    nameLabel: "Full name",
+    emailLabel: "Email address",
+    phoneLabel: "Phone number",
+    messageLabel: "Briefly describe your proposed talk or session.",
+    fields: [
+      { name: "organization", label: "Organization / company / institution", kind: "text", required: false },
+      { name: "designation", label: "Current role / designation", kind: "text", required: true },
+      { name: "linkedin", label: "LinkedIn profile", kind: "url", required: true },
+      { name: "website", label: "Portfolio / website", kind: "url", required: false },
+      { name: "talkTopics", label: "What topics would you like to speak about?", kind: "textarea", required: true },
+      {
+        name: "sessionFormat",
+        label: "Preferred session format",
+        kind: "select",
+        required: true,
+        options: ["Technical talk", "Hands-on workshop", "Live coding session", "Panel discussion", "Career guidance / experience sharing"],
+      },
+      {
+        name: "speakingExperience",
+        label: "Previous speaking experience",
+        kind: "select",
+        required: true,
+        options: ["Beginner / first-time speaker", "1–3 sessions", "4–10 sessions", "10+ sessions"],
+      },
+      {
+        name: "sessionMode",
+        label: "Preferred session mode",
+        kind: "select",
+        required: true,
+        options: ["Online", "Offline", "Either"],
+      },
+      { name: "additionalInfo", label: "Any additional information?", kind: "textarea", required: false },
+    ],
+  },
+  Partnership: {
+    description:
+      "Interested in partnering with GDG DBUU for events, workshops, sponsorships, or community initiatives?",
+    nameLabel: "Contact person name",
+    emailLabel: "Official email address",
+    phoneLabel: "Phone number",
+    messageLabel: "Describe your proposed collaboration.",
+    fields: [
+      { name: "organization", label: "Organization / company name", kind: "text", required: true },
+      { name: "organizationWebsite", label: "Organization website", kind: "url", required: true },
+      { name: "designation", label: "Your designation", kind: "text", required: true },
+      {
+        name: "partnershipType",
+        label: "What type of partnership are you interested in?",
+        kind: "select",
+        required: true,
+        options: ["Event sponsorship", "Technology partnership", "Community collaboration", "Workshop / training collaboration", "Marketing & media partnership", "Internship / career opportunities", "Other"],
+      },
+      { name: "support", label: "What support or resources can your organization offer?", kind: "textarea", required: false },
+      { name: "outcomes", label: "What are your expected outcomes from this partnership?", kind: "textarea", required: true },
+      { name: "timeline", label: "Preferred collaboration timeline", kind: "text", required: true },
+      { name: "proposalLink", label: "Additional information / proposal link", kind: "url", required: false },
+    ],
+  },
+  Certificates: {
+    description:
+      "Have questions about participation certificates, event certificates, or community recognition? Share details so we can verify your participation.",
+    nameLabel: "Full name",
+    emailLabel: "Registered email address",
+    phoneLabel: "Phone number",
+    messageLabel: "Describe your certificate-related issue.",
+    fields: [
+      { name: "eventName", label: "Event name", kind: "text", required: true },
+      { name: "eventDate", label: "Event date", kind: "date", required: true },
+      {
+        name: "eventType",
+        label: "Event type",
+        kind: "select",
+        required: false,
+        options: ["Workshop", "Technical talk", "Hackathon", "Community event", "Other"],
+      },
+      {
+        name: "participationCategory",
+        label: "Your participation category",
+        kind: "select",
+        required: true,
+        options: ["Participant", "Volunteer", "Speaker", "Organizer", "Other"],
+      },
+      { name: "registrationId", label: "Registration / attendance ID (if available)", kind: "text", required: false },
+      {
+        name: "attendedComplete",
+        label: "Did you attend the complete event?",
+        kind: "select",
+        required: true,
+        options: ["Yes", "No", "Partially"],
+      },
+      {
+        name: "certificateConcern",
+        label: "What is your certificate-related concern?",
+        kind: "select",
+        required: true,
+        options: ["Certificate not received", "Name correction", "Certificate download issue", "Participation verification", "Certificate status", "Other"],
+      },
+      { name: "supportingProof", label: "Upload supporting proof (optional)", kind: "file", required: false },
+    ],
+    note: "Certificates and recognition depend on eligibility and participation in the relevant activity. They are not guaranteed by joining the community.",
+  },
+} as const;
 
 export const contactEmail = "gdgdbuu@gmail.com";
 

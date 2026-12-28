@@ -27,6 +27,11 @@ type MailOptions = {
   text: string;
   headers?: Record<string, string>;
   replyTo?: string;
+  attachments?: Array<{
+    filename: string;
+    content: Buffer;
+    contentType: string;
+  }>;
 };
 function classify(error: unknown): MailSendError {
   const e = error as {
@@ -159,6 +164,7 @@ export async function sendMail(options: MailOptions) {
         html: options.html,
         text: options.text,
         headers: options.headers,
+        attachments: options.attachments,
       });
       return { messageId: result.messageId };
     } catch (error) {

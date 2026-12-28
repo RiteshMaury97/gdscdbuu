@@ -1,0 +1,56 @@
+.digits {
+  display: flex;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+.digit {
+  width: 4.5rem;
+  height: 5.5rem;
+  border: 1px solid var(--line);
+  border-radius: 1.5rem;
+  background: var(--wash);
+  color: var(--ink);
+  font-size: 3rem;
+  font-weight: 700;
+  animation: digit-float 2.4s ease-in-out infinite;
+}
+
+.digit:nth-child(2) {
+  animation-delay: 180ms;
+}
+
+.digit:nth-child(3) {
+  animation-delay: 360ms;
+}
+
+.spin {
+  animation: digit-spin 600ms ease;
+}
+
+@keyframes digit-float {
+  50% {
+    transform: translateY(-0.5rem);
+  }
+}
+
+@keyframes digit-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .digit,
+  .spin {
+    animation: none;
+  }
+}
+
+@media (max-width: 420px) {
+  .digit {
+    width: 3.75rem;
+    height: 4.75rem;
+    font-size: 2.5rem;
+  }
+}

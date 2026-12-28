@@ -18,6 +18,10 @@ import {
   updateTaskProgress,
 } from "@/lib/tasks.server";
 import type { TaskPriority } from "@/lib/tasks";
+import {
+  canAccessPersonalTodos,
+  canAccessTaskWorkspace,
+} from "@/lib/role-access";
 
 async function manager() {
   const actor = await requireUser();
@@ -100,6 +104,8 @@ export async function cancelTaskAction(taskId: string) {
 }
 export async function acceptTaskAction(taskId: string) {
   const actor = await requireUser();
+  if (!canAccessTaskWorkspace(actor.role))
+    throw new Error("Team task access required.");
   await acceptTask(actor.uid, taskId);
   refreshTask(taskId);
   return { success: true };
@@ -109,6 +115,8 @@ export async function updateTaskProgressAction(
   input: { progress: number; actualEffortHours?: number },
 ) {
   const actor = await requireUser();
+  if (!canAccessTaskWorkspace(actor.role))
+    throw new Error("Team task access required.");
   await updateTaskProgress(actor.uid, taskId, {
     status: "in-progress",
     ...input,
@@ -118,6 +126,8 @@ export async function updateTaskProgressAction(
 }
 export async function submitTaskAction(taskId: string, note: string) {
   const actor = await requireUser();
+  if (!canAccessTaskWorkspace(actor.role))
+    throw new Error("Team task access required.");
   const result = await submitTask(actor.uid, taskId, note);
   refreshTask(taskId);
   return result;
@@ -143,6 +153,8 @@ export async function addTaskCommentAction(input: {
   body: string;
 }) {
   const actor = await requireUser();
+  if (!canAccessTaskWorkspace(actor.role))
+    throw new Error("Team task access required.");
   const result = await addTaskComment({
     ...input,
     actorUid: actor.uid,
@@ -161,6 +173,8 @@ export async function savePersonalTodoAction(input: {
   dueDate: string;
 }) {
   const actor = await requireUser();
+  if (!canAccessPersonalTodos(actor.role))
+    throw new Error("Personal todo access required.");
   const result = await savePersonalTodo({ ...input, uid: actor.uid });
   revalidatePath("/team/todo");
   revalidatePath("/team/productivity");
@@ -168,6 +182,8 @@ export async function savePersonalTodoAction(input: {
 }
 export async function togglePersonalTodoAction(id: string, completed: boolean) {
   const actor = await requireUser();
+  if (!canAccessPersonalTodos(actor.role))
+    throw new Error("Personal todo access required.");
   await togglePersonalTodo(actor.uid, id, completed);
   revalidatePath("/team/todo");
   revalidatePath("/team/productivity");
@@ -175,12 +191,16 @@ export async function togglePersonalTodoAction(id: string, completed: boolean) {
 }
 export async function archivePersonalTodoAction(id: string, archived: boolean) {
   const actor = await requireUser();
+  if (!canAccessPersonalTodos(actor.role))
+    throw new Error("Personal todo access required.");
   await archivePersonalTodo(actor.uid, id, archived);
   revalidatePath("/team/todo");
   return { success: true };
 }
 export async function deletePersonalTodoAction(id: string) {
   const actor = await requireUser();
+  if (!canAccessPersonalTodos(actor.role))
+    throw new Error("Personal todo access required.");
   await deletePersonalTodo(actor.uid, id);
   revalidatePath("/team/todo");
   return { success: true };

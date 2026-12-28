@@ -21,7 +21,8 @@ export async function getMasterData(
       (item): item is MasterDataItem =>
         Boolean(item) &&
         typeof item.value === "string" &&
-        typeof item.label === "string",
+        typeof item.label === "string" &&
+        (item.on === undefined || typeof item.on === "boolean"),
     );
   } catch {
     return masterDataCategories[category].defaults;

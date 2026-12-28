@@ -12,14 +12,21 @@ import { usePathname, useRouter } from "next/navigation";
 import { doc, getDoc } from "firebase/firestore";
 import { onIdTokenChanged, signOut } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
-import { memberNavigation } from "@/lib/nav";
-import { isSuperadmin } from "@/lib/admin-access";
+import { navigationFor, type MemberRole } from "@/lib/nav";
+import { canReceiveTaskNotifications } from "@/lib/role-access";
+
 import Brackets from "@/components/Brackets";
 import MemberHeader from "@/components/MemberHeader";
 import MemberSearch from "./MemberSearch";
 import type { Notice } from "@/components/NotificationsMenu";
 import { Avatar } from "@/components/UserMenu";
-import { LogOut, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
+import {
+  ChevronDown,
+  LogOut,
+  PanelLeftClose,
+  PanelLeftOpen,
+  X,
+} from "lucide-react";
 
 type User = {
   uid: string;
@@ -43,6 +50,11 @@ export default function MemberShell({
   const router = useRouter();
   const [drawer, setDrawer] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const [groupsOpen, setGroupsOpen] = useState({
+    workspace: true,
+    admin: true,
+    master: true,
+  });
   const [searchOpen, setSearchOpen] = useState(false);
   const [notices, setNotices] = useState<Notice[]>([]);
   const [activeUser, setActiveUser] = useState(user);
@@ -51,9 +63,29 @@ export default function MemberShell({
   const drawerWasOpen = useRef(false);
 
   useEffect(() => {
+    setActiveUser((current) =>
+      current.uid === user.uid ? { ...current, role: user.role } : user,
+    );
+  }, [user]);
+
+  useEffect(() => {
     if (drawerWasOpen.current) drawerToggleRef.current?.focus();
     setDrawer(false);
     setSearchOpen(false);
+  }, [pathname]);
+  useEffect(() => {
+    setGroupsOpen((current) => ({
+      ...current,
+      workspace: pathname.startsWith("/admin/") ? current.workspace : true,
+      admin:
+        pathname.startsWith("/admin/") &&
+        !pathname.startsWith("/admin/master-data/")
+          ? true
+          : current.admin,
+      master: pathname.startsWith("/admin/master-data/")
+        ? true
+        : current.master,
+    }));
   }, [pathname]);
   useEffect(() => {
     drawerWasOpen.current = drawer;
@@ -68,6 +100,7 @@ export default function MemberShell({
     }
   }, [user.uid]);
   useEffect(() => {
+    if (!canReceiveTaskNotifications(user.role)) return;
     let cancelled = false;
     void fetch("/api/tasks/notifications", { cache: "no-store" })
       .then(async (response) => {
@@ -120,7 +153,7 @@ export default function MemberShell({
     return () => {
       cancelled = true;
     };
-  }, [user.uid]);
+  }, [user.uid, user.role]);
   useEffect(
     () =>
       onIdTokenChanged(auth, async (firebaseUser) => {
@@ -247,7 +280,6 @@ export default function MemberShell({
     window.addEventListener("keydown", onShortcut);
     return () => window.removeEventListener("keydown", onShortcut);
   }, []);
-  const isAdmin = ["admin", "lead", "superadmin"].includes(activeUser.role);
   async function logout() {
     const allowed = window.dispatchEvent(
       new Event("gdg:before-logout", { cancelable: true }),
@@ -259,7 +291,7 @@ export default function MemberShell({
     router.refresh();
   }
   function toggleSidebar() {
-    if (window.matchMedia("(min-width: 768px)").matches) {
+    if (window.matchMedia("(min-width: 800px)").matches) {
       const next = !collapsed;
       setCollapsed(next);
       try {
@@ -288,28 +320,7 @@ export default function MemberShell({
       return updated;
     });
   }
-  const navRole = isAdmin
-    ? activeUser.role === "superadmin"
-      ? "admin"
-      : (activeUser.role as "admin" | "lead")
-    : activeUser.role === "core"
-      ? "core"
-      : "member";
-  const visibleNavigation = memberNavigation.filter(
-    (item) =>
-      item.roles.includes(navRole) &&
-      (![
-        "/admin/activity",
-        "/admin/invitations",
-        "/admin/documents",
-        "/admin/offer-letters",
-        "/admin/sso",
-      ].includes(item.href) ||
-        isSuperadmin(activeUser.uid)) &&
-      (!["/admin/tasks", "/admin/productivity"].includes(item.href) ||
-        isSuperadmin(activeUser.uid) ||
-        activeUser.role === "lead"),
-  );
+  const visibleNavigation = navigationFor(activeUser.role as MemberRole);
   const workspaceNavigation = visibleNavigation.filter(
     (item) => !item.href.startsWith("/admin/"),
   );
@@ -321,7 +332,9 @@ export default function MemberShell({
   const masterDataNavigation = visibleNavigation.filter((item) =>
     item.href.startsWith("/admin/master-data/"),
   );
-  function renderNavigationItem(item: (typeof memberNavigation)[number]) {
+  function renderNavigationItem(
+    item: ReturnType<typeof navigationFor>[number],
+  ) {
     const active =
       pathname === item.href || pathname.startsWith(`${item.href}/`);
     return (
@@ -331,54 +344,74 @@ export default function MemberShell({
         aria-current={active ? "page" : undefined}
         aria-label={item.label}
         title={collapsed && !drawer ? item.label : undefined}
-        className={`flex h-11 items-center rounded-xl text-sm transition-colors ${collapsed && !drawer ? "justify-center px-0" : "gap-3 px-3"} ${active ? "bg-gblue/10 font-semibold text-gblue" : "text-mute hover:bg-wash hover:text-ink"}`}
+        className={`flex h-11 items-center rounded-full text-sm transition-colors ${collapsed && !drawer ? "justify-center px-0" : "gap-3 px-3"} ${active ? "bg-gblue/10 font-semibold text-gblue" : "text-mute hover:bg-wash hover:text-ink"}`}
       >
         <item.icon aria-hidden="true" className="size-[18px] shrink-0" />
         {(!collapsed || drawer) && <span>{item.label}</span>}
       </Link>
     );
   }
+  const compactRail = collapsed && !drawer;
+  function renderNavigationGroup(
+    id: "workspace" | "admin" | "master",
+    label: string,
+    color: string,
+    items: ReturnType<typeof navigationFor>,
+  ) {
+    if (!items.length) return null;
+    const expanded = compactRail || groupsOpen[id];
+    return (
+      <section
+        key={id}
+        aria-label={label}
+        className="space-y-1 border-b border-line pb-3 last:border-0 last:pb-0"
+      >
+        {!compactRail && (
+          <button
+            type="button"
+            aria-expanded={expanded}
+            onClick={() =>
+              setGroupsOpen((current) => ({ ...current, [id]: !current[id] }))
+            }
+            className="flex min-h-10 w-full items-center gap-2 rounded-xl px-3 text-left text-xs font-semibold uppercase tracking-[0.1em] text-mute hover:bg-wash"
+          >
+            <span
+              aria-hidden="true"
+              className={`size-2 rounded-full ${color}`}
+            />
+            <span className="flex-1">{label}</span>
+            <ChevronDown
+              aria-hidden="true"
+              className={`size-4 transition-transform ${expanded ? "rotate-0" : "-rotate-90"}`}
+            />
+          </button>
+        )}
+        {expanded && (
+          <div className="space-y-1">{items.map(renderNavigationItem)}</div>
+        )}
+      </section>
+    );
+  }
   const nav = (
     <nav
       aria-label="Member workspace and administration"
-      className="min-h-0 flex-1 overflow-y-auto px-3 py-4"
+      className="member-sidebar-nav min-h-0 flex-1 overflow-y-auto px-3 py-4"
     >
-      {workspaceNavigation.length > 0 && (
-        <section aria-label="Workspace" className="space-y-1">
-          {(!collapsed || drawer) && (
-            <h2 className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-mute">
-              Workspace
-            </h2>
-          )}
-          {workspaceNavigation.map(renderNavigationItem)}
-        </section>
-      )}
-      {adminNavigation.length > 0 && (
-        <section
-          aria-label="Admin"
-          className={`${workspaceNavigation.length ? "mt-5 border-t border-border pt-4" : ""} space-y-1`}
-        >
-          {(!collapsed || drawer) && (
-            <h2 className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-mute">
-              Admin
-            </h2>
-          )}
-          {adminNavigation.map(renderNavigationItem)}
-        </section>
-      )}
-      {masterDataNavigation.length > 0 && (
-        <section
-          aria-label="Master data"
-          className={`${workspaceNavigation.length || adminNavigation.length ? "mt-5 border-t border-border pt-4" : ""} space-y-1`}
-        >
-          {(!collapsed || drawer) && (
-            <h2 className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-mute">
-              Master data
-            </h2>
-          )}
-          {masterDataNavigation.map(renderNavigationItem)}
-        </section>
-      )}
+      <div className="space-y-3">
+        {renderNavigationGroup(
+          "workspace",
+          "Workspace",
+          "bg-gblue",
+          workspaceNavigation,
+        )}
+        {renderNavigationGroup("admin", "Admin", "bg-gred", adminNavigation)}
+        {renderNavigationGroup(
+          "master",
+          "Master data",
+          "bg-ggreen",
+          masterDataNavigation,
+        )}
+      </div>
     </nav>
   );
   return (
@@ -404,7 +437,7 @@ export default function MemberShell({
         role={activeUser.role}
       />
       <aside
-        className={`fixed bottom-0 left-0 top-[84px] z-30 hidden flex-col border-r border-border border-t-[3px] border-t-gblue bg-card transition-[width] duration-200 md:flex ${collapsed ? "w-[72px]" : "w-[240px]"}`}
+        className={`fixed bottom-0 left-0 top-[84px] z-30 hidden flex-col border-r border-line border-t-[3px] border-t-gblue bg-card transition-[width] duration-200 min-[800px]:flex ${collapsed ? "w-[72px]" : "w-[264px]"}`}
       >
         <button
           className="mx-4 mt-4 self-end rounded-lg px-2 py-1 text-mute hover:bg-wash"
@@ -472,7 +505,7 @@ export default function MemberShell({
         </div>
       </aside>
       {drawer && (
-        <div className="fixed inset-0 z-50 md:hidden">
+        <div className="fixed inset-0 z-50 min-[800px]:hidden">
           <button
             aria-label="Close navigation"
             className="absolute inset-0 bg-overlay/40"
@@ -514,7 +547,7 @@ export default function MemberShell({
       )}
       <main
         id="main"
-        className={`min-w-0 px-4 py-6 sm:px-6 md:px-8 ${collapsed ? "md:ml-[72px]" : "md:ml-[240px]"}`}
+        className={`min-w-0 px-4 py-6 sm:px-6 md:px-8 ${collapsed ? "min-[800px]:ml-[72px]" : "min-[800px]:ml-[264px]"}`}
       >
         <div className="mx-auto w-full max-w-7xl">
           <MemberContext.Provider value={activeUser}>

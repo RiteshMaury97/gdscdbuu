@@ -34,11 +34,58 @@ function applyTheme(choice: ThemeChoice, systemDark: boolean) {
     );
 }
 
+async function sweepThemeWave(dark: boolean) {
+  const wave = document.getElementById("theme-wave");
+  const reducedMotion = window.matchMedia(
+    "(prefers-reduced-motion: reduce)",
+  ).matches;
+  if (!wave || reducedMotion || wave.dataset.running === "true") return;
+
+  const layers = Array.from(wave.querySelectorAll<HTMLElement>("[data-wave-layer]"));
+  const colors = dark
+    ? ["#533d9c", "#211b42", "#08090c"]
+    : ["#fbbc04", "#fce8b2", "#fff8e1"];
+  wave.dataset.mode = dark ? "dark" : "light";
+  wave.dataset.running = "true";
+  wave.hidden = false;
+  const animations = layers.map((layer, index) => {
+    layer.style.color = colors[index];
+    const direction = index % 2 === 0 ? 1 : -1;
+    return layer.animate(
+      [
+        { transform: `translate(${direction * 5}%, 100vh)` },
+        { transform: "translate(0, -18vh)", offset: 0.48 },
+        { transform: `translate(${-direction * 3}%, -18vh)`, offset: 0.57 },
+        { transform: `translate(${-direction * 8}%, -145vh)` },
+      ],
+      {
+        duration: 1550,
+        delay: index * 110,
+        easing: "cubic-bezier(.7, 0, .2, 1)",
+        fill: "both",
+      },
+    );
+  });
+  try {
+    await Promise.all(animations.map((animation) => animation.finished));
+  } finally {
+    for (const animation of animations) animation.cancel();
+    wave.hidden = true;
+    wave.dataset.running = "false";
+  }
+}
+
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setThemeState] = useState<ThemeChoice>("system");
   const [mounted, setMounted] = useState(false);
   const themeRef = useRef<ThemeChoice>("system");
   const setTheme = useCallback(async (choice: ThemeChoice) => {
+    const systemDark = window.matchMedia(
+      "(prefers-color-scheme: dark)",
+    ).matches;
+    const wasDark = document.documentElement.classList.contains("dark");
+    const becomesDark = choice === "dark" || (choice === "system" && systemDark);
+    if (wasDark !== becomesDark) await sweepThemeWave(becomesDark);
     themeRef.current = choice;
     setThemeState(choice);
     try {
@@ -48,7 +95,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     }
     applyTheme(
       choice,
-      window.matchMedia("(prefers-color-scheme: dark)").matches,
+      systemDark,
     );
     if (auth.currentUser) {
       try {
@@ -122,7 +169,24 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     [theme, mounted, setTheme],
   );
   return (
-    <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
+    <ThemeContext.Provider value={value}>
+      {children}
+      <div id="theme-wave" aria-hidden="true" hidden>
+        {[0, 1, 2].map((layer) => (
+          <div key={layer} data-wave-layer>
+            <svg viewBox="0 0 100 140" preserveAspectRatio="none">
+              <path d="M0 12C8 0 17 0 25 9s18 9 25-2 18-10 25 1 17 9 25-3V126c-9 14-17 12-25 3s-17-10-25 1-18 9-25-1-17-10-25 1Z" />
+            </svg>
+            {layer === 2 && (
+              <>
+                <span className="theme-wave-eye theme-wave-eye-left" />
+                <span className="theme-wave-eye theme-wave-eye-right" />
+              </>
+            )}
+          </div>
+        ))}
+      </div>
+    </ThemeContext.Provider>
   );
 }
 

@@ -18,15 +18,11 @@ export default function TeamDirectory({
   groups: MasterDataItem[];
   sessions: MasterDataItem[];
 }) {
-  const knownGroups = new Set(groups.map((group) => group.value));
+  const visibleGroups = groups.filter((group) => group.on !== false);
+  const visibleGroupValues = new Set(visibleGroups.map((group) => group.value));
   const displayGroups = [
-    ...groups,
-    ...[...new Set(members.map((member) => member.group))]
-      .filter((group) => !knownGroups.has(group))
-      .map((group) => ({
-        value: group,
-        label: `${group} · not in master data`,
-      })),
+    ...visibleGroups,
+    { value: "__other_team_members__", label: "Other team members" },
   ];
   const knownSessions = new Set(masterSessions.map((session) => session.value));
   const sessions = [
@@ -96,7 +92,11 @@ export default function TeamDirectory({
         </h2>
       )}
       {displayGroups.map(({ value, label }) => {
-        const group = pageMembers.filter((member) => member.group === value);
+        const group = pageMembers.filter((member) =>
+          value === "__other_team_members__"
+            ? !visibleGroupValues.has(member.group)
+            : member.group === value,
+        );
         if (!group.length) return null;
         return (
           <section
@@ -140,11 +140,19 @@ export default function TeamDirectory({
         </p>
       )}
       {sessionMembers.length > 0 && !matchingMembers.length && (
-        <p role="status" className="text-center text-mute">No team members match that search.</p>
+        <p role="status" className="text-center text-mute">
+          No team members match that search.
+        </p>
       )}
       {matchingMembers.length > visibleCount && (
         <div className="mt-8 text-center">
-          <button type="button" onClick={() => setVisibleCount((count) => count + 12)} className="rounded-full border border-line px-5 py-2.5 font-medium hover:bg-wash">Show more team members</button>
+          <button
+            type="button"
+            onClick={() => setVisibleCount((count) => count + 12)}
+            className="rounded-full border border-line px-5 py-2.5 font-medium hover:bg-wash"
+          >
+            Show more team members
+          </button>
         </div>
       )}
     </div>

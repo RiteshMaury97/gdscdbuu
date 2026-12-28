@@ -1,12 +1,15 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import * as XLSX from "xlsx";
 import { formatDate } from "@/lib/date";
 import {
   addSubscriber,
   changeSubscriberStatus,
   deleteSubscriber,
   importSubscribers,
+  saveEmailTemplate,
+  type EmailTemplateInput,
 } from "../actions";
 
 export type SubscriberRow = {
@@ -27,19 +30,64 @@ type Campaign = {
   sent: number;
   failed: number;
 };
+type EmailTemplate = EmailTemplateInput & { id: string };
+type EmailTemplateDraft = Omit<EmailTemplateInput, "name">;
+type ImportRow = { email: string; name: string };
+
 const statuses = ["all", "active", "pending", "unsubscribed", "bounced"];
+const starterTemplates: Record<string, EmailTemplateDraft> = {
+  "Event invite": {
+    subject: "You’re invited: our next GDG meetup",
+    heading: "Join us on campus",
+    body: "Hi {{name}},\n\nWe’re hosting a meetup on [date] at [venue]. Come learn, build and meet other developers.",
+    buttonText: "Register now",
+    buttonLink: "",
+    headerColor: "#1a73e8",
+  },
+  Workshop: {
+    subject: "Hands-on workshop: [topic]",
+    heading: "Bring your laptop",
+    body: "Hi {{name}},\n\nIn this workshop you’ll build [project] step by step. Seats are limited.",
+    buttonText: "Save my seat",
+    buttonLink: "",
+    headerColor: "#188038",
+  },
+  Newsletter: {
+    subject: "This month at GDG DBUU",
+    heading: "What’s new this month",
+    body: "Hi {{name}},\n\n• Highlight one\n• Highlight two\n• Coming up next",
+    buttonText: "Read more",
+    buttonLink: "",
+    headerColor: "#d93025",
+  },
+  "Certificate ready": {
+    subject: "Your certificate is ready",
+    heading: "Well done!",
+    body: "Hi {{name}},\n\nThanks for taking part in [event]. Your certificate is ready to download.",
+    buttonText: "Get certificate",
+    buttonLink: "",
+    headerColor: "#8a5a00",
+  },
+};
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const dateLabel = (date: string | null) => formatDate(date);
+const fieldClass =
+  "mt-1.5 block w-full rounded-xl border border-line bg-card px-3 py-2.5 text-sm text-ink outline-none focus:border-gblue focus:ring-2 focus:ring-gblue/20";
+const cardClass = "rounded-2xl border border-line bg-card p-5 shadow-sm";
 
 export function SubscriberAdmin({
   initialRows,
   campaigns,
+  templates: initialTemplates,
   stats,
 }: {
   initialRows: SubscriberRow[];
   campaigns: Campaign[];
+  templates: EmailTemplate[];
   stats: { sent: number; limit: number };
 }) {
   const [rows, setRows] = useState(initialRows);
+  const [templates, setTemplates] = useState(initialTemplates);
   const [tab, setTab] = useState("Subscribers");
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("all");
@@ -50,7 +98,16 @@ export function SubscriberAdmin({
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [consent, setConsent] = useState(false);
-  const [csv, setCsv] = useState("");
+  const [previewRows, setPreviewRows] = useState<ImportRow[]>([]);
+  const [fileName, setFileName] = useState("");
+  const [skipped, setSkipped] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [draft, setDraft] = useState<EmailTemplateDraft>(
+    starterTemplates["Event invite"],
+  );
+  const [templateName, setTemplateName] = useState("");
+
   const filtered = useMemo(
     () =>
       rows.filter(
@@ -71,72 +128,140 @@ export function SubscriberAdmin({
       ),
     [rows],
   );
+
   async function perform(fn: () => Promise<void>) {
     setBusy(true);
     setNotice("");
     try {
       await fn();
-    } catch (e) {
-      setNotice(e instanceof Error ? e.message : "Something went wrong.");
+    } catch (error) {
+      setNotice(
+        error instanceof Error ? error.message : "Something went wrong.",
+      );
     } finally {
       setBusy(false);
     }
   }
-  function download(data: SubscriberRow[]) {
-    const csvText = [
-      "email,name,status,source,subscribed_at,last_emailed",
-      ...data.map((r) =>
-        [
-          r.email,
-          r.name,
-          r.status,
-          r.source,
-          r.createdAt ?? "",
-          r.lastEmailedAt ?? "",
-        ]
-          .map((v) => `"${v.replaceAll('"', '""')}"`)
-          .join(","),
-      ),
-    ].join("\r\n");
-    const url = URL.createObjectURL(new Blob([csvText], { type: "text/csv" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "gdg-subscribers.csv";
-    a.click();
-    URL.revokeObjectURL(url);
+
+  function downloadExcel() {
+    const data = filtered.map((row) => ({
+      Email: row.email,
+      Name: row.name,
+      Status: row.status,
+      Source: row.source,
+      Subscribed: row.createdAt ?? "",
+      "Last emailed": row.lastEmailedAt ?? "",
+    }));
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(
+      workbook,
+      XLSX.utils.json_to_sheet(data),
+      "Subscribers",
+    );
+    XLSX.writeFile(workbook, "gdg-subscribers.xlsx");
   }
+
+  async function inspectFile(file?: File) {
+    if (!file) return;
+    const extension = file.name.split(".").pop()?.toLowerCase();
+    if (!extension || !["xlsx", "xls", "csv"].includes(extension)) {
+      setNotice("Choose an .xlsx, .xls or .csv file.");
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setNotice("Choose a file smaller than 10 MB.");
+      return;
+    }
+    setNotice("");
+    setFileName(file.name);
+    setPreviewRows([]);
+    try {
+      const workbook = XLSX.read(await file.arrayBuffer(), { type: "array" });
+      const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+      if (!firstSheet) throw new Error("The workbook has no worksheets.");
+      const matrix = XLSX.utils.sheet_to_json<unknown[]>(firstSheet, {
+        header: 1,
+        raw: false,
+        defval: "",
+      });
+      const header = (matrix[0] ?? []).map((value) =>
+        String(value).trim().toLowerCase(),
+      );
+      const emailColumn = header.indexOf("email");
+      const nameColumn = header.indexOf("name");
+      if (emailColumn < 0)
+        throw new Error('The first sheet needs an "email" column.');
+      const seen = new Set<string>();
+      const ready: ImportRow[] = [];
+      let skippedCount = 0;
+      const existing = new Set(
+        rows.map((row) => row.email.trim().toLowerCase()),
+      );
+      for (const values of matrix.slice(1)) {
+        const cells = values as unknown[];
+        const address = String(cells[emailColumn] ?? "")
+          .trim()
+          .toLowerCase();
+        const personName =
+          nameColumn < 0 ? "" : String(cells[nameColumn] ?? "").trim();
+        if (!address && !personName) continue;
+        if (
+          !emailPattern.test(address) ||
+          address.length > 320 ||
+          existing.has(address) ||
+          seen.has(address)
+        ) {
+          skippedCount++;
+          continue;
+        }
+        seen.add(address);
+        ready.push({ email: address, name: personName.slice(0, 80) });
+      }
+      setPreviewRows(ready);
+      setSkipped(skippedCount);
+      setNotice(
+        `${ready.length} valid row${ready.length === 1 ? "" : "s"} ready to import; ${skippedCount} invalid or duplicate ${skippedCount === 1 ? "row" : "rows"} skipped.`,
+      );
+    } catch (error) {
+      setPreviewRows([]);
+      setSkipped(0);
+      setNotice(
+        error instanceof Error
+          ? error.message
+          : "That file could not be read. Save it as .xlsx or .csv and try again.",
+      );
+    }
+  }
+
   async function add() {
     await perform(async () => {
       if (!email.trim()) throw new Error("Email is required.");
       const result = await addSubscriber(email, name, consent);
+      setEmail("");
+      setName("");
       setNotice(
         result.status === "duplicate"
           ? "This address is already on the list."
           : `Subscriber added as ${result.status}.`,
       );
-      setEmail("");
-      setName("");
       window.location.reload();
     });
   }
-  async function importCsv() {
+
+  async function importFileRows() {
     await perform(async () => {
-      const lines = csv.trim().split(/\r?\n/);
-      const rows = lines.slice(1).map((line) => {
-        const [e, n = ""] = line.split(",");
-        return {
-          email: e?.trim().replace(/^"|"$/g, "") ?? "",
-          name: n.trim().replace(/^"|"$/g, ""),
-        };
-      });
-      const result = await importSubscribers(rows);
+      const result = await importSubscribers(previewRows);
+      setPreviewRows([]);
+      setFileName("");
+      setSkipped(0);
+      if (fileRef.current) fileRef.current.value = "";
       setNotice(
-        `Imported ${result.imported} pending; ${result.invalid} invalid; ${result.duplicate} duplicate. Imported people must confirm by email.`,
+        `Imported ${result.imported} as pending; ${result.invalid} invalid and ${result.duplicate} duplicate ${result.duplicate === 1 ? "address" : "addresses"} skipped. Confirmation email sent where needed.`,
       );
-      setCsv("");
       window.location.reload();
     });
   }
+
   async function update(id: string, next: "active" | "unsubscribed") {
     await perform(async () => {
       if (
@@ -152,6 +277,7 @@ export function SubscriberAdmin({
       );
     });
   }
+
   async function remove(id: string) {
     if (!window.confirm("Permanently delete this subscriber record?")) return;
     await perform(async () => {
@@ -159,8 +285,29 @@ export function SubscriberAdmin({
       setRows((all) => all.filter((r) => r.id !== id));
     });
   }
-  const card =
-    "rounded-2xl border border-line bg-card p-5 shadow-sm";
+
+  async function saveTemplate() {
+    await perform(async () => {
+      if (!templateName.trim())
+        throw new Error("Give your template a name first.");
+      const template = await saveEmailTemplate({
+        ...draft,
+        name: templateName.trim(),
+      });
+      setTemplates((all) => [template, ...all]);
+      setTemplateName("");
+      setNotice(`“${template.name}” was saved and is ready to use.`);
+    });
+  }
+
+  function setDraftField<K extends keyof EmailTemplateDraft>(
+    field: K,
+    value: EmailTemplateDraft[K],
+  ) {
+    setDraft((current) => ({ ...current, [field]: value }));
+  }
+
+  const tabs = ["Subscribers", "Import Excel", "Email designer", "Campaigns"];
   return (
     <main className="mx-auto max-w-7xl px-4 py-8 sm:px-7 lg:py-10">
       <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
@@ -172,17 +319,18 @@ export function SubscriberAdmin({
             Subscribers
           </h1>
           <p className="mt-2 max-w-2xl text-sm text-mute">
-            Manage consent, keep the list healthy, and send useful updates to
-            the community.
+            Manage consent, keep the list healthy, and prepare updates for the
+            community.
           </p>
         </div>
         <button
-          onClick={() => download(filtered)}
+          onClick={downloadExcel}
           className="rounded-full border border-line px-4 py-2.5 text-sm font-semibold text-ink hover:bg-wash"
         >
-          Export current view
+          Export filtered list to Excel
         </button>
       </div>
+
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         {[
           ["Active", counts.active],
@@ -191,28 +339,37 @@ export function SubscriberAdmin({
           ["Bounced", counts.bounced],
           [
             "New this month",
-            rows.filter(
-              (r) =>
-                r.createdAt &&
-                new Date(r.createdAt).getMonth() === new Date().getMonth() &&
-                new Date(r.createdAt).getFullYear() ===
-                  new Date().getFullYear(),
-            ).length,
+            rows.filter((r) => {
+              if (!r.createdAt) return false;
+              const date = new Date(r.createdAt);
+              const now = new Date();
+              return (
+                date.getMonth() === now.getMonth() &&
+                date.getFullYear() === now.getFullYear()
+              );
+            }).length,
           ],
           ["Sent today", `${stats.sent} / ${stats.limit}`],
         ].map(([label, value]) => (
-          <div className={card} key={String(label)}>
+          <div className={cardClass} key={String(label)}>
             <p className="text-xs font-medium text-mute">{label}</p>
             <p className="mt-2 text-2xl font-bold text-ink">{value}</p>
           </div>
         ))}
       </div>
-      <div className="mt-8 flex gap-2 border-b border-line">
-        {["Subscribers", "Campaigns"].map((item) => (
+
+      <div
+        role="tablist"
+        aria-label="Subscriber tools"
+        className="mt-8 flex flex-wrap gap-2 border-b border-line"
+      >
+        {tabs.map((item) => (
           <button
             key={item}
+            role="tab"
+            aria-selected={tab === item}
             onClick={() => setTab(item)}
-            className={`border-b-2 px-4 py-3 text-sm font-semibold ${tab === item ? "border-gblue text-gblue" : "border-transparent text-mute hover:text-ink"}`}
+            className={`border-b-2 px-3 py-3 text-sm font-semibold sm:px-4 ${tab === item ? "border-gblue text-gblue" : "border-transparent text-mute hover:text-ink"}`}
           >
             {item}
           </button>
@@ -226,6 +383,7 @@ export function SubscriberAdmin({
           {notice}
         </p>
       )}
+
       {tab === "Subscribers" && (
         <>
           <div className="mt-5 grid gap-3 md:grid-cols-[minmax(220px,1fr)_160px_160px_160px]">
@@ -235,7 +393,7 @@ export function SubscriberAdmin({
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Email or name"
-                className="mt-1.5 w-full rounded-xl border border-line px-3 py-2.5 text-sm text-ink outline-none focus:border-gblue focus:ring-2 focus:ring-gblue/20"
+                className={fieldClass}
               />
             </label>
             <label className="text-xs font-medium text-mute">
@@ -243,7 +401,7 @@ export function SubscriberAdmin({
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value)}
-                className="mt-1.5 w-full rounded-xl border border-line bg-card px-3 py-2.5 text-sm text-ink"
+                className={fieldClass}
               >
                 {statuses.map((s) => (
                   <option key={s} value={s}>
@@ -257,7 +415,7 @@ export function SubscriberAdmin({
               <select
                 value={source}
                 onChange={(e) => setSource(e.target.value)}
-                className="mt-1.5 w-full rounded-xl border border-line bg-card px-3 py-2.5 text-sm text-ink"
+                className={fieldClass}
               >
                 {["all", "website", "member", "import", "manual"].map((s) => (
                   <option key={s} value={s}>
@@ -271,7 +429,7 @@ export function SubscriberAdmin({
               <select
                 value={member}
                 onChange={(e) => setMember(e.target.value)}
-                className="mt-1.5 w-full rounded-xl border border-line bg-card px-3 py-2.5 text-sm text-ink"
+                className={fieldClass}
               >
                 {["all", "member", "non-member"].map((s) => (
                   <option key={s} value={s}>
@@ -372,77 +530,292 @@ export function SubscriberAdmin({
           <p className="mt-2 text-xs text-mute">
             Showing up to 500 most recently stored records.
           </p>
-          <div className="mt-5 grid gap-4 lg:grid-cols-2">
-            <section className={card}>
-              <h2 className="text-lg font-semibold text-ink">Add subscriber</h2>
-              <p className="mt-1 text-sm text-mute">
-                Only add addresses with permission. Without confirmed consent,
-                an opt-in email is sent.
-              </p>
-              <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                <label className="text-xs text-mute">
-                  Email
+          <section className={`${cardClass} mt-5`}>
+            <h2 className="text-lg font-semibold text-ink">Add subscriber</h2>
+            <p className="mt-1 text-sm text-mute">
+              Only add addresses with permission. Without confirmed consent, an
+              opt-in email is sent.
+            </p>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <label className="text-xs text-mute">
+                Email
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className={fieldClass}
+                />
+              </label>
+              <label className="text-xs text-mute">
+                Name
+                <input
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className={fieldClass}
+                />
+              </label>
+            </div>
+            <label className="mt-3 flex items-start gap-2 text-xs text-mute">
+              <input
+                type="checkbox"
+                checked={consent}
+                onChange={(e) => setConsent(e.target.checked)}
+                className="mt-0.5 accent-gblue"
+              />
+              I have documented consent and want to activate this address
+              without a confirmation email.
+            </label>
+            <button
+              disabled={busy}
+              onClick={add}
+              className="mt-4 rounded-full bg-gblue px-4 py-2 text-sm font-semibold text-on-blue disabled:opacity-50"
+            >
+              Add subscriber
+            </button>
+          </section>
+        </>
+      )}
+
+      {tab === "Import Excel" && (
+        <section className={`${cardClass} mt-5`}>
+          <h2 className="text-lg font-semibold text-ink">
+            Upload an Excel or CSV file
+          </h2>
+          <p className="mt-1 text-sm text-mute">
+            Use the first worksheet with an <strong>email</strong> column. A{" "}
+            <strong>name</strong> column is optional. Imported people stay
+            pending until they confirm by email.
+          </p>
+          <button
+            type="button"
+            onClick={() => fileRef.current?.click()}
+            onDragOver={(event) => {
+              event.preventDefault();
+              setDragging(true);
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(event) => {
+              event.preventDefault();
+              setDragging(false);
+              void inspectFile(event.dataTransfer.files[0]);
+            }}
+            className={`mt-5 flex min-h-36 w-full flex-col items-center justify-center rounded-2xl border-2 border-dashed px-5 py-7 text-center transition-colors ${dragging ? "border-gblue bg-gblue/5" : "border-line hover:border-gblue"}`}
+          >
+            <span className="font-semibold text-ink">
+              {fileName || "Drop your file here, or choose a file"}
+            </span>
+            <span className="mt-1 text-sm text-mute">
+              .xlsx, .xls or .csv · up to 10 MB
+            </span>
+          </button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".xlsx,.xls,.csv"
+            className="sr-only"
+            onChange={(event) => void inspectFile(event.target.files?.[0])}
+            aria-label="Choose an Excel or CSV file"
+          />
+          {previewRows.length > 0 && (
+            <>
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-semibold text-ink">
+                  Preview · {previewRows.length} valid rows
+                </h3>
+                <span className="text-xs text-mute">
+                  {skipped} invalid or duplicate skipped
+                </span>
+              </div>
+              <div className="mt-3 max-h-80 overflow-auto rounded-xl border border-line">
+                <table className="w-full text-left text-sm">
+                  <thead className="sticky top-0 bg-wash text-xs text-mute">
+                    <tr>
+                      <th className="px-3 py-2">Email</th>
+                      <th className="px-3 py-2">Name</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {previewRows.slice(0, 100).map((row, index) => (
+                      <tr
+                        key={`${row.email}-${index}`}
+                        className="border-t border-line"
+                      >
+                        <td className="px-3 py-2">{row.email}</td>
+                        <td className="px-3 py-2 text-mute">
+                          {row.name || "—"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {previewRows.length > 100 && (
+                <p className="mt-2 text-xs text-mute">
+                  Showing the first 100 rows; all {previewRows.length} valid
+                  rows will be imported.
+                </p>
+              )}
+              <button
+                disabled={busy}
+                onClick={importFileRows}
+                className="mt-4 rounded-full bg-gblue px-5 py-2.5 text-sm font-semibold text-on-blue disabled:opacity-50"
+              >
+                Import {previewRows.length} as pending
+              </button>
+            </>
+          )}
+        </section>
+      )}
+
+      {tab === "Email designer" && (
+        <section className="mt-5">
+          <p className="mb-3 text-sm text-mute">
+            Start with a ready-made template, then edit the copy and preview it.{" "}
+            <code className="rounded bg-wash px-1">{"{{name}}"}</code> is
+            replaced with the subscriber’s name.
+          </p>
+          <div className="mb-4 flex flex-wrap gap-2">
+            {Object.entries(starterTemplates).map(([label, template]) => (
+              <button
+                key={label}
+                onClick={() => setDraft(template)}
+                className="rounded-full border border-line px-3 py-2 text-xs font-semibold text-ink hover:bg-wash"
+              >
+                {label}
+              </button>
+            ))}
+            {templates.map((template) => (
+              <button
+                key={template.id}
+                onClick={() => setDraft(template)}
+                className="rounded-full border border-gblue/40 bg-gblue/5 px-3 py-2 text-xs font-semibold text-gblue"
+              >
+                {template.name}
+              </button>
+            ))}
+          </div>
+          <div className="grid items-start gap-4 lg:grid-cols-2">
+            <div className={cardClass}>
+              <label className="mb-3 block text-xs font-medium text-mute">
+                Subject
+                <input
+                  value={draft.subject}
+                  onChange={(e) => setDraftField("subject", e.target.value)}
+                  className={fieldClass}
+                />
+              </label>
+              <label className="mb-3 block text-xs font-medium text-mute">
+                Heading
+                <input
+                  value={draft.heading}
+                  onChange={(e) => setDraftField("heading", e.target.value)}
+                  className={fieldClass}
+                />
+              </label>
+              <label className="mb-3 block text-xs font-medium text-mute">
+                Message
+                <textarea
+                  rows={7}
+                  value={draft.body}
+                  onChange={(e) => setDraftField("body", e.target.value)}
+                  className={fieldClass}
+                />
+              </label>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block text-xs font-medium text-mute">
+                  Button text
                   <input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="mt-1 block w-full rounded-lg border border-line px-3 py-2 text-sm text-ink"
+                    value={draft.buttonText}
+                    onChange={(e) =>
+                      setDraftField("buttonText", e.target.value)
+                    }
+                    className={fieldClass}
                   />
                 </label>
-                <label className="text-xs text-mute">
-                  Name
+                <label className="block text-xs font-medium text-mute">
+                  Button link
                   <input
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    className="mt-1 block w-full rounded-lg border border-line px-3 py-2 text-sm text-ink"
+                    type="url"
+                    value={draft.buttonLink}
+                    onChange={(e) =>
+                      setDraftField("buttonLink", e.target.value)
+                    }
+                    placeholder="https://…"
+                    className={fieldClass}
                   />
                 </label>
               </div>
-              <label className="mt-3 flex items-start gap-2 text-xs text-mute">
+              <label className="mt-3 block text-xs font-medium text-mute">
+                Header colour
                 <input
-                  type="checkbox"
-                  checked={consent}
-                  onChange={(e) => setConsent(e.target.checked)}
-                  className="mt-0.5 accent-gblue"
+                  type="color"
+                  value={draft.headerColor}
+                  onChange={(e) => setDraftField("headerColor", e.target.value)}
+                  className="mt-1.5 block h-11 w-20 cursor-pointer rounded-lg border border-line bg-card p-1"
                 />
-                I have documented consent and want to activate this address
-                without a confirmation email.
               </label>
-              <button
-                disabled={busy}
-                onClick={add}
-                className="mt-4 rounded-full bg-gblue px-4 py-2 text-sm font-semibold text-on-blue disabled:opacity-50"
+              <div className="mt-4 border-t border-line pt-4">
+                <label className="block text-xs font-medium text-mute">
+                  Save as your template
+                  <input
+                    value={templateName}
+                    onChange={(e) => setTemplateName(e.target.value)}
+                    placeholder="Template name"
+                    className={fieldClass}
+                  />
+                </label>
+                <button
+                  disabled={busy}
+                  onClick={saveTemplate}
+                  className="mt-3 rounded-full bg-gblue px-4 py-2.5 text-sm font-semibold text-on-blue disabled:opacity-50"
+                >
+                  Save template
+                </button>
+              </div>
+            </div>
+            <article className="overflow-hidden rounded-2xl border border-line bg-white text-[#202124] shadow-sm">
+              <header
+                className="px-6 py-5 text-xl font-bold text-white"
+                style={{ backgroundColor: draft.headerColor }}
               >
-                Add subscriber
-              </button>
-            </section>
-            <section className={card}>
-              <h2 className="text-lg font-semibold text-ink">Import CSV</h2>
-              <p className="mt-1 text-sm text-mute">
-                Expected columns: email,name. Valid addresses are added as
-                pending; they still need to confirm.
-              </p>
-              <textarea
-                value={csv}
-                onChange={(e) => setCsv(e.target.value)}
-                placeholder={"email,name\nstudent@example.com,Alex"}
-                rows={5}
-                className="mt-4 w-full rounded-lg border border-line p-3 font-mono text-xs text-ink"
-              />
-              <button
-                disabled={busy || !csv.trim()}
-                onClick={importCsv}
-                className="mt-3 rounded-full border border-line px-4 py-2 text-sm font-semibold text-ink disabled:opacity-50"
-              >
-                Validate and import
-              </button>
-            </section>
+                {draft.heading || "Your heading"}
+              </header>
+              <div className="whitespace-pre-wrap break-words px-6 py-5 text-sm leading-7">
+                {draft.body.replaceAll("{{name}}", rows[0]?.name || "there")}
+              </div>
+              {draft.buttonText && (
+                <div className="px-6 pb-6">
+                  {draft.buttonLink.startsWith("https://") ? (
+                    <a
+                      href={draft.buttonLink}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-block rounded-lg px-4 py-2.5 text-sm font-semibold text-white"
+                      style={{ backgroundColor: draft.headerColor }}
+                    >
+                      {draft.buttonText}
+                    </a>
+                  ) : (
+                    <span
+                      className="inline-block rounded-lg px-4 py-2.5 text-sm font-semibold text-white"
+                      style={{ backgroundColor: draft.headerColor }}
+                    >
+                      {draft.buttonText}
+                    </span>
+                  )}
+                </div>
+              )}
+              <div className="border-t border-[#dadce0] px-6 py-4 text-xs text-[#5f6368]">
+                GDG on Campus DBUU · You’re receiving community updates.
+              </div>
+            </article>
           </div>
-        </>
+        </section>
       )}
+
       {tab === "Campaigns" && (
-        <section className={`${card} mt-5`}>
-          <div className="flex items-center justify-between">
+        <section className={`${cardClass} mt-5`}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-lg font-semibold text-ink">Campaigns</h2>
               <p className="mt-1 text-sm text-mute">

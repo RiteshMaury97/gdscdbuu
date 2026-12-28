@@ -54,6 +54,11 @@ export function EventCover({
   return (
     <div
       className={`relative isolate overflow-hidden ${coverTones[event.color]} ${className}`}
+      style={
+        event.accent && /^#[\da-f]{6}$/i.test(event.accent)
+          ? { backgroundColor: event.accent }
+          : undefined
+      }
     >
       {event.cover?.url ? (
         <Image

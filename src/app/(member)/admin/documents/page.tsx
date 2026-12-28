@@ -25,7 +25,7 @@ export default async function AdminDocumentsPage({
     getDocumentTrackingData(cursor),
   ]);
   return (
-    <main className="mx-auto max-w-7xl space-y-7 px-4 py-8 sm:px-7">
+    <main className="w-full max-w-none space-y-7 px-4 py-8 sm:px-7 2xl:px-10">
       <header>
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gblue">
           Administration
@@ -40,45 +40,35 @@ export default async function AdminDocumentsPage({
       </header>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {[
-          ["Members complete on this page", data.totals.completeMembers],
-          ["Pending privacy on this page", data.totals.pendingPrivacy],
-          ["Pending terms on this page", data.totals.pendingTerms],
-          [
-            "Pending offer acceptance on this page",
-            data.totals.pendingOfferAcceptances,
-          ],
-        ].map(([label, value]) => (
+          {
+            label: "Members complete on this page",
+            value: data.totals.completeMembers,
+            accent: "border-t-ggreen",
+          },
+          {
+            label: "Pending privacy on this page",
+            value: data.totals.pendingPrivacy,
+            accent: "border-t-gblue",
+          },
+          {
+            label: "Pending terms on this page",
+            value: data.totals.pendingTerms,
+            accent: "border-t-gyellow",
+          },
+          {
+            label: "Pending offer acceptance on this page",
+            value: data.totals.pendingOfferAcceptances,
+            accent: "border-t-gred",
+          },
+        ].map(({ label, value, accent }) => (
           <div
             key={label}
-            className="rounded-2xl border border-line bg-card p-4"
+            className={`rounded-2xl border border-line border-t-4 bg-card p-4 ${accent}`}
           >
             <p className="text-sm text-mute">{label}</p>
             <p className="mt-1 text-2xl font-semibold text-ink">{value}</p>
           </div>
         ))}
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        {["privacy-policy", "terms-and-conditions"].map((id) => {
-          const document = data.published.find((item) => item.id === id);
-          return (
-            <div
-              key={id}
-              className="rounded-2xl border border-line bg-card p-4"
-            >
-              <p className="text-sm text-mute">
-                Published{" "}
-                {id === "privacy-policy"
-                  ? "privacy policy"
-                  : "terms and conditions"}
-              </p>
-              <p className="mt-1 font-semibold text-ink">
-                {document
-                  ? `${document.title} · v${document.version}`
-                  : "No published version"}
-              </p>
-            </div>
-          );
-        })}
       </div>
       <LegalDocumentManager
         initialDocuments={documents}

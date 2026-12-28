@@ -11,6 +11,7 @@ import {
 } from "@/lib/sso/transactions.server";
 import { hashOpaqueValue } from "@/lib/sso/protocol";
 import { currentSessionRuntime } from "@/lib/sso/sessions.server";
+import { recordVerifiedSsoPlatform } from "@/lib/sso/sources.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,7 +26,10 @@ export async function POST(request: Request) {
   try {
     const contentLength = Number(request.headers.get("content-length") ?? "0");
     if (Number.isFinite(contentLength) && contentLength > 16_384)
-      return NextResponse.json({ error: "Token request is too large." }, { status: 413 });
+      return NextResponse.json(
+        { error: "Token request is too large." },
+        { status: 413 },
+      );
     const form = await request.formData();
     const clientId = String(form.get("client_id") ?? "");
     const clientSecret = String(form.get("client_secret") ?? "");
@@ -101,6 +105,11 @@ export async function POST(request: Request) {
         { error: "Active platform membership is required." },
         { status: 403 },
       );
+    await recordVerifiedSsoPlatform(
+      transaction.uid,
+      client.platform,
+      identity.data()?.createdAt,
+    );
     const now = Math.floor(Date.now() / 1000);
     const idToken = signClientIdToken(
       {
