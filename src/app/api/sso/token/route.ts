@@ -36,7 +36,7 @@ export async function POST(request: Request) {
     const form = await new Request(request.url, {
       method: "POST",
       headers,
-      body: boundedBody.bytes,
+      body: boundedBody.bytes as BodyInit,
     }).formData();
     const allowedFields = new Set([
       "grant_type",

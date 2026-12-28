@@ -2,7 +2,11 @@ import { NextResponse } from "next/server";
 import { checkPublicRateLimit } from "@/lib/mail/subscriptions";
 import { MailSendError, sendMail } from "@/lib/mail/send";
 import { contactEmail, contactInquiryForms, contactTopics } from "@/lib/data";
-import { readRequestBytes, requestIdentity } from "@/lib/request-security";
+import {
+  hasSameOrigin,
+  readRequestBytes,
+  requestIdentity,
+} from "@/lib/request-security";
 
 export const runtime = "nodejs";
 
@@ -29,6 +33,9 @@ function validWebUrl(value: string) {
 }
 
 export async function POST(request: Request) {
+  if (!hasSameOrigin(request))
+    return NextResponse.json({ error: "Request rejected." }, { status: 403 });
+
   const boundedBody = await readRequestBytes(request, 5_750_000);
   if (!boundedBody.ok)
     return NextResponse.json(
@@ -48,7 +55,7 @@ export async function POST(request: Request) {
     formData = await new Request(request.url, {
       method: "POST",
       headers,
-      body: boundedBody.bytes,
+      body: boundedBody.bytes as BodyInit,
     }).formData();
   } catch {
     return NextResponse.json(
@@ -57,7 +64,7 @@ export async function POST(request: Request) {
     );
   }
 
-  if (textValue(formData.get("website")))
+  if (textValue(formData.get("websiteConfirm")))
     return NextResponse.json({ message: "Your message has been sent." });
 
   const topicValue = textValue(formData.get("topic"));
@@ -68,6 +75,33 @@ export async function POST(request: Request) {
     );
   const topic = topicValue as keyof typeof contactInquiryForms;
   const inquiry = contactInquiryForms[topic];
+  const allowedFields = new Set([
+    "topic",
+    "name",
+    "email",
+    "phone",
+    "message",
+    "consent",
+    "websiteConfirm",
+    ...inquiry.fields.map((field) => field.name),
+  ]);
+  if (
+    [...formData.keys()].some((key) => !allowedFields.has(key)) ||
+    ["topic", "name", "email", "phone", "message", "consent", "websiteConfirm"]
+      .some((key) => formData.getAll(key).length > 1) ||
+    inquiry.fields.some(
+      (field) =>
+        (field.kind !== "checkboxes" &&
+          formData.getAll(field.name).length > 1) ||
+        (field.kind === "checkboxes" &&
+          new Set(formData.getAll(field.name)).size !==
+            formData.getAll(field.name).length),
+    )
+  )
+    return NextResponse.json(
+      { error: "Invalid form submission." },
+      { status: 400 },
+    );
   const name = textValue(formData.get("name"));
   const email = textValue(formData.get("email"));
   const phone = textValue(formData.get("phone"));
@@ -142,6 +176,11 @@ export async function POST(request: Request) {
   }
 
   const proofValue = formData.get("supportingProof");
+  if (proofValue && typeof proofValue === "string")
+    return NextResponse.json(
+      { error: "Invalid supporting proof file." },
+      { status: 400 },
+    );
   let attachment:
     | { filename: string; content: Buffer; contentType: string }
     | undefined;

@@ -31,13 +31,51 @@ export async function handlePasswordResetRequest(
   dependencies: PasswordResetRequestDependencies,
 ) {
   let email = "";
+  const declaredLength = Number(request.headers.get("content-length"));
+  if (Number.isFinite(declaredLength) && declaredLength > 4096)
+    return Response.json({ error: "Request is too large." }, { status: 413 });
+  if (
+    request.headers
+      .get("content-type")
+      ?.split(";", 1)[0]
+      .trim()
+      .toLowerCase() !== "application/json"
+  )
+    return Response.json(
+      { error: "Enter a valid email address." },
+      { status: 400 },
+    );
   try {
-    const body: unknown = await request.json();
+    const reader = request.body?.getReader();
+    if (!reader) throw new Error("Request body is missing.");
+    const chunks: Uint8Array[] = [];
+    let length = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      length += value.byteLength;
+      if (length > 4096) {
+        await reader.cancel();
+        return Response.json(
+          { error: "Request is too large." },
+          { status: 413 },
+        );
+      }
+      chunks.push(value);
+    }
+    const bytes = new Uint8Array(length);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    const body: unknown = JSON.parse(new TextDecoder().decode(bytes));
     if (
       typeof body !== "object" ||
       body === null ||
       !("email" in body) ||
-      typeof body.email !== "string"
+      typeof body.email !== "string" ||
+      Object.keys(body).some((key) => key !== "email")
     )
       throw new Error("Invalid request body.");
     email = body.email.trim().toLowerCase();

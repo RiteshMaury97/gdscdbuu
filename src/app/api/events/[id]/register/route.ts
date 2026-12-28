@@ -8,7 +8,8 @@ import {
   promoteWaitlistedCount,
   type RegistrationPolicyEvent,
 } from "@/lib/event-registration-policy";
-import { hasSameOrigin } from "@/lib/request-security";
+import { checkRateLimit } from "@/lib/rate-limit.server";
+import { hasSameOrigin, requestIdentity } from "@/lib/request-security";
 
 export async function POST(
   request: Request,
@@ -21,6 +22,27 @@ export async function POST(
     return NextResponse.json(
       { error: "Sign in to register." },
       { status: 401 },
+    );
+  const [memberAllowed, ipAllowed] = await Promise.all([
+    checkRateLimit({
+      prefix: "gdg:v1:event-registration-member",
+      identifier: token.uid,
+      maximum: 12,
+      windowMs: 60_000,
+      algorithm: "sliding",
+    }),
+    checkRateLimit({
+      prefix: "gdg:v1:event-registration-ip",
+      identifier: requestIdentity(request),
+      maximum: 80,
+      windowMs: 60_000,
+      algorithm: "sliding",
+    }),
+  ]);
+  if (!memberAllowed || !ipAllowed)
+    return NextResponse.json(
+      { error: "Too many registration requests. Please try again shortly." },
+      { status: 429, headers: { "Retry-After": "60" } },
     );
   const { id } = await params;
   const db = getAdminFirestore();

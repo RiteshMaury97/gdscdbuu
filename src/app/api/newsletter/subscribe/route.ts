@@ -3,9 +3,15 @@ import {
   checkPublicRateLimit,
   requestSubscription,
 } from "@/lib/mail/subscriptions";
-import { readJsonBody, requestIdentity } from "@/lib/request-security";
+import {
+  hasSameOrigin,
+  readJsonBody,
+  requestIdentity,
+} from "@/lib/request-security";
 export const runtime = "nodejs";
 export async function POST(request: Request) {
+  if (!hasSameOrigin(request))
+    return NextResponse.json({ error: "Request rejected." }, { status: 403 });
   try {
     const parsed = await readJsonBody(request, 2048);
     if (!parsed.ok)
@@ -19,7 +25,7 @@ export async function POST(request: Request) {
       Array.isArray(parsed.value)
     )
       return NextResponse.json(
-        { error: "Enter a valid email address." },
+        { error: "Enter valid subscription details." },
         { status: 400 },
       );
     const body = parsed.value as {
@@ -37,7 +43,12 @@ export async function POST(request: Request) {
       return NextResponse.json({
         message: "Check your inbox for a confirmation link.",
       });
-    if (typeof body.email !== "string" || body.email.length > 500)
+    if (
+      typeof body.email !== "string" ||
+      body.email.length > 320 ||
+      (body.name !== undefined &&
+        (typeof body.name !== "string" || body.name.length > 80))
+    )
       return NextResponse.json(
         { error: "Enter a valid email address." },
         { status: 400 },
@@ -46,21 +57,28 @@ export async function POST(request: Request) {
     await checkPublicRateLimit(ip, "subscribe", 5, 60 * 60 * 1000);
     const message = await requestSubscription(
       body.email,
-      typeof body.name === "string" ? body.name.slice(0, 80) : "",
+      typeof body.name === "string" ? body.name : "",
       "website",
       undefined,
       ip,
     );
     return NextResponse.json({ message });
   } catch (error) {
+    const limited =
+      error instanceof Error && error.message.startsWith("Too many requests");
     return NextResponse.json(
       {
         error:
-          error instanceof Error
+          limited
+            ? "Too many requests. Please try again later."
+            : error instanceof Error
             ? error.message
             : "Could not subscribe. Try again later.",
       },
-      { status: 400 },
+      {
+        status: limited ? 429 : 400,
+        ...(limited ? { headers: { "Retry-After": "3600" } } : {}),
+      },
     );
   }
 }
