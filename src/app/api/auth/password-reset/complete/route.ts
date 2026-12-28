@@ -4,6 +4,11 @@ import { Timestamp } from "firebase-admin/firestore";
 import { getAdminFirestore } from "@/lib/auth/server";
 import { gdgPaths } from "@/lib/firestore-paths";
 import { hashToken, verifyMailToken } from "@/lib/mail/tokens";
+import { completePasswordReset } from "@/lib/password-reset-completion";
+import {
+  currentSessionRuntime,
+  revokeAllRedisSessions,
+} from "@/lib/sso/sessions.server";
 
 export const runtime = "nodejs";
 
@@ -54,7 +59,19 @@ export async function POST(request: Request) {
         { status: 400 },
       );
 
-    await getAuth().updateUser(result, { password });
+    const runtime = currentSessionRuntime();
+    await completePasswordReset(result, password, {
+      updatePassword: async (uid, newPassword) => {
+        await getAuth().updateUser(uid, { password: newPassword });
+      },
+      revokeSessions: async (uid) => {
+        if (runtime.backend === "redis") {
+          await revokeAllRedisSessions(uid);
+          return;
+        }
+        await getAuth().revokeRefreshTokens(uid);
+      },
+    });
     return NextResponse.json({
       message: "Your password has been updated. You can now log in.",
     });
