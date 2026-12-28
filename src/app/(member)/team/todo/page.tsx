@@ -1,4 +1,6 @@
+import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth/server";
+import { canAccessPersonalTodos } from "@/lib/role-access";
 import { listPersonalTodos } from "@/lib/tasks.server";
 import TodoManager from "./_components/TodoManager";
 
@@ -6,6 +8,7 @@ export const metadata = { title: "Personal todo" };
 export const dynamic = "force-dynamic";
 export default async function PersonalTodoPage() {
   const user = await requireUser();
+  if (!canAccessPersonalTodos(user.role)) redirect("/forbidden");
   const todos = await listPersonalTodos(user.uid);
   return (
     <main className="mx-auto max-w-5xl space-y-8 px-4 py-8 sm:px-7 lg:py-10">
@@ -17,7 +20,9 @@ export default async function PersonalTodoPage() {
           <span className="flex-1 bg-ggreen" />
         </div>
         <div className="px-5 py-6 sm:px-8 sm:py-8">
-          <p className="text-sm font-medium text-gblue">Personal productivity</p>
+          <p className="text-sm font-medium text-gblue">
+            Personal productivity
+          </p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
             My todo list
           </h1>

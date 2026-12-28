@@ -846,15 +846,12 @@ export async function notifyMembersOfPublishedDocument(
 export async function archiveLegalDocument(type: LegalDocumentType) {
   if (type !== "privacy-policy" && type !== "terms-and-conditions")
     throw new Error("Unsupported legal document.");
-  await getAdminFirestore()
-    .collection(legalDocuments)
-    .doc(type)
-    .update({
-      active: false,
-      required: false,
-      archivedAt: FieldValue.serverTimestamp(),
-      updatedAt: FieldValue.serverTimestamp(),
-    });
+  await getAdminFirestore().collection(legalDocuments).doc(type).update({
+    active: false,
+    required: false,
+    archivedAt: FieldValue.serverTimestamp(),
+    updatedAt: FieldValue.serverTimestamp(),
+  });
 }
 
 export async function getLegalDocumentAdminData() {
@@ -960,9 +957,10 @@ export type PendingMemberDocument = {
 export async function getPendingMemberDocuments(
   uid: string,
   db = getAdminFirestore(),
+  includeLegal = true,
 ): Promise<PendingMemberDocument[]> {
   const [legal, letters] = await Promise.all([
-    getCurrentLegalDocuments(),
+    includeLegal ? getCurrentLegalDocuments() : Promise.resolve([]),
     db.collection(offerLetters).where("memberUid", "==", uid).limit(200).get(),
   ]);
   const pending: PendingMemberDocument[] = [];

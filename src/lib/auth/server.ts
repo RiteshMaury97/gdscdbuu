@@ -134,7 +134,7 @@ export async function requireUser() {
     redirect("/forbidden");
   const role =
     runtime.platform === "gdg" && isSuperadmin(token.uid)
-      ? "admin"
+      ? "superadmin"
       : String(organizationAccess?.role ?? "member");
   if (isSuspendedAccount(profile.status, organizationAccess?.status))
     redirect("/forbidden?suspended=1");
@@ -151,35 +151,11 @@ export async function requireUser() {
     !isSuperadmin(token.uid) &&
     profile.onboardingStatus !== "profile-incomplete"
   ) {
-    const [legalSnapshot, offerSnapshot] = await Promise.all([
-      db.collection("platforms/gdg/legalDocuments").get(),
-      db
-        .collection("platforms/gdg/offerLetters")
-        .where("memberUid", "==", token.uid)
-        .limit(200)
-        .get(),
-    ]);
-    const requiredRefs = legalSnapshot.docs
-      .filter((document) => {
-        const data = document.data();
-        return (
-          data.required === true &&
-          data.active !== false &&
-          Boolean(data.publishedVersionId)
-        );
-      })
-      .map((document) =>
-        db
-          .collection("platforms/gdg/documentAcceptances")
-          .doc(
-            documentAcceptanceId(
-              token.uid,
-              "legal",
-              document.id,
-              String(document.data().publishedVersionId),
-            ),
-          ),
-      );
+    const offerSnapshot = await db
+      .collection("platforms/gdg/offerLetters")
+      .where("memberUid", "==", token.uid)
+      .limit(200)
+      .get();
     const pendingOfferRefs = offerSnapshot.docs
       .filter((document) => document.data().status === "pending")
       .map((document) =>
@@ -194,7 +170,7 @@ export async function requireUser() {
             ),
           ),
       );
-    const acceptanceRefs = [...requiredRefs, ...pendingOfferRefs];
+    const acceptanceRefs = pendingOfferRefs;
     if (acceptanceRefs.length) {
       const acceptances = await db.getAll(...acceptanceRefs);
       const hasPendingConsent = acceptances.some(
@@ -241,7 +217,11 @@ export function getAdminFirestore() {
 
 export async function requireRole(roles: string[]) {
   const user = await requireUser();
-  if (!roles.includes(user.role)) return null;
+  if (
+    !roles.includes(user.role) &&
+    !(user.role === "superadmin" && roles.includes("admin"))
+  )
+    return null;
   return user;
 }
 
@@ -253,9 +233,7 @@ export async function verifyRequestUser(request: Request) {
     .map((part) => part.trim())
     .find((part) => part.startsWith(`${activeSessionCookieName()}=`))
     ?.slice(activeSessionCookieName().length + 1);
-  const token = await verifySessionCookie(
-    cookie,
-  );
+  const token = await verifySessionCookie(cookie);
   if (!token) return null;
   const db = getFirestore(getAdminApp());
   const [profile, access] = await Promise.all([

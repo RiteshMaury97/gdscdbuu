@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth/server";
+import { canAccessPersonalProductivity } from "@/lib/role-access";
 import {
   getRecentMemberTaskActivity,
   listMemberProductivityTasks,
@@ -12,6 +14,7 @@ export const dynamic = "force-dynamic";
 
 export default async function MemberProductivityPage() {
   const user = await requireUser();
+  if (!canAccessPersonalProductivity(user.role)) redirect("/forbidden");
   const [rows, activityRows, todos] = await Promise.all([
     listMemberProductivityTasks(user.uid),
     getRecentMemberTaskActivity(user.uid),
@@ -47,7 +50,8 @@ export default async function MemberProductivityPage() {
               Productivity overview
             </h1>
             <p className="mt-3 max-w-2xl text-sm leading-6 text-mute sm:text-base">
-              A clear view of your assignments, deadlines and personal todos. This is not a score or member ranking.
+              A clear view of your assignments, deadlines and personal todos.
+              This is not a score or member ranking.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">

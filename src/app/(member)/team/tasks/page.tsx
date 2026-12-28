@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth/server";
+import { canAccessTeamTasks } from "@/lib/role-access";
 import { listTeamTasks } from "@/lib/tasks.server";
 import AssignedTaskList from "./_components/AssignedTaskList";
 
@@ -12,6 +14,7 @@ export default async function TeamTasksPage({
   searchParams: Promise<{ cursor?: string }>;
 }) {
   const user = await requireUser();
+  if (!canAccessTeamTasks(user.role)) redirect("/forbidden");
   const { cursor } = await searchParams;
   const result = await listTeamTasks(user.uid, user.role, cursor);
   const tasks = result.tasks.map((row) =>

@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
-import { verifyRequestUser } from "@/lib/auth/server";
+import { getAdminFirestore, verifyRequestUser } from "@/lib/auth/server";
+import { isSuperadmin } from "@/lib/admin-access";
+import { gdgPaths } from "@/lib/firestore-paths";
+import { canReceiveTaskNotifications } from "@/lib/role-access";
 import { listTaskNotifications } from "@/lib/tasks.server";
 
 export const dynamic = "force-dynamic";
@@ -12,6 +15,18 @@ export async function GET(request: Request) {
       { status: 401 },
     );
   try {
+    const role = isSuperadmin(user.uid)
+      ? "superadmin"
+      : String(
+          (
+            await getAdminFirestore().doc(gdgPaths.access(user.uid)).get()
+          ).data()?.organizations?.gdg?.role ?? "member",
+        );
+    if (!canReceiveTaskNotifications(role))
+      return NextResponse.json(
+        { notifications: [] },
+        { headers: { "Cache-Control": "private, no-store" } },
+      );
     const notifications = await listTaskNotifications(user.uid);
     return NextResponse.json(
       { notifications },

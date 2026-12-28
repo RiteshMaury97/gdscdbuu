@@ -71,7 +71,7 @@ export async function updateMemberRole(uid: string, nextRole: string) {
   if (uid === actor.uid) throw new Error("You cannot change your own role.");
   if (!(["member", "core", "lead", "admin"] as string[]).includes(nextRole))
     throw new Error("Choose a valid role.");
-  const adminActor = actor.role === "admin";
+  const adminActor = actor.role === "admin" || isSuperadmin(actor.uid);
   if (!adminActor && (nextRole === "lead" || nextRole === "admin"))
     throw new Error("Only an admin can grant or remove lead/admin roles.");
   const ref = db().collection("platforms/gdg/users").doc(uid);
@@ -141,7 +141,11 @@ export async function updateMemberStatus(
       snapshot.data()?.role ??
       "member",
   );
-  if (actor.role !== "admin" && ["admin", "lead"].includes(role))
+  if (
+    actor.role !== "admin" &&
+    !isSuperadmin(actor.uid) &&
+    ["admin", "lead"].includes(role)
+  )
     throw new Error("Only an admin can change a lead or admin account status.");
   if (status === "suspended" && role === "admin") {
     const admins = await db()
@@ -230,7 +234,11 @@ export async function deleteMember(uid: string, typedEmail: string) {
   const memberRole = String(
     accessSnapshot.data()?.organizations?.gdg?.role ?? member.role ?? "member",
   );
-  if (actor.role !== "admin" && ["lead", "admin"].includes(memberRole))
+  if (
+    actor.role !== "admin" &&
+    !isSuperadmin(actor.uid) &&
+    ["lead", "admin"].includes(memberRole)
+  )
     throw new Error("Only an admin can delete a lead or admin account.");
   if (
     typedEmail.trim().toLowerCase() !== String(member.email ?? "").toLowerCase()

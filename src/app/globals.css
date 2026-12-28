@@ -268,6 +268,48 @@ select:-webkit-autofill {
   outline: 3px solid var(--ring);
   outline-offset: 2px;
 }
+@keyframes dashboard-progress-fill {
+  from {
+    transform: scaleX(0);
+    transform-origin: left;
+  }
+  to {
+    transform: scaleX(1);
+    transform-origin: left;
+  }
+}
+@keyframes dashboard-step-pop {
+  0% {
+    transform: scale(0.7);
+  }
+  70% {
+    transform: scale(1.14);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes dashboard-todo-bounce {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  35% {
+    transform: translateY(-0.2rem);
+  }
+  65% {
+    transform: translateY(0.05rem);
+  }
+}
+.dashboard-progress-fill {
+  animation: dashboard-progress-fill 520ms ease-out both;
+}
+.dashboard-step-pop {
+  animation: dashboard-step-pop 360ms ease-out both;
+}
+.dashboard-todo-bounce {
+  animation: dashboard-todo-bounce 420ms ease-out both;
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -7,6 +7,7 @@ import {
 } from "firebase-admin/firestore";
 import { getAdminFirestore } from "@/lib/auth/server";
 import { isSuperadmin } from "@/lib/admin-access";
+import { canBeAssignedTeamTasks } from "@/lib/role-access";
 import { clientEnv } from "@/lib/env";
 import { gdgPaths } from "@/lib/firestore-paths";
 import { recordCentralActivity } from "@/lib/identity.server";
@@ -162,6 +163,15 @@ async function validateAssignees(
         throw new Error(
           "Each assignee must be an active linked GDG team member.",
         );
+      const role = String(
+        access.data()?.organizations?.gdg?.role ??
+          profile.data()?.role ??
+          "member",
+      );
+      if (!isSuperadmin(uid) && !canBeAssignedTeamTasks(role))
+        throw new Error(
+          "Team tasks can only be assigned to Core or staff roles.",
+        );
       if (
         !isSuperadmin(actorUid) &&
         (actorRole !== "lead" || String(team.data().group ?? "") !== actorGroup)
@@ -199,6 +209,51 @@ async function leadTaskInScope(
       (entry) => entry && String(entry.data().group ?? "") === actorGroup,
     )
   );
+}
+async function listLeadTasksInGroup(
+  db: Firestore,
+  actorUid: string,
+  group: string,
+) {
+  if (!group) return [];
+  const entries = await db
+    .collection(gdgPaths.collection("teamMembers"))
+    .where("group", "==", group)
+    .limit(500)
+    .get();
+  const groupUids = [
+    ...new Set(
+      entries.docs.map((doc) => String(doc.data().uid ?? "")).filter(Boolean),
+    ),
+  ];
+  const queries = [
+    db.collection(tasksPath).where("createdBy", "==", actorUid).get(),
+    ...Array.from(
+      { length: Math.ceil(groupUids.length / 30) },
+      (_unused, index) =>
+        db
+          .collection(tasksPath)
+          .where(
+            "assignedUids",
+            "array-contains-any",
+            groupUids.slice(index * 30, index * 30 + 30),
+          )
+          .get(),
+    ),
+  ];
+  const snapshots = await Promise.all(queries);
+  const documents = new Map(
+    snapshots.flatMap((snapshot) => snapshot.docs).map((doc) => [doc.id, doc]),
+  );
+  return [...documents.values()]
+    .map((doc) => taskDoc(doc.id, doc.data()))
+    .filter(
+      (task) =>
+        (task.status === "draft" && task.createdBy === actorUid) ||
+        (task.assignedUids.length > 0 &&
+          task.assignedUids.every((uid) => groupUids.includes(uid))),
+    )
+    .sort((first, second) => second.createdAt.localeCompare(first.createdAt));
 }
 async function assertTaskAccess(
   db: Firestore,
@@ -408,31 +463,30 @@ export async function listTeamTasks(
   cursor = "",
 ) {
   const db = getAdminFirestore();
-  if (isSuperadmin(actorUid) || actorRole === "lead") {
-    const actorTeam = await getTeamEntry(db, actorUid);
-    const group = String(actorTeam?.data().group ?? "");
+  if (isSuperadmin(actorUid)) {
     let query = db.collection(tasksPath).orderBy("createdAt", "desc");
     if (cursor) {
       const snap = await db.collection(tasksPath).doc(cursor).get();
       if (snap.exists) query = query.startAfter(snap);
     }
-    const snap = await query.limit(51).get();
-    const taskRows = snap.docs
-      .slice(0, 50)
-      .map((doc) => taskDoc(doc.id, doc.data()));
-    const visible = isSuperadmin(actorUid)
-      ? taskRows
-      : taskRows.filter(
-          (task) =>
-            task.createdBy === actorUid ||
-            (Boolean(group) && task.assignedUids.length > 0),
-        );
-    const scoped = isSuperadmin(actorUid)
-      ? visible
-      : await filterLeadTasks(db, actorUid, group, visible);
+    const page = await query.limit(51).get();
     return {
-      tasks: scoped,
-      nextCursor: snap.docs.length > 50 ? (snap.docs[49]?.id ?? "") : "",
+      tasks: page.docs.slice(0, 50).map((doc) => taskDoc(doc.id, doc.data())),
+      nextCursor: page.docs.length > 50 ? (page.docs[49]?.id ?? "") : "",
+    };
+  }
+  if (actorRole === "lead") {
+    const actorTeam = await getTeamEntry(db, actorUid);
+    const group = String(actorTeam?.data().group ?? "");
+    const scoped = await listLeadTasksInGroup(db, actorUid, group);
+    const cursorIndex = cursor
+      ? scoped.findIndex((task) => task.id === cursor)
+      : -1;
+    const start = cursorIndex >= 0 ? cursorIndex + 1 : 0;
+    const tasks = scoped.slice(start, start + 50);
+    return {
+      tasks,
+      nextCursor: scoped.length > start + 50 ? (tasks.at(-1)?.id ?? "") : "",
     };
   }
   let query = db
@@ -492,7 +546,17 @@ export async function getTaskAssigneeOptions(
         access.data()?.organizations?.gdg?.status ??
         access.data()?.status ??
         profile.data()?.status;
-      if (!profile.exists || status === "suspended") return null;
+      const role = String(
+        access.data()?.organizations?.gdg?.role ??
+          profile.data()?.role ??
+          "member",
+      );
+      if (
+        !profile.exists ||
+        status === "suspended" ||
+        (!isSuperadmin(uid) && !canBeAssignedTeamTasks(role))
+      )
+        return null;
       return {
         uid,
         name: String(
@@ -561,32 +625,6 @@ export async function listTaskNotifications(uid: string) {
       time: notification.time,
       href: notification.href,
     }));
-}
-
-async function filterLeadTasks(
-  db: Firestore,
-  actorUid: string,
-  group: string,
-  tasks: TeamTask[],
-) {
-  if (!group) return [];
-  const entries = await Promise.all(
-    tasks
-      .flatMap((task) => task.assignedUids)
-      .map((uid) => getTeamEntry(db, uid)),
-  );
-  const groupUids = new Set(
-    entries
-      .filter((doc) => doc && String(doc.data().group ?? "") === group)
-      .map((doc) => String(doc?.data().uid ?? "")),
-  );
-  return tasks.filter(
-    (task) =>
-      (task.status === "draft" && task.createdBy === actorUid) ||
-      task.assignedUids.includes(actorUid) ||
-      (task.assignedUids.length > 0 &&
-        task.assignedUids.every((uid) => groupUids.has(uid))),
-  );
 }
 
 export async function getTaskDetail(
@@ -1487,25 +1525,33 @@ export async function getTeamTaskAnalytics(
   cursor = "",
 ) {
   const db = getAdminFirestore();
-  let query = db.collection(tasksPath).orderBy("createdAt", "desc");
-  if (cursor) {
-    const cursorDoc = await db.collection(tasksPath).doc(cursor).get();
-    if (cursorDoc.exists) query = query.startAfter(cursorDoc);
-  }
-  const page = await query.limit(51).get();
-  const hasNextPage = page.docs.length > 50;
-  const pageTasks = page.docs
-    .slice(0, 50)
-    .map((doc) => taskDoc(doc.id, doc.data()));
   const actorTeam = await getTeamEntry(db, actorUid);
   const group = String(actorTeam?.data().group ?? "");
   if (!isSuperadmin(actorUid) && (actorRole !== "lead" || !group))
     throw new Error(
       "Team productivity access is restricted to leads and the configured superadmin.",
     );
-  const tasks = isSuperadmin(actorUid)
-    ? pageTasks
-    : await filterLeadTasks(db, actorUid, group, pageTasks);
+  let tasks: TeamTask[];
+  let nextCursor = "";
+  if (isSuperadmin(actorUid)) {
+    let query = db.collection(tasksPath).orderBy("createdAt", "desc");
+    if (cursor) {
+      const cursorDoc = await db.collection(tasksPath).doc(cursor).get();
+      if (cursorDoc.exists) query = query.startAfter(cursorDoc);
+    }
+    const page = await query.limit(51).get();
+    tasks = page.docs.slice(0, 50).map((doc) => taskDoc(doc.id, doc.data()));
+    nextCursor = page.docs.length > 50 ? (tasks.at(-1)?.id ?? "") : "";
+  } else {
+    const scoped = await listLeadTasksInGroup(db, actorUid, group);
+    const cursorIndex = cursor
+      ? scoped.findIndex((task) => task.id === cursor)
+      : -1;
+    const start = cursorIndex >= 0 ? cursorIndex + 1 : 0;
+    tasks = scoped.slice(start, start + 50);
+    nextCursor = scoped.length > start + 50 ? (tasks.at(-1)?.id ?? "") : "";
+  }
+  const hasNextPage = Boolean(nextCursor);
   const assignments = await Promise.all(
     tasks.map((task) =>
       db
@@ -1551,7 +1597,7 @@ export async function getTeamTaskAnalytics(
   return {
     tasks,
     upcoming,
-    nextCursor: hasNextPage ? (pageTasks.at(-1)?.id ?? "") : "",
+    nextCursor: hasNextPage ? nextCursor : "",
     assignments: rows,
     rows: groups,
     totals: {
@@ -1589,5 +1635,61 @@ export async function getTeamTaskAnalytics(
         ]),
       ),
     },
+  };
+}
+
+export async function getDashboardTeamTaskSummary(
+  actorUid: string,
+  actorRole: string,
+) {
+  const db = getAdminFirestore();
+  const superadmin = isSuperadmin(actorUid);
+  const actorTeam = superadmin ? null : await getTeamEntry(db, actorUid);
+  const group = String(actorTeam?.data().group ?? "");
+  if (!superadmin && (actorRole !== "lead" || !group))
+    throw new Error(
+      "Team task summary is restricted to leads and the superadmin.",
+    );
+  const tasks = superadmin
+    ? (
+        await db.collection(tasksPath).orderBy("createdAt", "desc").get()
+      ).docs.map((doc) => taskDoc(doc.id, doc.data()))
+    : await listLeadTasksInGroup(db, actorUid, group);
+  const taskById = new Map(tasks.map((task) => [task.id, task]));
+  const ids = tasks.map((task) => task.id);
+  const chunks = Array.from(
+    { length: Math.ceil(ids.length / 30) },
+    (_unused, index) => ids.slice(index * 30, index * 30 + 30),
+  );
+  const assignmentPages = await Promise.all(
+    chunks.map((taskIds) =>
+      db.collection(assignmentsPath).where("taskId", "in", taskIds).get(),
+    ),
+  );
+  const assignments = assignmentPages.flatMap((page) =>
+    page.docs.map((doc) => assignmentDoc(doc.id, doc.data())),
+  );
+  const today = new Date().toISOString().slice(0, 10);
+  return {
+    totalTasks: tasks.length,
+    totalAssignments: assignments.filter((item) => item.active).length,
+    inProgress: assignments.filter(
+      (item) => item.active && item.status === "in-progress",
+    ).length,
+    underReview: assignments.filter(
+      (item) => item.active && item.status === "under-review",
+    ).length,
+    completed: assignments.filter(
+      (item) => item.active && item.status === "completed",
+    ).length,
+    overdue: assignments.filter((item) => {
+      const task = taskById.get(item.taskId);
+      return (
+        item.active &&
+        task?.dueDate &&
+        task.dueDate < today &&
+        !["completed", "cancelled"].includes(item.status)
+      );
+    }).length,
   };
 }

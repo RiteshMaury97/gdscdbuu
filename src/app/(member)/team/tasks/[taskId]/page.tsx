@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth/server";
 import { isSuperadmin } from "@/lib/admin-access";
+import { canAccessTaskWorkspace } from "@/lib/role-access";
 import { getTaskAssigneeOptions, getTaskDetail } from "@/lib/tasks.server";
 import TaskWorkspace from "./_components/TaskWorkspace";
 
@@ -11,6 +12,7 @@ export default async function TeamTaskDetailPage({
   params: Promise<{ taskId: string }>;
 }) {
   const user = await requireUser();
+  if (!canAccessTaskWorkspace(user.role)) notFound();
   const { taskId } = await params;
   if (!/^[A-Za-z0-9_-]{1,150}$/.test(taskId)) notFound();
   let detail;

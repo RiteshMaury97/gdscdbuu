@@ -66,7 +66,8 @@ export function canReviewProfessionalProfile(input: {
   actorGroup?: string;
   memberGroup?: string;
 }) {
-  if (input.actorRole === "admin") return true;
+  if (input.actorRole === "admin" || input.actorRole === "superadmin")
+    return true;
   return Boolean(
     input.actorRole === "lead" &&
     input.actorGroup &&

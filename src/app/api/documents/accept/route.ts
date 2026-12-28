@@ -101,7 +101,11 @@ export async function POST(request: Request) {
         correlationId,
       });
     }
-    if ((await getPendingMemberDocuments(identity.uid)).length === 0) {
+    if (
+      !(await getPendingMemberDocuments(identity.uid, undefined, false)).some(
+        (document) => document.type === "offer-letter",
+      )
+    ) {
       await recordCentralActivity({
         uid: identity.uid,
         memberEmail: identity.email,

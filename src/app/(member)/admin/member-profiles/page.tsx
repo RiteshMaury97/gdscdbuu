@@ -45,7 +45,7 @@ export default async function AdminProfessionalProfilesPage({
     if (result.docs.length > 50) nextCursor = docs.at(-1)?.id;
   }
 
-  if (actor.role === "admin") {
+  if (actor.role === "admin" || actor.role === "superadmin") {
     const teamCollection = db.collection("platforms/gdg/teamMembers");
     const officialResults = await Promise.all(
       Array.from({ length: Math.ceil(docs.length / 30) }, (_, index) =>
@@ -77,7 +77,7 @@ export default async function AdminProfessionalProfilesPage({
       ].filter(Boolean);
       return {
         name: String(data.displayName ?? "Member"),
-        role: official ? `${String(official.titleRole ?? "Team member")} Â· ${String(official.group ?? "")}` : "Member",
+        role: official ? `${String(official.titleRole ?? "Team member")} · ${String(official.group ?? "")}` : "Member",
         publicUrl: official?.visible === true && typeof official.slug === "string" ? `/team/${encodeURIComponent(official.slug)}` : "",
         headline: String(data.headline ?? ""),
         completion: profileCompletion({
@@ -116,7 +116,7 @@ export default async function AdminProfessionalProfilesPage({
         </div>
       </header>
       <ProfessionalDirectory members={members} />
-      {actor.role === "admin" && nextCursor && (
+      {(actor.role === "admin" || actor.role === "superadmin") && nextCursor && (
         <div className="flex justify-end">
           <Link
             href={`/admin/member-profiles?cursor=${encodeURIComponent(nextCursor)}`}

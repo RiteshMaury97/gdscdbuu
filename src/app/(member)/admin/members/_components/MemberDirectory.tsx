@@ -456,7 +456,7 @@ export function MemberDirectory({
             >
               <option value="member">Member</option>
               <option value="core">Core team</option>
-              {actor.role === "admin" && (
+              {(actor.role === "admin" || actor.role === "superadmin") && (
                 <>
                   <option value="lead">Lead</option>
                   <option value="admin">Admin</option>
@@ -866,7 +866,7 @@ export function MemberDirectory({
           >
             <option value="member">Member</option>
             <option value="core">Core team</option>
-            {actor.role === "admin" && (
+            {(actor.role === "admin" || actor.role === "superadmin") && (
               <>
                 <option value="lead">Lead</option>
                 <option value="admin">Admin</option>

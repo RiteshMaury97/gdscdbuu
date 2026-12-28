@@ -12,8 +12,9 @@ import { usePathname, useRouter } from "next/navigation";
 import { doc, getDoc } from "firebase/firestore";
 import { onIdTokenChanged, signOut } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
-import { memberNavigation } from "@/lib/nav";
-import { isSuperadmin } from "@/lib/admin-access";
+import { navigationFor, type MemberRole } from "@/lib/nav";
+import { canReceiveTaskNotifications } from "@/lib/role-access";
+
 import Brackets from "@/components/Brackets";
 import MemberHeader from "@/components/MemberHeader";
 import MemberSearch from "./MemberSearch";
@@ -51,6 +52,12 @@ export default function MemberShell({
   const drawerWasOpen = useRef(false);
 
   useEffect(() => {
+    setActiveUser((current) =>
+      current.uid === user.uid ? { ...current, role: user.role } : user,
+    );
+  }, [user]);
+
+  useEffect(() => {
     if (drawerWasOpen.current) drawerToggleRef.current?.focus();
     setDrawer(false);
     setSearchOpen(false);
@@ -68,6 +75,7 @@ export default function MemberShell({
     }
   }, [user.uid]);
   useEffect(() => {
+    if (!canReceiveTaskNotifications(user.role)) return;
     let cancelled = false;
     void fetch("/api/tasks/notifications", { cache: "no-store" })
       .then(async (response) => {
@@ -120,7 +128,7 @@ export default function MemberShell({
     return () => {
       cancelled = true;
     };
-  }, [user.uid]);
+  }, [user.uid, user.role]);
   useEffect(
     () =>
       onIdTokenChanged(auth, async (firebaseUser) => {
@@ -247,7 +255,6 @@ export default function MemberShell({
     window.addEventListener("keydown", onShortcut);
     return () => window.removeEventListener("keydown", onShortcut);
   }, []);
-  const isAdmin = ["admin", "lead", "superadmin"].includes(activeUser.role);
   async function logout() {
     const allowed = window.dispatchEvent(
       new Event("gdg:before-logout", { cancelable: true }),
@@ -288,28 +295,7 @@ export default function MemberShell({
       return updated;
     });
   }
-  const navRole = isAdmin
-    ? activeUser.role === "superadmin"
-      ? "admin"
-      : (activeUser.role as "admin" | "lead")
-    : activeUser.role === "core"
-      ? "core"
-      : "member";
-  const visibleNavigation = memberNavigation.filter(
-    (item) =>
-      item.roles.includes(navRole) &&
-      (![
-        "/admin/activity",
-        "/admin/invitations",
-        "/admin/documents",
-        "/admin/offer-letters",
-        "/admin/sso",
-      ].includes(item.href) ||
-        isSuperadmin(activeUser.uid)) &&
-      (!["/admin/tasks", "/admin/productivity"].includes(item.href) ||
-        isSuperadmin(activeUser.uid) ||
-        activeUser.role === "lead"),
-  );
+  const visibleNavigation = navigationFor(activeUser.role as MemberRole);
   const workspaceNavigation = visibleNavigation.filter(
     (item) => !item.href.startsWith("/admin/"),
   );
@@ -321,7 +307,9 @@ export default function MemberShell({
   const masterDataNavigation = visibleNavigation.filter((item) =>
     item.href.startsWith("/admin/master-data/"),
   );
-  function renderNavigationItem(item: (typeof memberNavigation)[number]) {
+  function renderNavigationItem(
+    item: ReturnType<typeof navigationFor>[number],
+  ) {
     const active =
       pathname === item.href || pathname.startsWith(`${item.href}/`);
     return (
