@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import ImageKitImage from "@/components/ImageKitImage";
 import { uploadToImageKit } from "@/lib/imagekit/upload";
@@ -81,6 +81,10 @@ export default function TeamManager({
   const [form, setForm] = useState<TeamRow | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [search, setSearch] = useState("");
+  const [groupFilter, setGroupFilter] = useState("all");
+  const [visibilityFilter, setVisibilityFilter] = useState("all");
+  const [history, setHistory] = useState<TeamRow[][]>([]);
   const knownSessionValues = new Set(teamSessions.map((item) => item.value));
   const knownGroupValues = new Set(teamGroups.map((item) => item.value));
   const sessions = [
@@ -100,6 +104,107 @@ export default function TeamManager({
   const sessionEntries = entries.filter(
     (entry) => (entry.session || "Session not set") === selectedSession,
   ).sort((a, b) => a.order - b.order);
+  const isFiltered = Boolean(search.trim()) || groupFilter !== "all" || visibilityFilter !== "all";
+  const visibleEntries = useMemo(
+    () => sessionEntries.filter((entry) =>
+      `${entry.name} ${entry.titleRole}`.toLowerCase().includes(search.trim().toLowerCase()) &&
+      (groupFilter === "all" || entry.group === groupFilter) &&
+      (visibilityFilter === "all" || entry.visible === (visibilityFilter === "visible")),
+    ),
+    [sessionEntries, search, groupFilter, visibilityFilter],
+  );
+
+  function download(name: string, content: string, type: string) {
+    const url = URL.createObjectURL(new Blob([content], { type }));
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = name;
+    anchor.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function exportJson() {
+    download(`team-${selectedSession}.json`, JSON.stringify(sessionEntries, null, 2), "application/json");
+  }
+
+  function exportCsv() {
+    const cell = (raw: unknown) => {
+      let value = String(raw ?? "");
+      if (/^[=+\-@]/.test(value)) value = `'${value}`;
+      return `"${value.replaceAll('"', '""')}"`;
+    };
+    const rows = [
+      ["name", "role", "group", "session", "visible", "slug", "email", "member since", "batch", "bio", "skills"],
+      ...sessionEntries.map((entry) => [entry.name, entry.titleRole, entry.group, entry.session, entry.visible, entry.slug, entry.showEmail ? entry.email : "", entry.memberSince, entry.batch, entry.bio, entry.skills.join("; ")]),
+    ];
+    download(`team-${selectedSession}.csv`, rows.map((row) => row.map(cell).join(",")).join("\n"), "text/csv");
+  }
+
+  async function toggleVisibility(entry: TeamRow) {
+    const next = { ...entry, visible: !entry.visible };
+    setBusy(true);
+    setMessage("");
+    try {
+      const result = await saveTeamEntry({ ...next, photo: next.photo ?? undefined });
+      if (!result.success) {
+        setMessage(result.error);
+        return;
+      }
+      setHistory((current) => [...current.slice(-49), entries]);
+      setEntries((current) => current.map((item) => item.id === entry.id ? next : item));
+      setMessage(`${entry.name} is now ${next.visible ? "visible" : "hidden"}.`);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not update visibility.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function copyToNextSession() {
+    const match = selectedSession.match(/^(\d{4})-(\d{4})$/);
+    if (!match) {
+      setMessage("Choose a session in YYYY-YYYY format to copy it forward.");
+      return;
+    }
+    const nextSession = `${Number(match[1]) + 1}-${Number(match[2]) + 1}`;
+    if (!knownSessionValues.has(nextSession)) {
+      setMessage(`Add ${nextSession} in Master data before copying this team.`);
+      return;
+    }
+    const existingKeys = new Set(
+      entries.filter((entry) => entry.session === nextSession).map((entry) => entry.uid || entry.slug),
+    );
+    const source = sessionEntries.filter((entry) => !existingKeys.has(entry.uid || entry.slug));
+    if (!source.length) {
+      setMessage(`There are no new entries to copy into ${nextSession}.`);
+      return;
+    }
+    if (!window.confirm(`Copy ${source.length} entries into ${nextSession} as hidden profiles?`)) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      const copied: TeamRow[] = [];
+      for (const entry of source) {
+        const result = await saveTeamEntry({
+          ...entry,
+          id: "",
+          session: nextSession,
+          order: copied.length,
+          visible: false,
+          photo: entry.photo ?? undefined,
+        });
+        if (!result.success) throw new Error(result.error);
+        copied.push({ ...entry, id: result.id, slug: result.slug, session: nextSession, order: copied.length, visible: false });
+      }
+      setEntries((current) => [...current, ...copied]);
+      setSelectedSession(nextSession);
+      setMessage(`${copied.length} hidden entries copied into ${nextSession}.`);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not copy this team session.");
+    } finally {
+      setBusy(false);
+    }
+  }
   async function save() {
     if (!form) return;
     if (!form.name.trim() || !form.titleRole.trim()) {
@@ -184,8 +289,45 @@ export default function TeamManager({
         ? { ...entry, order: orderById.get(entry.id)! }
         : entry,
     );
+    setHistory((current) => [...current.slice(-49), entries]);
     setEntries(next);
-    await reorderTeamEntries(sessionList.map((entry) => entry.id));
+    try {
+      await reorderTeamEntries(sessionList.map((entry) => entry.id));
+    } catch (error) {
+      setEntries(entries);
+      setHistory((current) => current.slice(0, -1));
+      setMessage(error instanceof Error ? error.message : "Could not save this order.");
+    }
+  }
+
+  async function undo() {
+    const previous = history.at(-1);
+    if (!previous) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      const currentById = new Map(entries.map((entry) => [entry.id, entry]));
+      const previousSession = previous
+        .filter((entry) => entry.session === selectedSession)
+        .sort((first, second) => first.order - second.order);
+      await Promise.all(
+        previousSession.map(async (entry) => {
+          const current = currentById.get(entry.id);
+          if (current && current.visible !== entry.visible) {
+            const result = await saveTeamEntry({ ...entry, photo: entry.photo ?? undefined });
+            if (!result.success) throw new Error(result.error);
+          }
+        }),
+      );
+      await reorderTeamEntries(previousSession.map((entry) => entry.id));
+      setEntries(previous);
+      setHistory((current) => current.slice(0, -1));
+      setMessage("Last team change undone.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not undo this team change.");
+    } finally {
+      setBusy(false);
+    }
   }
   return (
     <main className="mx-auto max-w-6xl px-4 py-8 sm:px-7">

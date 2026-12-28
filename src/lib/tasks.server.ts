@@ -531,27 +531,27 @@ export async function listTaskNotifications(uid: string) {
     .get();
   return snapshot.docs
     .map((doc) => {
-    const data = doc.data();
-    const action = String(data.action ?? "TASK_UPDATED");
-    const labels: Record<string, string> = {
-      TASK_ASSIGNED: "You were assigned a task",
-      TASK_REASSIGNED: "A task assignment changed",
-      TASK_PRIORITY_CHANGED: "A task priority changed",
-      TASK_DEADLINE_CHANGED: "A task deadline changed",
-      TASK_APPROVED: "Your task submission was approved",
-      TASK_REVISION_REQUESTED: "Revisions were requested on your task",
-      TASK_CANCELLED: "A task assigned to you was cancelled",
-    };
-    const createdAt = iso(data.createdAt);
-    return {
-      id: doc.id,
-      title: labels[action] ?? "Team task update",
-      time: createdAt
-        ? new Date(createdAt).toLocaleString("en-IN", { timeZone: "UTC" })
-        : "Recently",
-      href: `/team/tasks/${encodeURIComponent(String(data.taskId ?? ""))}`,
-      createdAt,
-    };
+      const data = doc.data();
+      const action = String(data.action ?? "TASK_UPDATED");
+      const labels: Record<string, string> = {
+        TASK_ASSIGNED: "You were assigned a task",
+        TASK_REASSIGNED: "A task assignment changed",
+        TASK_PRIORITY_CHANGED: "A task priority changed",
+        TASK_DEADLINE_CHANGED: "A task deadline changed",
+        TASK_APPROVED: "Your task submission was approved",
+        TASK_REVISION_REQUESTED: "Revisions were requested on your task",
+        TASK_CANCELLED: "A task assigned to you was cancelled",
+      };
+      const createdAt = iso(data.createdAt);
+      return {
+        id: doc.id,
+        title: labels[action] ?? "Team task update",
+        time: createdAt
+          ? new Date(createdAt).toLocaleString("en-IN", { timeZone: "UTC" })
+          : "Recently",
+        href: `/team/tasks/${encodeURIComponent(String(data.taskId ?? ""))}`,
+        createdAt,
+      };
     })
     .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
     .slice(0, 12)
@@ -1410,6 +1410,34 @@ export async function getMemberTaskStats(uid: string) {
       (doc) => doc.data().archived !== true && doc.data().completed === true,
     ).length,
   };
+}
+
+export async function listMemberProductivityTasks(uid: string) {
+  const db = getAdminFirestore();
+  const assignments = await db
+    .collection(assignmentsPath)
+    .where("uid", "==", uid)
+    .where("active", "==", true)
+    .get();
+  const rows = await Promise.all(
+    assignments.docs.map(async (document) => {
+      const assignment = assignmentDoc(document.id, document.data());
+      const taskSnapshot = await db
+        .collection(tasksPath)
+        .doc(assignment.taskId)
+        .get();
+      if (!taskSnapshot.exists) return null;
+      return {
+        task: taskDoc(taskSnapshot.id, taskSnapshot.data() ?? {}),
+        assignment,
+      };
+    }),
+  );
+  return rows
+    .filter((row): row is NonNullable<typeof row> => row !== null)
+    .sort((first, second) =>
+      second.assignment.updatedAt.localeCompare(first.assignment.updatedAt),
+    );
 }
 
 export async function getRecentMemberTaskActivity(uid: string) {

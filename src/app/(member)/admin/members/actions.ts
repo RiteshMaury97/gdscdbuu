@@ -500,7 +500,7 @@ export async function saveTeamEntry(input: TeamSaveInput) {
   if (oldSlug) revalidatePath(`/team/${oldSlug}`);
   revalidatePath(`/team/${slug}`);
   revalidatePath("/admin/members/team");
-  return { success: true as const, slug };
+  return { success: true as const, id: ref.id, slug };
 }
 export async function deleteTeamEntry(id: string) {
   const actor = await staff();
